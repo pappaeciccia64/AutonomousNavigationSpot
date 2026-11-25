@@ -37,12 +37,12 @@ import test_mission as M                                      # noqa: E402
 import test_e2e_loop as T                                     # noqa: E402
 from spot_explorer import config as P                         # noqa: E402
 from spot_explorer.mission import cells as cells_mod          # noqa: E402
-import frontier                                               # noqa: E402
+from spot_explorer.mission import frontier                    # noqa: E402
 import route_line as route_variant                            # noqa: E402
 from spot_explorer.planning import roadmap                    # noqa: E402
 
 VARIANTS = {'cells': "the cells of the main code", 'route': "cells + route penalty (route_line variant)",
-            'frontier': "goal from the frontier (frontier variant, with the route penalty)"}
+            'frontier': "goal from the frontier (run_mission.py --goals frontier, with the route penalty)"}
 
 
 def random_world(seed, rows, cols, cell):
@@ -78,11 +78,12 @@ def dist_to_line(pts, line):
 
 def one(walls, rows, cols, cell, start, variant):
     M.ROWS, M.COLS, M.CELL, M.START = rows, cols, cell, start
-    off = {'route': route_variant.apply, 'frontier': frontier.apply}.get(variant, lambda: (lambda: None))()
+    off = {'route': route_variant.apply}.get(variant, lambda: (lambda: None))()
     t0 = time.time()
     try:
         with contextlib.redirect_stdout(io.StringIO()):
-            r = M.run(walls=walls, name='route', cruise=True)
+            r = M.run(walls=walls, name='route', cruise=True,
+                      extra_args=['--goals', 'frontier'] if variant == 'frontier' else ())
     finally:
         off()
     log = r['log']
@@ -109,11 +110,7 @@ def main():
     ap.add_argument('--keep-logs', default=None, help='folder where to save the mission logs')
     ap.add_argument('--frontier-min-dist', type=float, default=None,
                     help='frontier.FRONTIER_MIN_DIST_M (no goal nearer to the robot than this)')
-    ap.add_argument('--frontier-beyond', type=float, default=None,
-                    help='frontier.FRONTIER_BEYOND_M (goal this far beyond the frontier node, 0 = on it)')
     a = ap.parse_args()
-    if a.frontier_beyond is not None:
-        frontier.FRONTIER_BEYOND_M = a.frontier_beyond
     if a.frontier_min_dist is not None:
         frontier.FRONTIER_MIN_DIST_M = a.frontier_min_dist
     route_variant.WEIGHT, route_variant.SATURATION_M = a.weight, a.saturation
