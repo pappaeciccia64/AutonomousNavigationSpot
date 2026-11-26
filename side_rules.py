@@ -769,7 +769,7 @@ class SideRulesMission(exploration.Mission):
                                                           self.global_grid.global_occupancy_map)
                          if wp_xy[0] is not None else None)
                 if reach is False:
-                    MISSION_STATS['graphnav_trips_avoided'] += 1
+                    MISSION_STATS['graphnav_trips_avoided'] = MISSION_STATS.get('graphnav_trips_avoided', 0) + 1
                     why = unreached_cell_reason(self.prm, env, wp_xy, candidate_row,
                                                             candidate_col,
                                                             self.global_grid.global_occupancy_map)
