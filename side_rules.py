@@ -138,14 +138,18 @@ class _SideCells:
         unexplored_neighbors.sort(key=lambda x: x[2])
         return unexplored_neighbors
 
+    def get_cell_sides_status(self, row, col):
+        """4-bit mask of the sides already tried (from 0b0000 to 0b1111)."""
+        return self.__dict__.setdefault('explored_sides', {}).get((row, col), 0b0000)
+
     def mark_cell_side_explored(self, row, col, side_bit):
         """
         Record that entry into the cell was tried from side side_bit
         (North 0b1000, East 0b0100, South 0b0010, West 0b0001).
         """
         cell_key = (row, col)
-        current = self.explored_sides.get(cell_key, 0b0000)
-        self.explored_sides[cell_key] = current | side_bit
+        sides = self.__dict__.setdefault('explored_sides', {})
+        sides[cell_key] = sides.get(cell_key, 0b0000) | side_bit
         print(f"[SIDE] Cell ({row},{col}): side {bin(side_bit)} marked as tried "
               f"(now {bin(self.explored_sides[cell_key])})")
 
