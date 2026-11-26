@@ -23,3 +23,7 @@ the main repository's tests).
 Known (24-11): with event_driven_planning, test_cruise fails "the attempt ends cleanly" in the
 0.8 m box scenario (3 runs out of 3), which passes with the main code. The scenario was judged
 impossible by the user (a box appearing 0.8 m ahead); kept as a note for when this variant is tried.
+
+## The stop-and-go (removed from the main code on 25-11)
+
+`tools/run_stop_and_go_mission.sh [run_mission args]`: the mission with the stop-and-go, on the code of 6dc6cbe (the last commit before its removal) in a temporary worktree; `--test` runs that code's tests/test_mission.py.
