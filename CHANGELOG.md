@@ -8,6 +8,20 @@ Until 29-10-2026 the code was a flat set of Italian-named modules (`easy_walk.py
 
 ---
 
+## 2026-11-28 (cruise: a node passed beside is reached)
+
+- `CruisePlanner._node_passed_beside` (`planning_cycle.NODE_PASSED_M` = 0.20 m): when the start
+  of the plan towards the first node is refused (rotation on the spot not clear) and the robot
+  is within 0.20 m of that node (not the goal), the node counts as reached and the plan goes
+  from the robot to the next node, with the same checks (frontier, rotations); if its start is
+  refused too, nothing changes. `[CRUISE] Node passed beside` line, `cruise_nodes_passed_beside`
+  counter. Why: `test_e2e_loop` S13 "random jittered" ended "blocked on the spot" about one run
+  in two. The trajectory cut the corner at node 819 in the wall gap and passed 15 cm beside it;
+  the robot was still projected on the edge coming into it, so every plan started with a 15 cm
+  hop back to 819, a 25-110 deg rotation on the spot 11 cm from the gap corner, refused both ways
+  (penetration 0.156-0.18 m against the 0.15 tolerance). Three goals left in a row: blocked on
+  the spot, in a gap the robot had walked into. `ROTATION_NOISE_TOLERANCE_M` untouched.
+
 ## 2026-11-26 evening (office PC: simulation and frontier, diagnostics)
 
 - `--frontier-beyond M` (`frontier.FRONTIER_BEYOND_M`, default 0 = off): with `--goals frontier`

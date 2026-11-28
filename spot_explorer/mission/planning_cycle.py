@@ -50,6 +50,9 @@ PLAN_REPLAN_MARGIN = 0.10      # the new path must cost 10% less
 CRUISE_BUNDLE_STEP_M = 0.5     # a scan bundle every this many metres walked in cruise
 CRUISE_BUNDLE_REASON_S = 2.0   # and one when the frontier reason changes, at most this often
 BUNDLE_QUEUE_MAX = 8           # bundles waiting for the saver thread; beyond, the oldest is dropped
+# A node the robot passed beside, closer than this (the trajectory cuts the corners), is reached
+# when the start towards it is refused: see CruisePlanner._node_passed_beside.
+NODE_PASSED_M = 0.20
 
 
 class BundleSaver:
@@ -577,6 +580,11 @@ class CruisePlanner:
         t1 = time.perf_counter(); ph['path'] = t1 - t; t = t1
         advance = walk_advance(polyline, frontier)
         advance, turn_stop, backward = self._turns_within(polyline, remainder, advance, snap, robot[2])
+        if turn_stop == 'start':
+            passed = self._node_passed_beside(robot, remainder, snap)
+            if passed is not None:
+                polyline, remainder, frontier, advance, turn_stop, backward = passed
+                next_id = remainder[0]
         confirmed = _cut_polyline(polyline, advance)
         backward = backward[:max(len(confirmed) - 1, 0)]
         t1 = time.perf_counter(); ph['frontier'] = t1 - t; t = t1
@@ -689,6 +697,32 @@ class CruisePlanner:
             self._bundle_xy = (robot[0], robot[1])
             self._bundle_why = (frontier['reason'], now)
             MISSION_STATS['scan_bundles'] += 1
+
+    def _node_passed_beside(self, robot, ids, snap):
+        """The start towards the first node is refused and the robot is within NODE_PASSED_M of
+        it: the trajectory cut the corner at that node and passed beside it, so the node is
+        reached (going back to it would be a short hop with a rotation on the spot, refused
+        where the body is close to an obstacle: the robot blocked on the spot in a passage it
+        walked into). The plan from the robot to the next node, with the same checks (frontier,
+        rotations); None if the first node is the goal, is not that close, or the start of the
+        new plan is refused too. Returns (polyline, ids, frontier, advance, turn_stop, backward)."""
+        if len(ids) < 2:
+            return None
+        nx, ny = self.prm.get_node_position(ids[0])
+        dist = float(np.hypot(nx - robot[0], ny - robot[1]))
+        if dist > NODE_PASSED_M:
+            return None
+        ids = list(ids[1:])
+        polyline = [(robot[0], robot[1])] + [self.prm.get_node_position(n) for n in ids]
+        frontier = safe_frontier.compute_safe_frontier(polyline, snap, allow_escape=False)
+        advance, turn_stop, backward = self._turns_within(polyline, ids, walk_advance(polyline, frontier),
+                                                          snap, robot[2])
+        if turn_stop == 'start':
+            return None
+        MISSION_STATS['cruise_nodes_passed_beside'] = MISSION_STATS.get('cruise_nodes_passed_beside', 0) + 1
+        print(f"[CRUISE] Node passed beside, {dist:.2f} m away (start towards it not clear): reached, "
+              f"the path goes on to node {ids[0]} (cycle {self.cycles}).")
+        return polyline, ids, frontier, advance, turn_stop, backward
 
     @staticmethod
     def _turns_within(polyline, ids, advance, snap, yaw):
