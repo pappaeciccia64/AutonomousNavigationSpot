@@ -17,6 +17,7 @@ from spot_explorer import config as P
 from spot_explorer.records import HANDOFF, MISSION_STATS, append_csv, visualize_grid_with_candidates
 from spot_explorer.mission import attempt_common, cell_attempt
 from spot_explorer.mission import cell_rules
+from spot_explorer.mission import travel
 
 
 # =========================================================================
@@ -110,8 +111,8 @@ class Mission:
         """
         The cells with the general rules (see cell_rules): at every turn the cells already
         seen are closed, then the next cell is the first in the visiting order with a way of
-        at most NEAR_PATH_M in the graph of now (attempt from here, in cruise), otherwise
-        the first with any way (GraphNav to the waypoint nearest to it, then the attempt).
+        at most travel.GRAPHNAV_MIN_WAY_M in the graph of now, otherwise the first with any
+        way; how it is reached (cruise, or GraphNav first): _go.
         A real failure counts against the cell with its entry; no candidate = the end.
         """
         rules = self.rules = cell_rules.CellRules(self.env, self.prm, self.path)
@@ -144,11 +145,7 @@ class Mission:
             self.env._attempt_left_unreachable = False
             self.env._attempt_fail_why = None
             self.env._cells_left_unreachable = []
-            if choice.near:
-                ok = self._attempt(choice.row, choice.col)
-            else:
-                attempt_cruise.stop_if_moving(self.env, "next cell far: GraphNav")
-                ok = self._travel_to_choice(choice)
+            ok = self._go(choice)
             # The cruise may have gone on into other cells (see attempt_cruise): the outcome
             # is that of the last one.
             choice = getattr(self.env, '_chain_choice', None) or choice
@@ -175,19 +172,23 @@ class Mission:
         rules.explain_end(self._attempt_count)
         self._log_progress(final=True)
 
-    def _travel_to_choice(self, choice):
-        """GraphNav to the waypoint nearest to the node the way enters the cell at, then the
-        attempt. True/False as the attempt, None if GraphNav did not get there, 'fall'."""
-        if choice.waypoint is not None:
-            cell, wp = choice.waypoint          # the one the choice checked the goal from
-        else:
-            wps = self.recordingInterface.get_all_manual_waypoints_with_cells()
-            if not wps:
-                return None
-            nx, ny = choice.node_xy
-            cell, wp = min(wps.items(), key=lambda kv: np.hypot(kv[1]['x'] - nx, kv[1]['y'] - ny))
-        res = self._graphnav_to(wp, f"to the waypoint of cell {cell} for cell ({choice.row},{choice.col})",
-                                self.env.get_world_position_from_cell(choice.row, choice.col))
+    def _go(self, choice):
+        """The attempt on choice, in cruise from here or after GraphNav to a waypoint: the one
+        decision of travel.graphnav_waypoint (the same as the next goal prepared in cruise)."""
+        x, y, _, _ = connection.getPosition(self.robot_state_client)
+        wp, how = travel.graphnav_waypoint((x, y), choice, self.recordingInterface.manual_waypoints())
+        print(f"[TRAVEL] Cell ({choice.row},{choice.col}): {how}.")
+        if wp is None:
+            return self._attempt(choice.row, choice.col)
+        MISSION_STATS['graphnav_trips'] = MISSION_STATS.get('graphnav_trips', 0) + 1
+        attempt_cruise.stop_if_moving(self.env, "far goal: GraphNav")
+        return self._travel_to_choice(choice, wp)
+
+    def _travel_to_choice(self, choice, wp):
+        """GraphNav to the waypoint wp (travel.graphnav_waypoint), then the attempt. True/False
+        as the attempt, None if GraphNav did not get there, 'fall'."""
+        res = self._graphnav_to(wp, f"to {wp['name']} for cell ({choice.row},{choice.col})",
+                                tuple(float(v) for v in choice.node_xy))
         if res != 'ok':
             return 'fall' if res == 'fall' else None
         if attempt_common.battery_return_due("after the GraphNav move"):

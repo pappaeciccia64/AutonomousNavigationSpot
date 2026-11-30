@@ -26,7 +26,8 @@ The history of the changes, with the measurements of the missions that motivated
 
 **Mission size.** The default is in `config.py` (`MISSION_GRID_ROWS`, `MISSION_GRID_COLS`, `MISSION_CELL_SIZE_M`): today 8 rows × 7 columns of 2 m, i.e. 16 m to the left and 14 m ahead of the robot. For a single mission, without touching the code (in order of precedence):
 ```bash
-python3 run_mission.py --rows 2 --cols 3 --cell 4      # arguments
+python3 run_mission.py --length 14 --width 10          # metres: ahead of the robot, to its left
+python3 run_mission.py --rows 2 --cols 3 --cell 4      # or in cells
 SPOT_MISSION_GRID="2,3,4" python3 run_mission.py       # environment variable
 ```
 The `[CONFIG] Mission grid` line of the log says which value was used and where it came from.
@@ -75,7 +76,7 @@ python3 tools/bench_graph.py --graph random --distribution halton --seed 7 --pre
 ## How a mission works
 
 ### Cells and exploration
-The area is a grid of cells (`mission/cells.py`) relative to the robot pose at start-up: the **columns** go forward, the **rows** to the left. The cells are visited in a serpentine from the starting corner, or in rings if the robot starts in the centre or mid-side. The next cell (`mission/cell_rules.py`): among the cells the graph can reach from the robot, the first in the visiting order whose way costs at most `NEAR_PATH_M` (4 m on flat ground), reached in cruise without stopping; if none is that near, the first in the visiting order among all, reached with GraphNav. A cell is done when its goal is reached or when 90% of it is already seen in the global map, wherever the robot is (also before moving: no trip towards a cell already seen); it is blocked when every candidate point is inside an obstacle; after `MAX_FAILURES` (2) real failures from the same entry it is set aside and comes back when the graph has a new way into it (`mission/exploration.py`).
+The area is a grid of cells (`mission/cells.py`) relative to the robot pose at start-up: the **columns** go forward, the **rows** to the left. The cells are visited in a serpentine from the starting corner, or in rings if the robot starts in the centre or mid-side. The next cell (`mission/cell_rules.py`): among the cells the graph can reach from the robot, the first in the visiting order whose way costs at most `travel.GRAPHNAV_MIN_WAY_M` (8 m on flat ground, provisional), reached in cruise without stopping; if none is that near, the first in the visiting order among all. How a goal is reached, for the cells and the frontier alike (`mission/travel.py`): a way longer than that goes with GraphNav to the waypoint nearest to the goal (it localizes there and corrects the odometry drift), then in cruise, unless that waypoint would not bring the robot nearer to the goal. A cell is done when its goal is reached or when 90% of it is already seen in the global map, wherever the robot is (also before moving: no trip towards a cell already seen); it is blocked when every candidate point is inside an obstacle; after `MAX_FAILURES` (2) real failures from the same entry it is set aside and comes back when the graph has a new way into it (`mission/exploration.py`).
 
 ### A cell attempt (`CellAttempt` in `mission/cell_attempt.py`)
 The attempt is a cruise (`mission/attempt_cruise.py`): its start (scan, maps, graph, goal and path, `attempt_scan.py`) is the first cycle of the planning thread, then the robot walks along the path without stopping while the planning thread re-plans (`mission/planning_cycle.py`). The start and the outcome are in `cell_attempt.py`.

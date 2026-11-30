@@ -2,6 +2,7 @@
 planning, reachability of a cell (see planning/mission_graph.py for the graph itself)."""
 
 from spot_explorer import config as P
+from spot_explorer.mission.cells import POINT_GOAL_MODES
 from spot_explorer.perception import geometry
 from spot_explorer.planning import roadmap
 from spot_explorer.planning.mission_graph import build_mission_graph
@@ -67,7 +68,7 @@ def planning_cells(env, target_row, target_col, from_xy):
     cell rules try the cell again later. None = every cell, always with the frontier goals
     (env.goal_mode, mission/frontier.py), whose paths may cross any cell.
     """
-    if getattr(env, 'goal_mode', 'cells') == 'frontier':
+    if getattr(env, 'goal_mode', 'cells') in POINT_GOAL_MODES:
         return None
     target = (int(target_row), int(target_col))
     here = tuple(int(v) for v in env.get_cell_from_world(from_xy[0], from_xy[1]))

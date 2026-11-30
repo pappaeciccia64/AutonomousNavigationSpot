@@ -101,6 +101,12 @@ one decision.
 4. **Logic reviews**, after the cells, before the cleanup (planner session unless noted):
    - goals: how they are chosen and moved while walking (next goal prepared in the thread, cell or
      area closed because seen, change in the middle of an edge, hairpins);
+   - planning from the node just reached: when the robot reaches a node, `path_progress` puts it
+     on the next edge of the old path at once, and a new goal is planned from the node after it
+     (Isaac 30-11 18:21:14, density 3: at node 600 the new path went from 559, behind, and back:
+     18 s turning). With "decisions at the nodes" the new path should start from the node reached;
+     also `_prepare_next_cell` (start_node);
+   - default density: 5 nodes/m2 looked as good as 9 with half the edge work (18:02); to decide;
    - the places where two parts of the code decide the same thing (30-11: planner and command on
      where the robot is; cruise preparation and frontier loop on GraphNav; goal chosen from the
      robot and path from the node ahead): find them all;

@@ -5,7 +5,7 @@ import json
 from spot_explorer.robot import motion
 from spot_explorer.mission import planning_cycle
 from spot_explorer.mission import exploration
-from spot_explorer.mission import cell_rules
+from spot_explorer.mission import travel
 from spot_explorer.perception import geometry
 from spot_explorer.perception import slopes
 from spot_explorer.perception import spot_grid
@@ -34,7 +34,7 @@ def mission_switches():
         'config.MISSION_GRAPH_SAMPLING': P.MISSION_GRAPH_SAMPLING,
         'planning_cycle.PLAN_PERIOD_S': planning_cycle.PLAN_PERIOD_S,
         'exploration.Mission': exploration.Mission.__name__,   # a variant may replace it
-        'cell_rules.NEAR_PATH_M': cell_rules.NEAR_PATH_M,
+        'travel.GRAPHNAV_MIN_WAY_M': travel.GRAPHNAV_MIN_WAY_M,
         'config.GRAPHNAV_SHORTCUTS': P.GRAPHNAV_SHORTCUTS,
         'config.GRAPHNAV_ARRIVAL_HEADING': P.GRAPHNAV_ARRIVAL_HEADING,
         'config.WP0_FIDUCIAL_CORRECTION': P.WP0_FIDUCIAL_CORRECTION,

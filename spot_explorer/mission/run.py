@@ -1,4 +1,5 @@
 """Mission start-up and shutdown, emergency shutdown, command line (see run_mission.py)."""
+import math
 import os
 import sys
 import time
@@ -38,6 +39,7 @@ from spot_explorer.records import (MISSION_STATS, MISSION_CTX, install_stdout_te
 from spot_explorer.mission import attempt_common
 from spot_explorer.mission import exploration
 from spot_explorer.mission import frontier
+from spot_explorer.mission import serpentine
 from spot_explorer.mission import planning_cycle
 from spot_explorer.mission import summary
 import argparse
@@ -159,12 +161,18 @@ def _print_configuration():
           f"valid even with the robot outside the cell up to {P.ARRIVAL_OUTSIDE_CELL_M:.2f} m")
 
 
+# Where the goals come from (--goals, config.MISSION_GOALS): the mission class of each mode.
+GOAL_MODES = {'cells': exploration.Mission, 'frontier': frontier.FrontierMission,
+              'serpentine': serpentine.SerpentineMission}
+
+
 def _grid_size(options, verbose=True):
     """Rows, columns and cell side of the mission grid, and where they come from.
 
     Default P.MISSION_GRID_ROWS x P.MISSION_GRID_COLS cells of P.MISSION_CELL_SIZE_M. They
     can be changed without touching the code, in order of precedence:
-      1. arguments:  python3 run_mission.py --rows 2 --cols 4 --cell 5
+      1. arguments:  python3 run_mission.py --length 14 --width 10 (metres: ahead of the robot and
+                     to its left; the cells of --cell m, as many as cover them), or --rows/--cols
       2. variable:   SPOT_MISSION_GRID="rows,cols,cell_side"   e.g. "2,3,3"
     """
     grid_rows, grid_cols, grid_cell = P.MISSION_GRID_ROWS, P.MISSION_GRID_COLS, P.MISSION_CELL_SIZE_M
@@ -186,6 +194,15 @@ def _grid_size(options, verbose=True):
         grid_cols = int(_cli[1]) if _cli[1] is not None else grid_cols
         grid_cell = float(_cli[2]) if _cli[2] is not None else grid_cell
         _grid_source = "arguments --rows/--cols/--cell"
+    length, width = getattr(options, 'length_m', None), getattr(options, 'width_m', None)
+    if length is not None or width is not None:
+        # The area in metres; while the cells exist, the cells that cover it (rounded up).
+        grid_cols = math.ceil(length / grid_cell - 1e-9) if length is not None else grid_cols
+        grid_rows = math.ceil(width / grid_cell - 1e-9) if width is not None else grid_rows
+        _grid_source = (f"arguments --length/--width: {grid_cols * grid_cell:g} m ahead x {grid_rows * grid_cell:g} m "
+                        f"to the left, the asked "
+                        + " x ".join(f"{v:g} m" if v is not None else "default" for v in (length, width))
+                        + " rounded up to whole cells")
     return grid_rows, grid_cols, grid_cell, _grid_source
 
 
@@ -406,7 +423,7 @@ def easy_walk(options):
 
             recordingInterface.set_download_filepath(graph_folder)
 
-            mission_class = frontier.GOAL_MODES[P.MISSION_GOALS]
+            mission_class = GOAL_MODES[P.MISSION_GOALS]
             print(f"[CONFIG] Goals: {P.MISSION_GOALS} (--goals)"
                   + (f", {frontier.FRONTIER_BEYOND_M:g} m beyond the frontier (--frontier-beyond)"  # ADD 26-11
                      if P.MISSION_GOALS == 'frontier' and frontier.FRONTIER_BEYOND_M > 0 else ""))
@@ -448,6 +465,12 @@ def _parse_args(argv=None):
     MISSION_LATTICE_SPACING_M, MISSION_LATTICE_RINGS, MISSION_GRAPH_SAMPLING...).
     """
     p = argparse.ArgumentParser(description="Autonomous exploration mission with Spot")
+    p.add_argument('--length', type=float, default=None, metavar='M',
+                   help="length of the mission area in m, ahead of the robot at power-on "
+                        f"(default {P.MISSION_GRID_COLS} x {P.MISSION_CELL_SIZE_M:g} m)")
+    p.add_argument('--width', type=float, default=None, metavar='M',
+                   help="width of the mission area in m, to the robot's left at power-on "
+                        f"(default {P.MISSION_GRID_ROWS} x {P.MISSION_CELL_SIZE_M:g} m)")
     p.add_argument('--rows', type=int, default=None,
                    help=f"rows of cells, to the robot's left (default {P.MISSION_GRID_ROWS})")
     p.add_argument('--cols', type=int, default=None,
@@ -459,9 +482,10 @@ def _parse_args(argv=None):
                         f"or 'row,column' (default {P.MISSION_START_POSITION})")
     p.add_argument('--order', choices=cells.VISIT_ORDERS, default=None,
                    help=f"visiting order of the cells (default {P.MISSION_VISIT_ORDER})")
-    p.add_argument('--goals', choices=('cells', 'frontier'), default=None,
-                   help=f"where the goals come from: the next cell of the visit, or the cheapest "
-                        f"frontier node (default {P.MISSION_GOALS})")
+    p.add_argument('--goals', choices=tuple(GOAL_MODES), default=None,
+                   help=f"where the goals come from: the next cell of the visit, the cheapest "
+                        f"frontier node, or the points of a serpentine over the area with something "
+                        f"left to see (default {P.MISSION_GOALS})")
     p.add_argument('--frontier-beyond', type=float, default=None, metavar='M',  # ADD 26-11
                    help="with --goals frontier: the goal up to M m beyond the frontier node, into the "
                         f"unseen (default {frontier.FRONTIER_BEYOND_M:g} = the frontier node itself; tried: 1.0)")
@@ -502,6 +526,10 @@ def _parse_args(argv=None):
         p.error("--rows and --cols must be at least 1")
     if a.cell is not None and a.cell <= 0:
         p.error("--cell must be positive")
+    if (a.length is not None or a.width is not None) and (a.rows is not None or a.cols is not None):
+        p.error("give the area either in metres (--length/--width) or in cells (--rows/--cols)")
+    if a.length is not None and a.length <= 0 or a.width is not None and a.width <= 0:
+        p.error("--length and --width must be positive")
     if a.start is not None:
         try:
             # Only the form here; main() checks that the cell is inside the grid.
@@ -541,6 +569,7 @@ def main():
     options.grid_rows = args.rows
     options.grid_cols = args.cols
     options.grid_cell = args.cell
+    options.length_m, options.width_m = args.length, args.width
     options.start_position = args.start
     if args.order is not None:
         P.MISSION_VISIT_ORDER = args.order

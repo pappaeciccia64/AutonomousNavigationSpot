@@ -8,6 +8,44 @@ Until 29-10-2026 the code was a flat set of Italian-named modules (`easy_walk.py
 
 ---
 
+## 2026-11-30 late evening (the cells out, step 1: the mission area in metres)
+
+- **`--goals serpentine`** (`mission/serpentine.py`, step 2): the goals are points of a serpentine
+  over the area (strips `STRIP_M` 2 m apart along the robot's heading at power-on, a point every
+  `STEP_M` 2 m, back and forth from the side nearest to the robot). The next goal is the first
+  point in order whose surroundings (a disc of half a strip) are not yet seen for 90%: a point
+  whose area the robot already saw while walking is never chosen (14:52: three cell goals in 6 s,
+  each cell closed by what the robot saw on the way). The goal is the reachable node within
+  `SNAP_M` 1 m of the point, not occupied; with none the point waits for a later choice. Same
+  interface as the frontier (`choose()` -> `cell_rules.Choice`), same mission loop
+  (`FrontierMission`, now with the goal source in `make_rules()`), the next goal prepared in the
+  planning thread while walking; the route line of Dijkstra is the serpentine. `cells.POINT_GOAL_MODES`
+  ('frontier', 'serpentine'): the modes where the cells are only containers. `run.GOAL_MODES`
+  replaces `frontier.GOAL_MODES`. Fast tests only: NOT yet tried in Isaac.
+- Isaac 30-11 18:02 and 18:18 (boscaglia, cells, seed 177747119, with the cruise/GraphNav
+  decision below): density 5 and 3 nodes/m2 against 9 (17:35): 49/49 cells at all three, 7.5-7.6
+  min, one cruise for the whole mission (no GraphNav), the `edges` phase 0.05 / 0.04 s against
+  0.09-0.10. At density 3 one hairpin (18:21:14, 18 s): see TODO, plan point 4.
+- `run_mission.py --length L --width W`: the mission area in metres, ahead of the robot at
+  power-on and to its left (same frame and same start positions as before). While the cells
+  exist the grid is the cells of `--cell` m that cover it, rounded up; the `[CONFIG] Mission grid`
+  line says so. `--rows`/`--cols` stay until the cells go (step 6 of the plan); the two ways
+  together are refused.
+
+## 2026-11-30 late evening (cruise or GraphNav: one decision)
+
+- **`mission/travel.py`, `graphnav_waypoint`**: one decision for the cells and the frontier,
+  used by the mission loop (`exploration.Mission._go`, also by `FrontierMission`) and by the next
+  goal prepared in cruise (`attempt_cruise._prepare_next_cell`). They decided apart: in the
+  frontier mission of 15:14 the cruise stopped twice for a GraphNav trip the loop never made.
+  A way of at most `GRAPHNAV_MIN_WAY_M` (8 m, provisional, was `cell_rules.NEAR_PATH_M` 4 m; to
+  be set in the field with `drift.csv`) is walked in cruise; longer, GraphNav to the waypoint
+  nearest to the goal (all `wp_N` by position, `map_recording.manual_waypoints`), unless it
+  would not bring the robot nearer to the goal by more than `GOAL_REACHED_TOLERANCE_M` (17:42:
+  a GraphNav trip of 0.0 m to wp_98, then a turn on the spot). Note: `Choice.near` also orders
+  the cells (the near ones first), so with 8 m the order of the cells changes too, not only how
+  they are reached. Tests in `test_frontier.py` (`travel_rule`).
+
 ## 2026-11-30 evening (the planning period from the command line; what depends on it follows it)
 
 - `run_mission.py --plan-period S` (`planning_cycle.PLAN_PERIOD_S`, default 0.4 s): the

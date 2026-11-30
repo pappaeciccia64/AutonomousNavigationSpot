@@ -46,6 +46,8 @@ MISSION_VISIT_ORDER = 'auto'
 #   'cells'    the next cell of the visit (serpentine or rings), its goal near the centre;
 #   'frontier' the cheapest frontier node from the robot, with the route of the visit as a cost
 #              (mission/frontier.py); the cells are only containers.
+#   'serpentine' the points of a serpentine over the area (strips 2 m apart, a point every 2 m),
+#              in order, skipping those whose surroundings are already seen (mission/serpentine.py).
 # From the command line: --goals.
 MISSION_GOALS = 'cells'
 

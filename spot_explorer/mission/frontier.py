@@ -170,25 +170,34 @@ class FrontierRules:
 
 
 class FrontierMission(exploration.Mission):
-    """exploration.Mission with the goals from the frontier (see the module docstring)."""
+    """exploration.Mission with the goals from the frontier (see the module docstring). The goal
+    source (make_rules) is the only difference from the serpentine goals (mission/serpentine.py),
+    which use the same loop."""
+    TAG, STAT, GOAL_MODE = 'FRONTIER', 'frontier', 'frontier'
+    NONE_LEFT = "no frontier node reachable"
 
     def __init__(self, *a, **k):
         super().__init__(*a, **k)
         self.prm.set_route_line([self.env.get_world_position_from_cell(r, c) for r, c in self.path])
 
+    def make_rules(self):
+        return FrontierRules(self.env, self.prm)
+
+    def intro(self):
+        return (f"Goals from the frontier: the cheapest frontier node of a Dijkstra search from the robot, "
+                f"with the distance from the route (weight {roadmap.ROUTE_WEIGHT}, saturated at "
+                f"{roadmap.ROUTE_SATURATION_M} m); end at {100 * FRONTIER_END_SEEN:.0f}% of the area seen.")
+
     def explore(self):
-        self.env.goal_mode = 'frontier'
-        print(f"[FRONTIER] Goals from the frontier: the cheapest frontier node of a Dijkstra search "
-              f"from the robot, with the distance from the route (weight {roadmap.ROUTE_WEIGHT}, "
-              f"saturated at {roadmap.ROUTE_SATURATION_M} m); end at {100 * FRONTIER_END_SEEN:.0f}% "
-              f"of the area seen.")
+        self.env.goal_mode = self.GOAL_MODE
+        print(f"[{self.TAG}] {self.intro()}")
         try:
             self._explore_frontier()
         finally:
             self.env._forced_goal = None
 
     def _explore_frontier(self):
-        rules = self.rules = FrontierRules(self.env, self.prm)
+        rules = self.rules = self.make_rules()
         self.env._cell_rules = rules              # in cruise: the next goal while walking
         self.env._on_chained_visit = self._on_visited
         self._t0 = time.time()
@@ -207,12 +216,12 @@ class FrontierMission(exploration.Mission):
             x, y, _, _ = connection.getPosition(self.robot_state_client)
             choice = rules.choose((x, y), self.global_grid.global_occupancy_map)
             if choice is None:
-                why_end = "no frontier node reachable"
+                why_end = self.NONE_LEFT
                 break
             self.env._chain_choice = None
             self.env._attempt_left_unreachable = False
             self.env._attempt_fail_why = None
-            ok = self._attempt(choice.row, choice.col)
+            ok = self._go(choice)
             # In cruise the robot may have gone on through other frontier goals: the last one.
             last = getattr(self.env, '_forced_goal', None) or (choice.row, choice.col) + choice.node_xy
             self.env._forced_goal = None
@@ -224,17 +233,17 @@ class FrontierMission(exploration.Mission):
             else:
                 failures += 1
                 rules.refuse(gx, gy)
-                MISSION_STATS['frontier_goals_failed'] = MISSION_STATS.get('frontier_goals_failed', 0) + 1
-                print(f"[FRONTIER] Goal ({gx:.2f}, {gy:.2f}) not reached "
+                MISSION_STATS[f'{self.STAT}_goals_failed'] = MISSION_STATS.get(f'{self.STAT}_goals_failed', 0) + 1
+                print(f"[{self.TAG}] Goal ({gx:.2f}, {gy:.2f}) not reached "
                       f"({getattr(self.env, '_attempt_fail_why', None) or 'attempt failed'}): no goal within "
                       f"{FRONTIER_REFUSED_RADIUS_M} m of it for the rest of the mission ({failures} failed in a row).")
                 if failures >= FRONTIER_MAX_FAILURES:
                     why_end = f"{failures} goals failed in a row"
                     break
         attempt_cruise.stop_if_moving(self.env, "end of the exploration")
-        MISSION_STATS['frontier_end'] = why_end
-        print(f"[FRONTIER] End of the exploration: {why_end}, after "
-              f"{MISSION_STATS.get('frontier_goals', 0)} goals ({MISSION_STATS.get('frontier_goals_failed', 0)} failed).")
+        MISSION_STATS[f'{self.STAT}_end'] = why_end
+        print(f"[{self.TAG}] End of the exploration: {why_end}, after "
+              f"{MISSION_STATS.get(f'{self.STAT}_goals', 0)} goals ({MISSION_STATS.get(f'{self.STAT}_goals_failed', 0)} failed).")
         self._log_progress(final=True)
 
     def _first_scan(self):
@@ -245,12 +254,10 @@ class FrontierMission(exploration.Mission):
             return
         x, y, _, _ = connection.getPosition(self.robot_state_client)
         row, col = (int(v) for v in self.env.get_cell_from_world(x, y))
-        print(f"[FRONTIER] First scan: attempt on the cell of the robot ({row},{col}), goal on the robot.")
+        print(f"[{self.TAG}] First scan: attempt on the cell of the robot ({row},{col}), goal on the robot.")
         self.env._forced_goal = (row, col, float(x), float(y))
         try:
             self._attempt(row, col)
         finally:
             self.env._forced_goal = None
 
-
-GOAL_MODES = {'cells': exploration.Mission, 'frontier': FrontierMission}

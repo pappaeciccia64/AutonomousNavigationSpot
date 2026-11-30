@@ -29,7 +29,7 @@ sys.path[:0] = [os.path.dirname(HERE), HERE]
 
 import test_e2e_loop as e2e                                                    # noqa: E402
 from spot_explorer import config, records                                      # noqa: E402
-from spot_explorer.mission import attempt_common, attempt_cruise, cell_attempt, cells, planning_cycle  # noqa: E402
+from spot_explorer.mission import attempt_common, attempt_cruise, cell_attempt, cells, planning_cycle, travel  # noqa: E402
 from spot_explorer.perception import geometry                                  # noqa: E402
 from spot_explorer.planning import edge_evaluation, mission_graph, roadmap, safe_frontier   # noqa: E402
 from spot_explorer.perception import low_obstacles   # noqa: E402
@@ -341,11 +341,11 @@ def main():
     done_cb = []
     real_env._cell_rules = rules
     real_env._on_chained_visit = lambda r, c, x, y: done_cb.append((r, c))
-    near0, cell_rules.NEAR_PATH_M = cell_rules.NEAR_PATH_M, 8.0
+    near0, travel.GRAPHNAV_MIN_WAY_M = travel.GRAPHNAV_MIN_WAY_M, 8.0
     try:
         r = run("step C: one cruise through three cells", [], (2.0, 2.0, 0.785), [(0, 1)], env=real_env)
     finally:
-        cell_rules.NEAR_PATH_M = near0
+        travel.GRAPHNAV_MIN_WAY_M = near0
     switches = [l for l in r['log'].splitlines() if 'done while walking' in l]
     check(r['oks'] == [True], f"the attempt ends well ({r['oks']})")
     check(len(switches) >= 2, f"two cells done while walking, the next prepared in the planning thread "
@@ -380,12 +380,12 @@ def main():
     env2._cell_rules = cell_rules.CellRules(env2, None, env2.generate_visit_path('auto', start_cell=(0, 0)))
     env2._on_chained_visit = lambda r, c, x, y: None
     # The way to the next cell goes around the box (~10 m): "near" up to 15 m here.
-    near0, cell_rules.NEAR_PATH_M = cell_rules.NEAR_PATH_M, 15.0
+    near0, travel.GRAPHNAV_MIN_WAY_M = travel.GRAPHNAV_MIN_WAY_M, 15.0
     try:
         r = run("cell without a reachable goal: left while walking", [(6.3, 10.7, 1.3, 5.7)],
                 (2.0, 2.0, 0.785), [(0, 1)], env=env2)
     finally:
-        cell_rules.NEAR_PATH_M = near0
+        travel.GRAPHNAV_MIN_WAY_M = near0
     left = [l for l in r['log'].splitlines() if 'left while walking' in l]
     check(len(left) == 1 and 'Cell (0,1) left' in left[0], f"(0,1) left while walking ({left[:1]})")
     lines = r['log'].splitlines()

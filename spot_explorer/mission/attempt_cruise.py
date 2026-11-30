@@ -50,10 +50,12 @@ import numpy as np
 
 from spot_explorer import config as P
 from spot_explorer.graphnav import map_recording
+from spot_explorer.mission.cells import POINT_GOAL_MODES
 from spot_explorer.mission import planning_cycle
 from spot_explorer.mission import mission_prm
 from spot_explorer.planning import goal as goal_choice
 from spot_explorer.mission import attempt_common
+from spot_explorer.mission import travel
 from spot_explorer.mission.attempt_common import CONTINUE, STOP, FAILED, battery_return_due
 from spot_explorer.perception import gait
 from spot_explorer.perception import global_maps
@@ -108,10 +110,11 @@ CRUISE_HANDOFF_M = 0.5
 # map, wherever the robot is: the goal is only a place to see the cell from.
 # When the target cell is done the cruise goes on. The planning thread (the only one touching
 # graph, maps and cells) marks the cell, chooses the next one with the cell rules (only cells
-# within NEAR_PATH_M), its goal and the path, and keeps planning towards it (_prepare_next_cell,
-# run by CruisePlanner.switch_job), while the robot walks the last confirmed stretch. The main
-# thread only records the GraphNav waypoint of the cell done. If the next cell cannot be prepared
-# the cruise ends with the hand-off. The main thread waits at most CRUISE_SWITCH_WAIT_S for it.
+# reached in cruise, see travel.graphnav_waypoint), its goal and the path, and keeps planning
+# towards it (_prepare_next_cell, run by CruisePlanner.switch_job), while the robot walks the
+# last confirmed stretch. The main thread only records the GraphNav waypoint of the cell done.
+# If the next cell cannot be prepared the cruise ends with the hand-off. The main thread waits
+# at most CRUISE_SWITCH_WAIT_S for it.
 CRUISE_SWITCH_WAIT_S = 3.0
 # The first command of a cruise comes from the first plan of the planning thread (the same
 # cycle as every other): it starts if the plan confirms at least CRUISE_MIN_AHEAD_M (the
@@ -1049,12 +1052,17 @@ class CruiseSteps:
         if tuple(cell) != tuple(getattr(planner, 'target_cell', cell)):
             planner.target_cell, planner.tried_goals, planner.repicks = tuple(cell), [], 0
 
+    def _waypoints(self):
+        """Our GraphNav waypoints by position (map_recording.manual_waypoints), [] without them."""
+        ri = getattr(self, 'recordingInterface', None)
+        return ri.manual_waypoints() if ri is not None and hasattr(ri, 'manual_waypoints') else []
+
     def _prepare_next_cell(self, planner, scan, robot, done, why, where="", exclude=()):
         """
         In the planning thread (CruisePlanner.switch_job, or _on_no_path), on the fresh scan of
         the cycle: the cell done is marked (done None: the cell is left because unreachable
-        now, not marked), the next one chosen (cell_rules, only within NEAR_PATH_M, not in
-        exclude), its goal and the path; the planner goes on towards it, keeping the edge being
+        now, not marked), the next one chosen (cell_rules, not in exclude; only if
+        travel.graphnav_waypoint says cruise), its goal and the path; the planner goes on towards it, keeping the edge being
         walked. Returns the 'switch' of the plan: next = (row, col), goal and the path ids, or
         next None and the reason.
         """
@@ -1065,13 +1073,13 @@ class CruiseSteps:
         info = dict(kind='cell', done=done, why=why, where=where, next=None)
         rules = getattr(env, '_cell_rules', None)
         _seg, prev_id, next_id = planner.robot_edge(robot)
-        # Frontier goals: chosen from the node the robot walks to (the end of the edge being
+        # Point goals (frontier, serpentine): chosen from the node the robot walks to (the end of the edge being
         # walked), where the path to the new goal starts too (_goal_with_path from next_id), so
         # the choice and the path agree: the costs and FRONTIER_MIN_DIST_M are the path's.
         # Chosen from the robot, a goal just beyond that node with no edge from it (closer than
         # the shortest edge) or behind the robot got a path to the node, back and to the goal:
         # Isaac 30-11 11:41, boscaglia, three times minutes turning on the spot on the goal.
-        start = (next_id if getattr(env, 'goal_mode', 'cells') == 'frontier'
+        start = (next_id if getattr(env, 'goal_mode', 'cells') in POINT_GOAL_MODES
                  and next_id != edge_evaluation.TEMP_NODE and next_id in prm.nodes else None)
         kw = dict(start_node=start) if start is not None else {}
         choice = (rules.choose((robot[0], robot[1]), gm, self.sampler, exclude=exclude, **kw)
@@ -1080,8 +1088,9 @@ class CruiseSteps:
             info['reason'] = "no other candidate cell"
             return info
         info['choice'] = choice
-        if not choice.near:
-            info['reason'] = f"next cell ({choice.row},{choice.col}) way costing {choice.length:.1f} (m on flat ground): GraphNav"
+        wp, how = travel.graphnav_waypoint((robot[0], robot[1]), choice, self._waypoints())
+        if wp is not None:
+            info['reason'] = f"next cell ({choice.row},{choice.col}): {how}"
             return info
         prm.clear_penalties_for_attempt()
         ids, gid, tx, ty = self._goal_with_path(choice.row, choice.col, scan, robot, next_id, [])

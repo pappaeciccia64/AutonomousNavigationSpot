@@ -22,9 +22,9 @@ length, plus the slopes of the edges already seen, plus the penalties), from the
 the goal the attempt would choose in the cell (has_goal). With alpha = 1 a cost is metres on
 flat ground.
 
-The choice: among the candidates whose way costs at most NEAR_PATH_M, the first in the
+The choice: among the candidates whose way costs at most travel.GRAPHNAV_MIN_WAY_M, the first in the
 visiting order, reached in cruise; if none is that near, the first in the visiting order
-among all the candidates, reached with GraphNav (the exception, with a stop). A cell that
+among all the candidates (how it is reached: travel.graphnav_waypoint). A cell that
 already failed comes after all the others (in the visiting order among the failed ones):
 its second try comes later, from where the robot is then, not at once from the same side.
 """
@@ -33,12 +33,12 @@ import numpy as np
 
 from spot_explorer.mission import mission_prm
 from spot_explorer.mission import recovery
+from spot_explorer.mission import travel
 from spot_explorer.perception import geometry
 from spot_explorer.planning import goal as goal_choice
 from spot_explorer.planning import roadmap
 from spot_explorer.records import MISSION_STATS
 
-NEAR_PATH_M = 4.0          # a way costing at most this (metres on flat ground) is walked in cruise; more, GraphNav
 MAX_FAILURES = 2           # real failures (the robot went and stopped) before setting aside
 
 
@@ -50,7 +50,7 @@ class Choice:
         self.row, self.col, self.rank = int(row), int(col), int(rank)
         self.length, self.entry, self.edge = float(length), entry, edge
         self.node, self.node_xy = node, node_xy
-        self.near = self.length <= NEAR_PATH_M
+        self.near = self.length <= travel.GRAPHNAV_MIN_WAY_M
         self.waypoint = None        # far: (cell, data) of the GraphNav waypoint to start from
 
     def describe_entry(self):
@@ -59,7 +59,7 @@ class Choice:
         return f"entering from cell {self.entry} (edge {self.edge[0]}->{self.edge[1]})"
 
     def describe(self):
-        how = "in cruise" if self.near else "with GraphNav"
+        how = "near" if self.near else "far"
         return f"cell ({self.row},{self.col}), way costing {self.length:.1f} (m on flat ground), {self.describe_entry()}: {how}"
 
 
@@ -210,7 +210,7 @@ class CellRules:
             cost = self.has_goal(start, robot_xy, r, c, cells_of, global_map, sampler) if ch.near else None
             if cost is not None:
                 ch.length = max(length, cost)
-            ch.near = cost is not None and ch.length <= NEAR_PATH_M
+            ch.near = cost is not None and ch.length <= travel.GRAPHNAV_MIN_WAY_M
             if ch.near:
                 ok = True
             elif waypoints:
@@ -222,7 +222,7 @@ class CellRules:
                 ok = wstart is not None and self.has_goal(wstart, wxy, r, c, cells_of, global_map, sampler) is not None
             else:
                 # No waypoints to check from: far is fine, near without a goal is not.
-                ok = cost is not None or length > NEAR_PATH_M
+                ok = cost is not None or length > travel.GRAPHNAV_MIN_WAY_M
             if not ok:
                 self.status[(r, c)] = ("unreachable: a way into the cell, but no goal the attempt "
                                        "would accept is reachable" + ("" if ch.near else " from the waypoint"))

@@ -543,6 +543,20 @@ class RecordingInterface(object):
             f.write(data)
             f.close()
 
+    def manual_waypoints(self):
+        """
+        The waypoints created by us (wp_N), all of them, by position: a list of dicts with
+        name, id, x, y, z, yaw (VISION, as created) and cell_row, cell_col (None if none). The
+        breadcrumbs are wp_N too: GraphNav can go to any of them (mission.travel).
+        """
+        out = []
+        for name, d in list(self.waypoint_poses.items()):
+            if not (name.startswith('wp_') and len(name.split('_')) == 2):
+                continue
+            out.append(dict(name=name, id=d['waypoint_id'], x=d['x'], y=d['y'], z=d['z'], yaw=d['yaw'],
+                            cell_row=d.get('cell_row'), cell_col=d.get('cell_col')))
+        return out
+
     def get_all_manual_waypoints_with_cells(self):
         """
         The waypoints created by us (wp_N) that have a cell: {(row, column): data}, with
