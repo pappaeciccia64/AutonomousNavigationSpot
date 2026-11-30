@@ -194,17 +194,17 @@ def check_heading_rule():
     corridor = NS(obstacle_dist=od, origin_x=ox, origin_y=oy, cell_size=cs)
     f = planning_cycle.CruisePlanner._turns_within
     back_out = [(0.3, 0.0), (-1.0, 0.0), (-2.5, 0.0)]          # robot nose to the dead end, path out
-    adv, stop, back = f(back_out, [1, 2], 2.8, free, 0.0)
+    adv, stop, back, _t = f(back_out, [1, 2], 2.8, free, 0.0)
     check(stop is None and back == [False, False], f"open field: turns round and walks forward ({back})")
-    adv, stop, back = f(back_out, [1, 2], 2.8, corridor, 0.0)
+    adv, stop, back, _t = f(back_out, [1, 2], 2.8, corridor, 0.0)
     check(stop is None and adv == 2.8 and back == [True, True], f"dead end: out backwards, no rotation ({back})")
-    adv, stop, back = f([(0.3, 0.0), (0.3, 0.25)], [1], 0.25, corridor, 0.0)
+    adv, stop, back, _t = f([(0.3, 0.0), (0.3, 0.25)], [1], 0.25, corridor, 0.0)
     check(stop == 'start' and adv == 0.0, f"node beside the robot in the corridor: 90 deg neither way, the stretch stops ({stop})")
     # Corridor opening into the open at x < -1.5: out backwards, round at the first node outside.
     od2 = np.where(X < -1.5, 5.0, od)
     opening = NS(obstacle_dist=od2, origin_x=ox, origin_y=oy, cell_size=cs)
     path = [(0.3, 0.0), (-2.5, 0.0), (-2.5, 1.5)]
-    adv, stop, back = f(path, [1, 2], 4.3, opening, 0.0)
+    adv, stop, back, _t = f(path, [1, 2], 4.3, opening, 0.0)
     check(stop is None and back == [True, False], f"backwards out of the corridor, forward once it can turn ({back})")
 
 

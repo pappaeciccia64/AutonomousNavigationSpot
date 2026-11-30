@@ -53,18 +53,83 @@ simulator missions after each, then push):
    summary, the docs.
 
 **Open, to discuss with Andrea**
+- Cleanup: the `# ADD 26-11` / `# FIX 26-11` markers in our own code (`tools/live_viewer.py`,
+  `tools/mission_viewer.py`, `mission/planning_cycle.py`, `mission/frontier.py`) were put there
+  by mistake: the markers are only for Gian's simulation code. Out, the history is in
+  `CHANGELOG.md`.
 - Point 2, `test_e2e_loop` S13 "random jittered" (blocked in a wall gap): the trajectory cuts a
   corner 15 cm beside node 819, the plan still asks to go back to that node with a 25-110 deg
   turn 11 cm from the wall, the swept check refuses it, 3 times = blocked on the spot. Proposed
   fix (rule: a node passed within 0.20 m that is not the goal counts as reached; the usual
   checks still decide): branch `wip-node-passed-beside` (3dff322), NOT merged; S13 x10 with it:
   10/10 (without: 4/8, 4/6, 1/4 failures).
-- Logs: keep only the per-tag switches (`records.LOG_OFF`, done) or adopt Gian's `missionLog.py`
-  (one function per message, ~360, written on the stop-and-go messages of 30-10: it would have
-  to be rewritten on today's messages). Possible middle way: a messages module only for the long
-  blocks (configuration, summary, emergency).
+- Logs (decided 30-11): Gian brings his `missionLog.py` (one function per message, the tag
+  switches, EMERGENCY and FALL always on) onto the code now on `andrea-branch` (2d7ffa2). Here
+  meanwhile only `records.LOG_OFF`. After the cells are out and the code is cleaned, his version
+  is taken here and brought up to date with the messages of then. Until then no work on the logs
+  here beyond what the changes need.
 - Gian's TODO "build the graph once": the graph is already built once per mission (0.2 s);
   once for all missions makes no sense while the area is tied to the start pose.
+
+## Plan from 30-11 evening: order and who
+
+Two Claude sessions work on the same tree, each on its own files (they agree before touching
+the other's): the **planner session** (`planning_cycle`, goals, cells, Dijkstra) and the
+**motion session** (`motion`, GraphNav, viewers, summary). The **user** runs the Isaac missions
+and decides; Andrea and Gian review. After every step: fast tests only, then an Isaac mission
+(boscaglia, 7 x 7, seed 177747119, cells and frontier) read by both sessions. Rule for every
+change: general logic, no code for one special case; where two places decide the same thing,
+one decision.
+
+1. **Close today's round** (user + both): validation mission of the rotation rules of 30-11
+   evening (one decision per edge, the rotation checked again where it was decided); if it is
+   good, local commit, then push of `continuous-motion`.
+2. **Cruise or GraphNav, one decision** (motion session): one function for cells and frontier,
+   used by the mission loop and by `_prepare_next_cell`; GraphNav for long ways only
+   (provisional threshold 8 m instead of 4, to be set in the field with `drift.csv`); GraphNav to
+   the waypoint nearest to the GOAL, never when the robot is already there (so the waypoints by
+   position, `map_recording.nearest_waypoint`, come here already; step 5 of 3 then only takes the
+   cell out of `create_default_waypoint` and `get_all_manual_waypoints_with_cells`). Idea to weigh: also
+   after many metres walked in cruise without a GraphNav localization.
+3. **The cells out** (Point 4 above): steps 1-3 planner session (area in metres; serpentine and
+   frontier goals behind one interface; the attempt towards a point), then steps 5-6 motion
+   session (waypoints by position on the new interface; cell mode into `varianti/`; viewers,
+   summary, docs). Requirements from 30-11: the next goal where much is still unseen, not "the
+   next cell not closed" (14:52: three goals in 6 s, each cell closed by what the robot saw
+   while walking); decide which side of the frontier is the goal (the seen free node next to the
+   unseen, as today and as in Yamauchi 1997, or the first unseen node).
+4. **Logic reviews**, after the cells, before the cleanup (planner session unless noted):
+   - goals: how they are chosen and moved while walking (next goal prepared in the thread, cell or
+     area closed because seen, change in the middle of an edge, hairpins);
+   - the places where two parts of the code decide the same thing (30-11: planner and command on
+     where the robot is; cruise preparation and frontier loop on GraphNav; goal chosen from the
+     robot and path from the node ahead): find them all;
+   - the rotation rules as a whole (exits closed for a turn, side in the command, one decision
+     per edge), with the motion session;
+   - Dijkstra: where and how it is used (path, goal choice, reachability over the whole graph at
+     every choice), its cost on 3000 nodes (~0.25 s on the laptop for a far goal), A* or a search
+     limited around the robot;
+   - scans: the period (30-11: 0.4 s stays, 0.8 and 1.0 s worse: up to 12 cm from the line, stops
+     "too far from the path") and updating only what is new (`SETTLED_EDGES`, `SLOPE_ONCE`):
+     measured in Isaac, then on the CORE; a mission at 6 nodes/m2 against 9.
+5. **Safety margins** (user + Andrea decide, planner session measures): 0.30 m from the centre
+   (5 cm of air on the sides) and the 10 cm off the line the cruise tolerates, for the real robot.
+6. **Simulator GraphNav** (motion session, with Gian: it is his code, `FIX`/`ADD` markers): some
+   odometry drift and a correction when GraphNav localizes (like Spot's loop closure), so the
+   simulator says something about the cruise/GraphNav threshold.
+7. **Cleanup** (both, each on its files): the `ADD`/`FIX 26-11` markers in our code (above);
+   general cleanup on the reviewed logic; branch `wip-node-passed-beside` superseded (S13 6/6
+   with the rule of 30-11) to be deleted if Andrea agrees; `test_path_command`: the fake robot
+   mixes real and simulated clock (fails at random with the machine loaded, Isaac on).
+8. **Logs** (Gian, then planner session): Gian's `missionLog.py` on `andrea-branch`; taken here
+   after 3 and 7 and brought up to date (see "Logs" above).
+9. **andrea-branch** (planner session, when the user says): the code after 7, one commit.
+10. **Literature** (planner session, any time): work close to ours (frontier exploration,
+    Yamauchi 1997; graph planners with continuous motion on legged robots: GBPlanner/CERBERUS on
+    Spot, TARE, FUEL; coverage), with the definitions of frontier; written up as a document.
+11. **Viewers** (motion session, optional): the unseen side of the frontier too, in another colour.
+12. **In the field**: the list below (grass, GraphNav mobility parameters on returns, battery
+    threshold) plus the drift at GraphNav arrivals for 2, the period and edge options on the CORE.
 
 ---
 

@@ -485,6 +485,13 @@ PATH_TURN_IN_PLACE_DEG = 60.0
 # turn): beyond this it turns on the spot first. Above half of PATH_TURN_IN_PLACE_DEG, so
 # that a new send in the middle of a turn while walking does not stop the robot.
 PATH_START_IN_PLACE_DEG = 35.0
+# Rotations on the spot are in the command as poses at most PATH_TURN_STEP_DEG apart, so the
+# side is the commanded one (with two poses 180 degrees apart Spot, or the simulator, picks
+# one). The side is the one the planner checked (turns, see path_trajectory), as long as it
+# turns at most PATH_TURN_SIDE_MARGIN_DEG more than the rotation checked; otherwise the
+# shorter one (the robot already past the heading wanted does not go the long way round).
+PATH_TURN_STEP_DEG = 90.0
+PATH_TURN_SIDE_MARGIN_DEG = 30.0
 PATH_MAX_DEVIATION_M = 0.10
 # During a rotation on the spot at the start Spot moves the body centre by up to ~10 cm: until
 # it ends (+0.5 s) the deviation limit is this.
@@ -511,20 +518,43 @@ def _wrap(a):
     return float(np.arctan2(np.sin(a), np.cos(a)))
 
 
+def _turn_delta(frm, to, checked=0.0):
+    """Signed rotation from heading frm to heading to: on the side of the rotation checked
+    (its sign) if that is at most PATH_TURN_SIDE_MARGIN_DEG more than it, else the shorter."""
+    d = _angle_diff(to, frm)
+    if checked and abs(d) > 1e-9 and np.sign(d) != np.sign(checked):
+        other = d + np.sign(checked) * 2.0 * np.pi
+        if abs(other) <= abs(checked) + np.radians(PATH_TURN_SIDE_MARGIN_DEG):
+            return float(other)
+    return d
+
+
+def _turn_poses(x, y, frm, delta):
+    """Poses of a rotation on the spot by delta from heading frm, at most PATH_TURN_STEP_DEG apart."""
+    n = max(1, int(np.ceil(abs(delta) / np.radians(PATH_TURN_STEP_DEG) - 1e-9)))
+    return [(x, y, _wrap(frm + delta * i / n)) for i in range(1, n + 1)]
+
+
 def path_trajectory(path_xy, start_xy, start_yaw, max_linear_vel, max_angular_vel,
                     time_factor=PATH_TIME_FACTOR, start_in_place_deg=PATH_START_IN_PLACE_DEG,
-                    first_is_step=False, backward=None):
+                    first_is_step=False, backward=None, start_turn=0.0, turns=None):
     """
     Points (x, y, heading, t) of the trajectory from the start pose (t=0) along the path,
     as described above (Path command). t in seconds from the start. backward: one bool per
-    point of path_xy, for the segment that ends there (None = all forward).
+    point of path_xy, for the segment that ends there (None = all forward). start_turn, turns
+    (one per point of path_xy): the signed rotation on the spot checked by the planner at the
+    start and at each point, 0 = none checked (the shorter side, see _turn_delta).
     """
-    pts, back = [(float(start_xy[0]), float(start_xy[1]))], []
+    pts, back, rot = [(float(start_xy[0]), float(start_xy[1]))], [], [float(start_turn or 0.0)]
     flags = list(backward) if backward is not None else [False] * len(path_xy)
-    for (x, y), b in zip(path_xy, flags):
+    checked = list(turns) if turns is not None else [0.0] * len(path_xy)
+    for (x, y), b, r in zip(path_xy, flags, checked):
         if np.hypot(x - pts[-1][0], y - pts[-1][1]) > PATH_MIN_POINT_GAP_M:
             pts.append((float(x), float(y)))
             back.append(bool(b))
+            rot.append(float(r or 0.0))
+        elif r and not rot[-1]:
+            rot[-1] = float(r)      # a point on the previous one: its rotation is made there
     if len(pts) < 2:
         return [(pts[0][0], pts[0][1], float(start_yaw), 0.0)]
     # Heading of the body on each segment: its direction, or the opposite one backwards.
@@ -540,13 +570,14 @@ def path_trajectory(path_xy, start_xy, start_yaw, max_linear_vel, max_angular_ve
     in_place = np.radians(PATH_TURN_IN_PLACE_DEG)
 
     poses = [(pts[0][0], pts[0][1], float(start_yaw))]
-    if abs(_angle_diff(seg[0], start_yaw)) > np.radians(start_in_place_deg):
-        poses.append((pts[0][0], pts[0][1], seg[0]))
+    d0 = _turn_delta(float(start_yaw), seg[0], rot[0])
+    if abs(d0) > np.radians(start_in_place_deg):
+        poses += _turn_poses(pts[0][0], pts[0][1], float(start_yaw), d0)
     for k in range(len(seg)):
         (ax, ay), (bx, by), L = pts[k], pts[k + 1], lengths[k]
         ux, uy = (bx - ax) / L, (by - ay) / L
         last = k == len(seg) - 1
-        sharp_end = not last and abs(_angle_diff(seg[k + 1], seg[k])) > in_place
+        sharp_end = not last and abs(_turn_delta(seg[k], seg[k + 1], rot[k + 1])) > in_place
         zs = min(PATH_TURN_ZONE_M, L / 2)          # turn at the start node (or start pose)
         ze = 0.0 if (last or sharp_end) else min(PATH_TURN_ZONE_M, L / 2)
         stops = {round(zs, 4), round(L - ze, 4)}
@@ -559,7 +590,7 @@ def path_trajectory(path_xy, start_xy, start_yaw, max_linear_vel, max_angular_ve
             poses.append((bx, by, seg[k]))
         elif sharp_end:
             poses.append((bx, by, seg[k]))
-            poses.append((bx, by, seg[k + 1]))
+            poses += _turn_poses(bx, by, seg[k], _turn_delta(seg[k], seg[k + 1], rot[k + 1]))
         else:
             poses.append((bx, by, _wrap(seg[k] + 0.5 * _angle_diff(seg[k + 1], seg[k]))))
 
@@ -683,14 +714,16 @@ class PathCommand:
     def send(self, path_xy, hold_s=PATH_HOLD_S, locomotion_hint=None, ground_mu_hint=None,
              swing_height=None, disable_foot_obstacle_avoidance=None,
              max_linear_vel=None, max_angular_vel=None, start_in_place_deg=PATH_START_IN_PLACE_DEG,
-             backward=None):
+             backward=None, turns=None):
         """Send the path from the current pose, only the part ahead of the robot (path_progress).
         A planned path starts where the robot was when planning (the planner's confirmed
-        stretch, whole). backward: one bool per point, for the segment that ends there (see
+        stretch, whole). backward: one bool per point, for the segment that ends there; turns:
+        one signed angle per point, the rotation on the spot checked there (see
         path_trajectory). Returns the seconds of the trajectory."""
         x, y, yaw = self.pose()
         path = [(float(px), float(py)) for px, py in path_xy]
         flags = [bool(b) for b in backward] if backward is not None else [False] * len(path)
+        checked = [float(r or 0.0) for r in turns] if turns is not None else [0.0] * len(path)
         from_seg = self._seg if path == self._path else 0
         path_xy, self._seg = path_progress(path, x, y, from_seg)
         if len(path) > 1:
@@ -699,6 +732,10 @@ class PathCommand:
             k = self._seg
             on_start = np.hypot(path_xy[0][0] - path[k][0], path_xy[0][1] - path[k][1]) < 1e-9
             flags = [flags[k] if on_start else flags[k + 1]] + flags[k + 1:]
+            # The rotation checked at the start of segment k is made at the robot.
+            start_turn, checked = checked[k], [0.0] + checked[k + 1:]
+        else:
+            start_turn = checked[0] if checked else 0.0
         self._path = path
         # Robot beside the line: the first point is its projection, reached sideways (more than
         # 45 degrees between the step and the segment it lands on).
@@ -717,7 +754,8 @@ class PathCommand:
         v = max_linear_vel if max_linear_vel is not None else DEFAULT_MAX_LINEAR_VEL_MPS
         w = max_angular_vel if max_angular_vel is not None else DEFAULT_MAX_ANGULAR_VEL_RPS
         self.points = path_trajectory(path_xy, (x, y), yaw, v, w, start_in_place_deg=start_in_place_deg,
-                                      first_is_step=first_is_step, backward=flags)
+                                      first_is_step=first_is_step, backward=flags,
+                                      start_turn=start_turn, turns=checked)
         duration = self.points[-1][3]
         params = _build_mobility_params(
             locomotion_hint=locomotion_hint, ground_mu_hint=ground_mu_hint,

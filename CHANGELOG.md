@@ -8,6 +8,63 @@ Until 29-10-2026 the code was a flat set of Italian-named modules (`easy_walk.py
 
 ---
 
+## 2026-11-30 evening (the planning period from the command line; what depends on it follows it)
+
+- `run_mission.py --plan-period S` (`planning_cycle.PLAN_PERIOD_S`, default 0.4 s): the
+  seconds between two planning cycles while walking, to compare 0.4 and 1.0 s in Isaac (28-11 in
+  the kinematic simulator: at 1.0 s 2.5x fewer cycles, same missions, up to 10 cm from the line).
+- What depended on the period now follows it: no new plan for `attempt_cruise.PLAN_STALE_PERIODS`
+  (3) periods ends the cruise (was `CRUISE_PLAN_STALE_S` = 1.2 s, i.e. 3 x 0.4), and the commands
+  of the cruise last that long plus a feedback reading, at least `motion.PATH_HOLD_S` (2 s): with
+  a 1.0 s period the 1.2 s limit would stop the cruise at the first slow cycle, and the 2 s command
+  could expire before a late plan. At 0.4 s nothing changes (1.2 s and 2.0 s).
+  Measured in Isaac 30-11 14:52 (boscaglia, cells, seed 177747119, `--plan-period 1.0`) against
+  14:31 (0.4 s): 379 plans instead of 848, but 8.0 min instead of 6.7, 7 cruises instead of 3,
+  5 stops "too far from the path" (up to 11.2 cm from the line, against 4.4 cm): between two plans
+  the robot drifts beyond the 10 cm of `motion.PATH_MAX_DEVIATION_M`. The default stays 0.4 s.
+- **One rule for how the body gets along an edge** (`CruisePlanner._turn`, used by
+  `_turns_within` and by `_close_turns`): forward if it can, otherwise backward, each on the
+  shorter side, and the side is returned with the rotation (`plan['turns']`, one signed angle per
+  point of the confirmed stretch, 0 = none on the spot) so the command turns on the side whose
+  swept area was checked (below). The longer way round is not tried: the body is a rectangle
+  turning about its centre, so beyond 180 deg it sweeps everything the shorter way does and more
+  (300 random cases: never clear where the shorter is not, but for the 5 deg sampling).
+- **The way an edge is walked is decided once, when the robot starts it** (`CruisePlanner._turns_within`,
+  `first`; `_commit`): forward or backward, the side of the rotation and the rotation itself
+  (where, from which heading, how much) are kept while the robot walks to the same node, and
+  decided again at the next node, or from the robot when the edge being walked is closed. At every
+  cycle that same rotation is checked again at that same place with the scan of now: only something
+  new in the map changes the decision, not the few centimetres the body moves while it turns.
+  Before, everything was decided again at every cycle from the pose of the moment: Isaac 30-11
+  16:36 (boscaglia, cells, seed 177747119, cell (6,3)), +150 deg clear at -0.08 m (tolerance 0.15)
+  where it was decided, -0.17 m nine centimetres further on, where the robot had gone on while it
+  began to turn, with the same scan: the plan went backward, forward again, left three goals in
+  one second and the cell failed. Replayed on the saved scans: the rotation is kept.
+  Tried and dropped the same evening: 0.10 m more air on every rotation (the body's drift while
+  turning). Isaac 17:09, same mission: 16 rotations refused instead of 2, the robot standing at a
+  GraphNav waypoint could not turn either way, cell (2,6) failed twice and was never reached,
+  11.5 min instead of 8.3. A larger margin only moves the edge where the answer flips.
+- **The side of a rotation on the spot is in the command** (`motion.path_trajectory(start_turn,
+  turns)`, `PathCommand.send(turns=...)`, the cruise passes `plan['turns']`): 14:58:27 of
+  `Mission_30-11-2026_14-52-08` (18 s, ~340 deg near (9.7, 10.0)): the planner checked +167
+  (counter-clockwise) at the start, the command had only the final heading and the simulated
+  robot turned clockwise (`_turn_error` keeps the side of the previous turn beyond 150 deg), a
+  rotation nobody had checked. Now a rotation on the spot is given as poses at most
+  `PATH_TURN_STEP_DEG` (90) apart, on the side the planner checked (one signed angle per point
+  of the confirmed stretch), as long as that side turns at most `PATH_TURN_SIDE_MARGIN_DEG` (30)
+  more than the rotation checked; otherwise, or with nothing checked, the shorter side (a robot
+  already 5 deg past the heading does not go the long way round). Tests in
+  `test_path_command.py` (`test_turn_sides`). The planner's rule (forward if it can, otherwise
+  backward, on the shorter side, with the side in `plan['turns']`) is the entry above.
+- **`mission_viewer`: PRM views in time order** (`_vis_times`): when every view has its `time`
+  (since 26-10) that is the order. In cruise one iteration has several cell views, and the
+  order of the names showed `iteration_1_cell_3_6` (14:55:22) after `iteration_1_cell_3_4`
+  (14:55:57) in `Mission_30-11-2026_14-52-08` (scan 62). Old views without `time` as before.
+- **Viewers** (user): `live_viewer` draws the trajectory thicker (2.6 instead of 1.4); both
+  viewers draw the global frontier nodes (seen free, inside the mission, an edge to a node never
+  seen: `frontier.frontier_nodes`) as yellow diamonds, from the scan bundle field
+  `prm_frontier_xy` (nothing for scans saved without it).
+
 ## 2026-11-30 (a rotation refused at a node closes those exits for Dijkstra; thicket at 10%)
 
 - **A rotation refused at a node is told to Dijkstra** (`CruisePlanner._close_turns`,

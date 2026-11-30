@@ -369,12 +369,16 @@ def draw(fig, ax_map, ax_txt, st, follow, until=None):
     cell = st.log_state.get('target_cell', cell)  # FIX 26-11: goal cell from the log, it changes while walking
     _draw_cells(ax_map, st.vis, cell, st.log_state.get('cell_status'))  # FIX 26-11: cell status from the log
     _draw_graph(ax_map, st.vis, d)  # FIX 26-11: graph of the latest scan (prm_live_*)
+    # The global frontier nodes of that cycle (frontier.frontier_nodes, saved with the scan).
+    if d is not None and 'prm_frontier_xy' in d and len(np.asarray(d['prm_frontier_xy']).ravel()):
+        fr = np.asarray(d['prm_frontier_xy'], float).reshape(-1, 2)
+        ax_map.plot(fr[:, 0], fr[:, 1], 'D', color='gold', mec='k', mew=0.6, ms=6, zorder=6)
 
     tr = st.trajectory(until)
     if len(tr):
         kind = np.rint(tr[:, 3]).astype(int)
         jump = np.r_[False, np.hypot(np.diff(tr[:, 1]), np.diff(tr[:, 2])) > 1.5]
-        for k, ls, col, lw in ((0, '-', 'royalblue', 1.4), (1, '--', 'royalblue', 1.4), (2, '-', 'crimson', 2.6)):
+        for k, ls, col, lw in ((0, '-', 'royalblue', 2.6), (1, '--', 'royalblue', 2.6), (2, '-', 'crimson', 3.6)):
             xy = tr[:, 1:3].copy()
             xy[(kind != k) | jump] = np.nan
             ax_map.plot(xy[:, 0], xy[:, 1], ls, color=col, lw=lw, zorder=5 if k < 2 else 8)
@@ -446,9 +450,10 @@ def draw(fig, ax_map, ax_txt, st, follow, until=None):
     if not follow and st.mosaic:
         ax_map.autoscale()
     from matplotlib.lines import Line2D
-    leg = [Line2D([], [], color='royalblue', lw=1.4, label='path taken'),
-           Line2D([], [], color='royalblue', lw=1.4, ls='--', label='GraphNav'),
-           Line2D([], [], color='crimson', lw=2.6, label='wp_0 correction'),
+    leg = [Line2D([], [], color='royalblue', lw=2.6, label='path taken'),
+           Line2D([], [], color='royalblue', lw=2.6, ls='--', label='GraphNav'),
+           Line2D([], [], color='crimson', lw=3.6, label='wp_0 correction'),
+           Line2D([], [], color='gold', marker='D', mec='k', ms=6, ls='', label='frontier nodes'),
            Line2D([], [], color='darkorange', lw=2, marker='o', ms=3, label='planned path'),
            Line2D([], [], color='gold', marker='*', mec='k', ms=11, ls='', label='goal'),
            Line2D([], [], color='k', marker='x', ms=8, mew=2, ls='', label='end of the frontier'),

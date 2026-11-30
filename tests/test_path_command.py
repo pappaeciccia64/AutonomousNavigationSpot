@@ -372,6 +372,57 @@ def test_network_errors():
     check(raised and stop_sent, f"after {motion.MOVE_MAX_RPC_ERRORS} in a row: stop sent and error raised")
 
 
+def test_turn_sides():
+    print("\n== Rotations on the spot: the side checked by the planner, in steps of at most 90 deg ==")
+    R = np.radians
+
+    def heads(pts):
+        return [round(float(np.degrees(p[2]))) for p in pts]
+
+    def steps_ok(pts):
+        return all(abs(np.degrees(motion._angle_diff(b[2], a[2]))) <= motion.PATH_TURN_STEP_DEG + 1e-6
+                   for a, b in zip(pts, pts[1:]))
+
+    def side(pts):
+        """Sum of the heading changes (deg): the side and the size of the rotation made."""
+        return float(np.degrees(sum(motion._angle_diff(b[2], a[2]) for a, b in zip(pts, pts[1:]))))
+
+    # 14:58:27 of Mission_30-11-2026_14-52-08: yaw -25, first edge at 142.
+    edge = [(np.cos(R(142)), np.sin(R(142)))]
+    pts = motion.path_trajectory(edge, (0.0, 0.0), R(-25), 0.5, 0.6)
+    check(steps_ok(pts) and abs(side(pts) - 167) < 1, f"no side checked: the shorter, +167 in steps ({heads(pts)})")
+    pts = motion.path_trajectory(edge, (0.0, 0.0), R(-25), 0.5, 0.6, start_turn=R(-193))
+    check(steps_ok(pts) and abs(side(pts) + 193) < 1,
+          f"checked clockwise (-193): clockwise, not the shorter +167 ({heads(pts)})")
+    pts = motion.path_trajectory(edge, (0.0, 0.0), R(-40), 0.5, 0.6, start_turn=R(167))
+    check(steps_ok(pts) and abs(side(pts) - 182) < 1,
+          f"robot 15 deg the wrong way: back through the side checked, +182 ({heads(pts)})")
+    pts = motion.path_trajectory(edge, (0.0, 0.0), R(147), 0.5, 0.6, start_turn=R(167))
+    check(abs(side(pts) + 5) < 1, f"robot 5 deg past the heading: -5, not the long way round ({heads(pts)})")
+    # At a node: a 174-degree corner, checked clockwise.
+    corner = [(1.0, 0.0), (1.0 + np.cos(R(174)), np.sin(R(174)))]
+    for checked, want in ((0.0, 174), (R(-186), -186)):
+        pts = motion.path_trajectory(corner, (0.0, 0.0), 0.0, 0.5, 0.6, turns=[checked, 0.0])
+        check(steps_ok(pts) and abs(side(pts) - want) < 1,
+              f"corner at the node, checked {np.degrees(checked):.0f}: turns {want} in steps ({heads(pts)})")
+    # Through send(), the confirmed stretch whole: the start rotation is the one of point 0.
+    spot = FakeSpot(0.0, 0.0, R(-25))
+    pc = motion.PathCommand(spot, spot)
+    pc.send([(0.0, 0.0)] + edge, hold_s=None, turns=[R(-193), 0.0])
+    check(steps_ok(pc.points) and abs(side(pc.points) + 193) < 1,
+          f"send(): the side checked at the start goes in the command ({heads(pc.points)})")
+    spot = FakeSpot(0.0, 0.0, R(-25))
+    pc = motion.PathCommand(spot, spot)
+    pc.send([(0.0, 0.0)] + edge, hold_s=None, turns=[R(-193), 0.0])
+    yaws = []
+    while spot.now < 20.0 and abs(motion._angle_diff(spot.yaw, R(142))) > R(3):
+        spot.advance(DT)
+        pc.poll()
+        yaws.append(spot.yaw)
+    turned = float(np.degrees(sum(motion._angle_diff(b, a) for a, b in zip([R(-25)] + yaws, yaws))))
+    check(turned < -150, f"the fake Spot turns clockwise as commanded ({turned:.0f} deg)")
+
+
 if __name__ == '__main__':
     test_trajectory_points()
     test_backward()
@@ -384,5 +435,6 @@ if __name__ == '__main__':
     test_stop()
     test_blocked()
     test_network_errors()
+    test_turn_sides()
     print(f"\n{'ALL OK' if not FAILS else f'{len(FAILS)} FAILED: ' + '; '.join(FAILS)}")
     sys.exit(1 if FAILS else 0)

@@ -548,8 +548,13 @@ def _vis_times(vis, scans):
       ..._BLOCKED                   end of the blocked attempt: after its last scan
       iteration_I_FINAL_SCAN        final scan of the mission: after all of them
     An attempt without scans (failed before moving) goes after the last previous scan.
-    The instants are made increasing in the order of the names.
+    The instants are made increasing in the order of the names. When every view has its
+    time, that is the order: in cruise one iteration has several cell views, whose names do
+    not follow the time.
     """
+    own = [_scalar(d, 'time', np.nan) if 'time' in d else np.nan for _t, _n, d in vis]
+    if vis and np.isfinite(own).all():
+        return sorted(((t, name, d) for t, (_t, name, d) in zip(own, vis)), key=lambda v: v[0])
     if not scans:
         return sorted(vis, key=lambda v: v[1])
     t_sc = np.array([float(d['time']) if 'time' in d else np.nan for d in scans])
@@ -1251,6 +1256,9 @@ def _overlay_prm_local(ax, ctx, i):
     pts = nxy[inside_node[ids]]
     if len(pts):
         ax.plot(pts[:, 0], pts[:, 1], '.', color='k', ms=3, alpha=0.6, zorder=3)
+    fr = _frontier_xy(d)
+    if len(fr):
+        ax.plot(fr[:, 0], fr[:, 1], 'D', color='gold', mec='k', mew=0.6, ms=6, zorder=4)
     ax.set_xlim(x0, x1); ax.set_ylim(y0, y1)
 
 
@@ -1478,6 +1486,13 @@ def _to_mission_frame(ax, ctx, fmt_vision, extent=None):
     ax.set_ylabel("forward [m]")
 
 
+def _frontier_xy(d):
+    """The global frontier nodes saved with the scan (prm_frontier_xy, frontier.frontier_nodes
+    at that cycle); empty for scans saved without them."""
+    return np.asarray(_arr(d, 'prm_frontier_xy', (2,)), dtype=np.float64).reshape(-1, 2) \
+        if 'prm_frontier_xy' in d else np.empty((0, 2))
+
+
 def draw_global(ax, ctx, i, final=False, raw=False, bg='obstacles', navgraph=False, mframe=False):
     """
     Global view at scan i (or at the end of the mission with final=True). raw: raw mosaic.
@@ -1572,6 +1587,10 @@ def draw_global(ax, ctx, i, final=False, raw=False, bg='obstacles', navgraph=Fal
         _draw_seen_area(ax, d)
         reason = modern(str(d['frontier_reason']))
         ax.plot(*d['frontier_stop_xy'], 'X', color=REASON_COLORS.get(reason, 'k'), ms=11, mec='white', zorder=8)
+    fr = _frontier_xy(d)
+    if len(fr):
+        ax.plot(fr[:, 0], fr[:, 1], 'D', color='gold', mec='k', mew=0.6, ms=5, zorder=7,
+                label='frontier nodes (seen free, an edge to the unseen)')
     rx, ry = d['robot_xyz'][:2]
     ax.plot(rx, ry, 'o', color='blue', ms=9, mec='white', zorder=9)
 

@@ -14,7 +14,7 @@ stretch confirmed free of every new plan (motion.PathCommand).
     the cruise ends when: arrived at the goal; the next cell cannot be prepared in cruise
         (the hand-off); no goal with a path in the cell and no other cell; blocked on the spot
         (BLOCK_STILL_MAX blocks without moving); the command ends badly (stopped, off the
-        path); no new plan for CRUISE_PLAN_STALE_S; fall (checked every CRUISE_FALL_CHECK_S);
+        path); no new plan for plan_stale_s(); fall (checked every CRUISE_FALL_CHECK_S);
         low battery; no progress towards the goal for CRUISE_NO_PROGRESS_S (a failure of the
         goal, no new cruise). After an exception the attempt starts a new cruise from where the
         robot is (cell_attempt.MAX_CRUISE_RESTARTS, in a row without progress).
@@ -67,7 +67,11 @@ from spot_explorer.robot import photos
 from spot_explorer.robot.errors import ROBOT_ERRORS, describe, optional
 
 CRUISE_POLL_S = 0.2             # main thread: one feedback reading every 0.2 s
-CRUISE_PLAN_STALE_S = 1.2       # no new plan for this long: stop
+# No new plan for this many planning periods (planning_cycle.plan_period): stop. The commands
+# sent last at least that long (plus a feedback reading), and never less than motion.PATH_HOLD_S:
+# with a longer period the robot would otherwise stop by the end of its own command (the dead man)
+# before a late plan arrives. At the 0.4 s period: 1.2 s and 2.0 s, as before.
+PLAN_STALE_PERIODS = 3
 CRUISE_MIN_AHEAD_M = 0.10       # confirmed stretch ahead of the robot below this: stop
 CRUISE_BAD_PLANS = 3            # consecutive plans without scan or with an error: stop
 # Blocks with the robot still (moved less than BLOCK_STILL_M since the previous one): after
@@ -144,6 +148,12 @@ def stop_if_moving(env, reason):
     _close_track(env)
 
 
+def _point_turns(plan):
+    """The rotations on the spot checked by the planner, one signed angle per point of the
+    confirmed stretch (None: not given, the shorter side; see motion.path_trajectory)."""
+    return plan.get('turns')
+
+
 def _point_flags(plan):
     """The backward flags of the confirmed stretch, one per point for PathCommand.send (the
     segment ending there; the first point, where the robot was, ends none)."""
@@ -215,6 +225,16 @@ def _no_first_plan_why(bad, wait_s):
                f"{len(noscan)} cycles without the scan of Spot ({noscan[-1] or 'no cause'})" if noscan else
                "no cycle ended (thread busy or stuck)"))
 
+
+
+def plan_stale_s():
+    """No new plan for this long ends the cruise (PLAN_STALE_PERIODS planning periods)."""
+    return PLAN_STALE_PERIODS * planning_cycle.plan_period()
+
+
+def cruise_hold_s():
+    """How long a command of the cruise lasts if no other one replaces it (the dead man)."""
+    return max(motion.PATH_HOLD_S, plan_stale_s() + CRUISE_POLL_S)
 
 class CellSwitch:
     """
@@ -600,8 +620,9 @@ class CruiseSteps:
 
     def _cruise_first_send(self, c, plan0):
         """The confirmed stretch of the first plan, with its gait (_cruise_setup)."""
-        c.pc.send(plan0['confirmed'], start_in_place_deg=c.start_in_place, backward=_point_flags(plan0),
-                  **c.gait0)
+        c.pc.send(plan0['confirmed'], hold_s=cruise_hold_s(), start_in_place_deg=c.start_in_place,
+                  backward=_point_flags(plan0),
+                  turns=_point_turns(plan0), **c.gait0)
         HANDOFF.report("first send")
         c.n_sends += 1
         self._visit_after_send()
@@ -721,7 +742,7 @@ class CruiseSteps:
         c.tracker.raise_if_failed()
         plan = c.tracker.get_plan()
         if plan is None or plan['version'] == c.last_version:
-            if now - c.last_plan_t > CRUISE_PLAN_STALE_S:
+            if now - c.last_plan_t > plan_stale_s():
                 c.reason = f"no new plan for {now - c.last_plan_t:.1f} s"
             return None
         c.last_version = plan['version']
@@ -744,7 +765,7 @@ class CruiseSteps:
             if plan['status'] == 'ok' and len(plan.get('confirmed', [])) > 1:
                 # The stretch sent follows the confirmed one of every plan (it may get
                 # shorter), whole (no dead man: the robot walks it while waiting).
-                c.pc.send(plan['confirmed'], hold_s=None, backward=_point_flags(plan),
+                c.pc.send(plan['confirmed'], hold_s=None, backward=_point_flags(plan), turns=_point_turns(plan),
                           **self._cruise_gait(plan['terrain']))
                 c.n_sends += 1
                 self._log_plan(plan, r, "waiting for the next cell")
@@ -780,7 +801,7 @@ class CruiseSteps:
             # The last send covers the whole confirmed stretch (dead man of the
             # trajectory time, as a leg): the robot walks it while the next cell is
             # prepared (in the planning thread, or by the next attempt).
-            c.pc.send(plan['confirmed'], hold_s=None, backward=_point_flags(plan),
+            c.pc.send(plan['confirmed'], hold_s=None, backward=_point_flags(plan), turns=_point_turns(plan),
                       **self._cruise_gait(plan['terrain']))
             c.n_sends += 1
             self.env._handoff_t = time.time()
@@ -795,7 +816,8 @@ class CruiseSteps:
             return
         c.to_goal = plan['to_goal']
         t_send = time.time()
-        c.pc.send(plan['confirmed'], backward=_point_flags(plan), **self._cruise_gait(plan['terrain']))
+        c.pc.send(plan['confirmed'], hold_s=cruise_hold_s(), backward=_point_flags(plan), turns=_point_turns(plan),
+                  **self._cruise_gait(plan['terrain']))
         c.send_s.append(time.time() - t_send)
         c.n_sends += 1
         if c.switch.report:

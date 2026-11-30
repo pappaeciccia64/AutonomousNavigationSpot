@@ -345,6 +345,8 @@ class CruisePlanner:
       turn_stop   node where the confirmed stretch stops because the rotation there is not
                   clear, forward or backward ('start' at the robot; None otherwise)
       backward    one bool per edge of confirmed: walked backwards (see _turns_within)
+      turns       one signed rotation per point of confirmed, checked on the spot there (0 =
+                  none): its sign is the side the command turns on (_turns_within, _turn)
       terrain     (slope, roughness): the worst over the edges of the confirmed stretch, for
                   the gait (motion.select_mobility_params)
       to_goal     True if the confirmed stretch reaches the goal
@@ -591,14 +593,29 @@ class CruisePlanner:
 
         t1 = time.perf_counter(); ph['path'] = t1 - t; t = t1
         advance = walk_advance(polyline, frontier)
-        advance, turn_stop, backward = self._turns_within(polyline, remainder, advance, snap, robot[2])
+        commit = getattr(self, '_commit', None)
+        if from_robot or not remainder or commit is None or commit[0] != remainder[0]:
+            commit = None
+        advance, turn_stop, backward, turns = self._turns_within(polyline, remainder, advance, snap, robot[2],
+                                                                 first=commit and commit[1:])
         if turn_stop is not None and status == 'ok' and not from_robot:
             turned = self._close_turns(robot, polyline, remainder, backward, turn_stop, snap, k, prev_id)
             if turned is not None:
-                polyline, remainder, frontier, advance, turn_stop, backward = turned
+                polyline, remainder, frontier, advance, turn_stop, backward, turns = turned
                 replanned = True
+        # The way the edge ahead is walked is decided once, when the robot starts it (_turns_within,
+        # first): kept while the robot walks to the same node, decided again at the next node.
+        if from_robot or not remainder or not backward:
+            self._commit = None
+        elif (commit is not None and commit[1] == backward[0]
+              and (not turns[0] or not commit[2] or np.sign(turns[0]) == commit[2])):
+            pass                                    # the decision of the edge holds
+        else:                                       # decided now: the rotation checked, where
+            rot = (polyline[0][0], polyline[0][1], float(robot[2]), turns[0]) if turns and turns[0] else None
+            self._commit = (remainder[0], backward[0], float(np.sign(turns[0])) if rot else 0.0, rot)
         confirmed = _cut_polyline(polyline, advance)
         backward = backward[:max(len(confirmed) - 1, 0)]
+        turns = turns[:len(confirmed)]
         t1 = time.perf_counter(); ph['frontier'] = t1 - t; t = t1
         path_len = float(sum(np.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(polyline, polyline[1:])))
         self._diag_heading(robot, confirmed, backward, remainder, prev_id, next_id, from_robot)  # ADD 26-11: diagnostic
@@ -611,7 +628,7 @@ class CruisePlanner:
             self.phase_s.setdefault(k, []).append(v)
         return dict(status=status, robot=robot, ids=list(remainder), polyline=polyline,
                     frontier=frontier, advance=advance, confirmed=confirmed, replanned=replanned,
-                    turn_stop=turn_stop, backward=backward, terrain=terrain,
+                    turn_stop=turn_stop, backward=backward, turns=turns, terrain=terrain,
                     to_goal=(turn_stop is None and advance >= path_len - 0.01),
                     edges=getattr(self.prm, 'cycle_counts', None), cell_seen=cell_seen, switch=switch,
                     phases=ph, grid_dt=grid_dt, cycle_s=time.perf_counter() - t0)
@@ -697,6 +714,7 @@ class CruisePlanner:
                 time=time.time(), iteration=b['iteration'], cell=np.array(b['cell']), loop_iter=b['loop_iter'],
                 **scan_bundle_arrays(scan, snap, self.local_grid, (robot[0], robot[1], tf.position.z), robot[2]),
                 **graph_window_arrays(self.prm, scan),  # ADD 26-11: graph of this scan, for the viewers
+                **self._frontier_arrays(),
                 polyline=np.array(polyline), path_node_ids=np.array(ids), robot_node_id=next_id,
                 goal_xy=np.array(goal if goal is not None else (np.nan, np.nan)),
                 frontier_dist=frontier['dist'], frontier_reason=frontier['reason'],
@@ -710,6 +728,16 @@ class CruisePlanner:
             self._bundle_why = (frontier['reason'], now)
             MISSION_STATS['scan_bundles'] += 1
 
+    def _frontier_arrays(self):
+        """The global frontier nodes of now (frontier.frontier_nodes: seen free, inside the mission,
+        with a valid edge towards a node never seen) for the viewers: prm_frontier_ids, _xy. Only
+        when a bundle is saved, not at every cycle. Empty without the mission grid (seen_cell)."""
+        from spot_explorer.mission import frontier          # here: frontier imports this module
+        env = self.seen_cell[0] if self.seen_cell is not None else None
+        ids = sorted(frontier.frontier_nodes(self.prm, self.global_map, env)) if env is not None else []
+        xy = np.array([self.prm.nodes[i] for i in ids], dtype=np.float64).reshape(-1, 2)
+        return dict(prm_frontier_ids=np.array(ids, dtype=np.int64), prm_frontier_xy=xy)
+
     def _close_turns(self, robot, polyline, remainder, backward, turn_stop, snap, k, prev_id):
         """
         The rotation at node X of the path is not clear (turn_stop; 'start': at the robot, used
@@ -720,7 +748,7 @@ class CruisePlanner:
         path is searched again now: another exit of X, or back along the edge it came from
         (walked backwards, with the turn at the node before), or another way. 'start': X is
         passed beside, the path goes on from the robot. Returns (polyline, ids, frontier,
-        advance, turn_stop, backward) of the new path, or None (nothing closed, or no path
+        advance, turn_stop, backward, turns) of the new path, or None (nothing closed, or no path
         without the closed exits: the plan stays as it was).
         """
         prm = self.prm
@@ -751,14 +779,6 @@ class CruisePlanner:
             limit = motion.PATH_TURN_IN_PLACE_DEG
             first = k + 1
         limit = np.radians(limit)
-
-        def clear(d):
-            dyaw = float(np.arctan2(np.sin(d - h), np.cos(d - h)))
-            if abs(dyaw) <= limit:
-                return True
-            ok, _m = geometry.rotation_is_clear(snap.obstacle_dist, snap.origin_x, snap.origin_y,
-                                                snap.cell_size, px, py, h, dyaw)
-            return bool(ok)
         exits, closed = 0, []
         for v, w in prm.edges.get(node, []):
             if v == edge_evaluation.TEMP_NODE or not np.isfinite(prm.effective_weight(node, v, w)):
@@ -766,7 +786,7 @@ class CruisePlanner:
             exits += 1
             vx, vy = prm.get_node_position(v)
             d = float(np.arctan2(vy - py, vx - px))
-            if not clear(d) and not clear(d + np.pi):
+            if self._turn(snap, px, py, h, d, limit) is None:
                 closed.append(v)
         if not closed:
             return None
@@ -782,7 +802,7 @@ class CruisePlanner:
         ids = list(new_ids[1:]) if turn_stop == 'start' else list(new_ids)
         polyline = [(robot[0], robot[1])] + [prm.get_node_position(n) for n in ids]
         frontier = safe_frontier.compute_safe_frontier(polyline, snap, allow_escape=False)
-        advance, stop, back = self._turns_within(polyline, ids, walk_advance(polyline, frontier), snap, robot[2])
+        advance, stop, back, turns = self._turns_within(polyline, ids, walk_advance(polyline, frontier), snap, robot[2])
         self.path_ids = self.path_ids[:first] + list(new_ids)
         self._seg = max(first - 1, 0) if first <= k else self._seg
         self.replans += 1
@@ -791,25 +811,60 @@ class CruisePlanner:
         print(f"[CRUISE] Rotation not clear at {where}: {len(closed)} exits out of {exits} closed, "
               f"new path through node {via}, {len(ids)} nodes to the goal, {advance:.2f} m confirmed"
               + (f", rotation not clear at node {stop}" if stop is not None else "") + f" (cycle {self.cycles}).")
-        return polyline, ids, frontier, advance, stop, back
+        return polyline, ids, frontier, advance, stop, back, turns
 
     @staticmethod
-    def _turns_within(polyline, ids, advance, snap, yaw):
+    def _turn(snap, x, y, h, d, limit):
         """
-        The heading of the body on every edge of the confirmed stretch, one rule: forward
-        (nose along the edge) if the rotation to get there is clear, otherwise backward (tail
-        along the edge), otherwise the confirmed stretch stops there. A rotation is checked
-        (geometry.rotation_is_clear, swept area) when it is made on the spot: at the start
-        beyond geometry.ROTATION_CHECK_MIN_DYAW_DEG, at a node beyond
-        motion.PATH_TURN_IN_PLACE_DEG; a smaller one is made while walking. The same air
-        everywhere: a corner approved ahead is not refused when the robot reaches it and it
-        becomes the start. So a dead end is left walking backwards and the robot turns round
-        as soon as it can. Returns (advance,
-        where the stretch stops for a rotation: node id, 'start' or None, backward: one bool
-        per edge of polyline).
+        How the body, at (x, y) with heading h, gets along direction d: (dyaw, backward), or None
+        if it cannot. dyaw is the signed rotation, its sign the side it turns on. One rule, the
+        same for the confirmed stretch (_turns_within) and for the exits of a node (_close_turns):
+        a rotation within `limit` is made while walking (no check); a bigger one is made on the
+        spot and checked (geometry.rotation_is_clear, the area the body sweeps on that side).
+        Forward if it can, otherwise backward, each on the shorter side: the body is a rectangle
+        turning about its centre, so the longer way round (beyond 180 deg) sweeps everything the
+        shorter one does and more (300 random cases: never clear where the shorter is not, but
+        for the 5 deg sampling). The side returned is the one the command must turn on
+        (motion.path_trajectory): the area checked is the area swept.
+        """
+        def clear(e):
+            return CruisePlanner._clear(snap, x, y, h, e)
+        short = [(float(np.arctan2(np.sin(d + (np.pi if back else 0.0) - h), np.cos(d + (np.pi if back else 0.0) - h))), back)
+                 for back in (False, True)]
+        for e, back in short:
+            if abs(e) <= limit or clear(e):
+                return e, back
+        return None
+
+    @staticmethod
+    def _clear(snap, x, y, h, e):
+        """Is the rotation e from heading h at (x, y) clear (geometry.rotation_is_clear)?"""
+        ok, _margin = geometry.rotation_is_clear(snap.obstacle_dist, snap.origin_x, snap.origin_y,
+                                                 snap.cell_size, x, y, h, e)
+        return bool(ok)
+
+    @staticmethod
+    def _turns_within(polyline, ids, advance, snap, yaw, first=None):
+        """
+        The heading of the body on every edge of the confirmed stretch, by the rule of _turn
+        (forward or backward, on the side that is clear), otherwise the confirmed stretch stops
+        there. A rotation is checked when it is made on the spot: at the start beyond
+        geometry.ROTATION_CHECK_MIN_DYAW_DEG, at a node beyond motion.PATH_TURN_IN_PLACE_DEG; a
+        smaller one is made while walking. The same air everywhere: a corner approved ahead is
+        not refused when the robot reaches it and it becomes the start. So a dead end is left
+        walking backwards and the robot turns round as soon as it can. Returns (advance, where
+        the stretch stops for a rotation: node id, 'start' or None, backward: one bool per edge
+        of polyline, turns: one signed rotation per point of polyline, the one checked on the
+        spot there, 0 = none: the command turns on that side, motion.path_trajectory).
+        first: (backward, side, rotation) of the edge being walked, decided when the robot started
+        it; rotation = (x, y, heading, dyaw) of the rotation checked then, or None. Kept (the rest
+        of the rotation, on the same side) as long as that same rotation, at that same place, is
+        still clear in the scan of now: only something new in the map changes it, not the few
+        centimetres the body moves while it turns. Otherwise decided again.
         """
         n = len(polyline) - 1
         backward = [False] * max(n, 0)
+        turns = [0.0] * len(polyline)
         h, s = float(yaw), 0.0
         for i in range(n):
             (ax, ay), (bx, by) = polyline[i], polyline[i + 1]
@@ -820,23 +875,26 @@ class CruisePlanner:
             d = float(np.arctan2(by - ay, bx - ax))
             start = i == 0
             limit = np.radians(geometry.ROTATION_CHECK_MIN_DYAW_DEG if start else motion.PATH_TURN_IN_PLACE_DEG)
-            def clear(target):
-                dyaw = float(np.arctan2(np.sin(target - h), np.cos(target - h)))
-                if abs(dyaw) <= limit:
-                    return True
-                ok, _margin = geometry.rotation_is_clear(snap.obstacle_dist, snap.origin_x, snap.origin_y,
-                                                         snap.cell_size, ax, ay, h, dyaw)
-                return bool(ok)
-            if clear(d):
-                h = d
-            elif clear(d + np.pi):
-                h, backward[i] = float(np.arctan2(np.sin(d + np.pi), np.cos(d + np.pi))), True
-            else:
-                return s, ('start' if start else ids[i - 1]), backward
+            turn = None
+            if start and first is not None:
+                back, side, rot = first
+                e = float(np.arctan2(np.sin(d + (np.pi if back else 0.0) - h), np.cos(d + (np.pi if back else 0.0) - h)))
+                if side and np.sign(e) != side and abs(e) > np.pi / 2:
+                    e -= np.copysign(2.0 * np.pi, e)            # the rest of the rotation, on its side
+                if rot is None or CruisePlanner._clear(snap, *rot):
+                    turn = (e, back)
+            if turn is None:
+                turn = CruisePlanner._turn(snap, ax, ay, h, d, limit)
+            if turn is None:
+                return s, ('start' if start else ids[i - 1]), backward, turns
+            dyaw, backward[i] = turn
+            if abs(dyaw) > limit:
+                turns[i] = dyaw
+            h = float(np.arctan2(np.sin(h + dyaw), np.cos(h + dyaw)))
             s += L
             if s > advance:
                 break
-        return advance, None, backward
+        return advance, None, backward, turns
 
     def _terrain(self, confirmed, ids):
         """Worst slope and roughness over the first GAIT_LOOKAHEAD_M of the confirmed polyline

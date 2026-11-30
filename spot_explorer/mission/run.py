@@ -38,6 +38,7 @@ from spot_explorer.records import (MISSION_STATS, MISSION_CTX, install_stdout_te
 from spot_explorer.mission import attempt_common
 from spot_explorer.mission import exploration
 from spot_explorer.mission import frontier
+from spot_explorer.mission import planning_cycle
 from spot_explorer.mission import summary
 import argparse
 import contextlib
@@ -464,6 +465,9 @@ def _parse_args(argv=None):
     p.add_argument('--frontier-beyond', type=float, default=None, metavar='M',  # ADD 26-11
                    help="with --goals frontier: the goal up to M m beyond the frontier node, into the "
                         f"unseen (default {frontier.FRONTIER_BEYOND_M:g} = the frontier node itself; tried: 1.0)")
+    p.add_argument('--plan-period', type=float, default=None, metavar='S',
+                   help="seconds between two planning cycles (scan + plan) while walking "
+                        f"(default {planning_cycle.PLAN_PERIOD_S:g}); the stop for no new plan follows it")
     p.add_argument('--spacing', type=float, default=None,
                    help=f"spacing between lattice nodes in m, rounded to cell/n; the edges "
                         f"stay >= {P.PRM_MIN_EDGE_M:g} m (default {P.MISSION_LATTICE_SPACING_M}; "
@@ -546,6 +550,10 @@ def main():
         if args.frontier_beyond < 0:
             sys.exit("--frontier-beyond must be 0 or more")
         frontier.FRONTIER_BEYOND_M = args.frontier_beyond
+    if args.plan_period is not None:
+        if args.plan_period <= 0:
+            sys.exit("--plan-period must be more than 0")
+        planning_cycle.PLAN_PERIOD_S = args.plan_period
     # Start and order are checked here, before connecting to the robot.
     _rows, _cols, _cell, _src = _grid_size(options, verbose=False)
     try:

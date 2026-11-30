@@ -144,7 +144,7 @@ def replay_end(job):
     if found is None:
         return head + " | NO PATH from the robot"
     adv = PC.walk_advance(poly, fr)
-    adv, turn_stop, back = PC.CruisePlanner._turns_within(poly, rem, adv, snap, robot[2])
+    adv, turn_stop, back, _turns = PC.CruisePlanner._turns_within(poly, rem, adv, snap, robot[2])
     nx, ny = prm.get_node_position(rem[0])
     brg = (math.degrees(math.atan2(ny - robot[1], nx - robot[0]) - robot[2]) + 180.0) % 360.0 - 180.0
     where = 'ahead' if abs(brg) < 45 else 'behind' if abs(brg) > 135 else 'side'
