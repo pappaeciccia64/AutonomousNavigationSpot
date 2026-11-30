@@ -175,6 +175,9 @@ class GlobalGrid:
         g.a['st'][key[0] - g.gx0, key[1] - g.gy0] = -1 if new_state == -1.0 else 1
         if new_state == -1.0 or old_state == -1.0:
             self._occ_version = getattr(self, '_occ_version', 0) + 1
+            # where the occupancy changed, in order: the settled edges near these cells are
+            # evaluated again (edge_evaluation.SETTLED_EDGES)
+            self.__dict__.setdefault('occ_changes', []).append(key)
             if getattr(self, '_occ_r', None) is not None:
                 self._occ_raster_set(key, new_state == -1.0)
         ck = self._coarse_key(*key)

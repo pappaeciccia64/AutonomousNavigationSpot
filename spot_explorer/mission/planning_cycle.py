@@ -201,8 +201,12 @@ def refresh_graph(prm, snap, global_map, robot_xyyaw, refresh, quiet=False):
             for k, v in (('refresh_slopes_new', n_new), ('refresh_slopes_reused', n_reused),
                          ('refresh_edges_untouched', n_untouched)):
                 MISSION_STATS[k] = MISSION_STATS.get(k, 0) + v
+            settled = getattr(prm, 'settled_last', 0)
+            if settled:
+                MISSION_STATS['refresh_edges_settled'] = MISSION_STATS.get('refresh_edges_settled', 0) + settled
             print(f"[REFRESH] Incremental: slopes recomputed on {n_new} edges (new or better "
-                  f"seen), profile kept on {n_reused}, {n_untouched} edges untouched.")
+                  f"seen), profile kept on {n_reused}, {n_untouched} edges untouched"
+                  + (f", {settled} settled (not checked)." if settled else "."))
         n_live = getattr(prm, 'live_veto_last', 0) + getattr(prm, 'live_prune_last', 0)
         stats['live_arc_vetoes'] = stats.get('live_arc_vetoes', 0) + n_live
         prm.cycle_counts = (n_new, n_reused, n_untouched, n_live, 0)

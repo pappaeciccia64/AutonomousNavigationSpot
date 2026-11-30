@@ -39,6 +39,23 @@ LIVE_PREFILTER_OD_M = geometry.FRONTIER_CLEARANCE_M
 # so the work is mostly the edges entering the window.
 REFRESH_RADIUS_M = None
 
+# Settled edges (the colleagues' idea, 28-11: update only what is new, take what was already seen
+# well as good). True: an edge evaluated on the live scan with its centre line seen at least
+# SETTLE_COVERAGE, from at most SETTLE_NEAR_M (robot to the edge middle), is not evaluated again
+# at the next refreshes -- neither occupancy nor slope -- unless the occupancy of the global map
+# changes near it (a cell turning obstacle or free within DIRTY_MARGIN_M), or it touches the
+# robot node. The live discard of the valid edges on the scan just made still applies to it.
+# False: every edge of the window is checked at every refresh (the profile kept, see below).
+SETTLED_EDGES = False
+SETTLE_COVERAGE = 0.9
+SETTLE_NEAR_M = 1.5
+
+# Slope once (the costly part of an edge): True = the slope profile of an edge is computed the
+# first time the scan sees it and kept for the rest of the mission, even when it is seen better
+# later (REFRESH_COVERAGE_GAIN / REFRESH_CLOSER_M are not used); occupancy and weight are still
+# evaluated as usual. False = the profile is recomputed when the scan sees the edge better.
+SLOPE_ONCE = False
+
 # Incremental refresh: an edge already evaluated on the live scan keeps its slope profile until
 # the scan sees it better: centre-line coverage (edge extended by half a body) up by
 # REFRESH_COVERAGE_GAIN, or the robot REFRESH_CLOSER_M closer to the edge middle than at the last
@@ -407,6 +424,10 @@ class EdgeEvaluation:
 
         local_nodes = self._refresh_nodes()
         pairs = self._refresh_pairs(local_nodes)
+        n_settled = 0
+        if SETTLED_EDGES:
+            pairs, n_settled = self._without_settled(pairs, global_map)
+        self.settled_last = n_settled
         self._sync_global_slope_cache()
 
         # Occupancy of all pairs in one go (outcome identical to _occupancy_blocked)
@@ -543,6 +564,46 @@ class EdgeEvaluation:
             keep &= ~(np.hypot(xy[:, 0] - center[0], xy[:, 1] - center[1]) > REFRESH_RADIUS_M)
         return [ids[i] for i in np.nonzero(keep)[0]]
 
+    def _without_settled(self, pairs, global_map):
+        """SETTLED_EDGES: the pairs to evaluate (those not settled, see SETTLED_EDGES) and how
+        many were left as they are."""
+        changes = getattr(global_map, 'occ_changes', None) if global_map is not None else None
+        seen = getattr(self, '_occ_changes_seen', 0)
+        new = changes[seen:] if changes else []
+        self._occ_changes_seen = len(changes) if changes else 0
+        changed_xy = None
+        if new:
+            k = np.array(new, dtype=np.float64)
+            changed_xy = (k + 0.5) * global_map.resolution
+        cand = []                       # indices of the pairs that may be settled, with their edge
+        for i, (a, b, _d) in enumerate(pairs):
+            key = (min(a, b), max(a, b))
+            ev = self._live_eval.get(key)
+            if (ev is not None and a != self.robot_node and b != self.robot_node
+                    and ev.cov >= SETTLE_COVERAGE and ev.mid_d <= SETTLE_NEAR_M
+                    and ev.xy_a == self.nodes[key[0]] and ev.xy_b == self.nodes[key[1]]
+                    and self.edge_validity.get(key) == ev.valid
+                    and self._edge_weight(a, b) == ev.weight):
+                cand.append((i, ev))
+        settled = np.zeros(len(pairs), dtype=bool)
+        if cand:
+            idx = np.array([i for i, _ev in cand], dtype=np.int64)
+            ok = np.ones(len(cand), dtype=bool)
+            if changed_xy is not None:
+                e = np.array([(*ev.xy_a, *ev.xy_b) for _i, ev in cand], dtype=np.float64)
+                m = DIRTY_MARGIN_M
+                x0, x1 = np.minimum(e[:, 0], e[:, 2]) - m, np.maximum(e[:, 0], e[:, 2]) + m
+                y0, y1 = np.minimum(e[:, 1], e[:, 3]) - m, np.maximum(e[:, 1], e[:, 3]) + m
+                for c in range(0, len(changed_xy), 256):        # an obstacle that changed near it
+                    cx, cy = changed_xy[c:c + 256, 0], changed_xy[c:c + 256, 1]
+                    near = ((cx[None, :] >= x0[:, None]) & (cx[None, :] <= x1[:, None])
+                            & (cy[None, :] >= y0[:, None]) & (cy[None, :] <= y1[:, None]))
+                    ok &= ~near.any(axis=1)
+            settled[idx[ok]] = True
+        keep = [p for p, st in zip(pairs, settled) if not st]
+        n_settled = int(settled.sum())
+        return keep, n_settled
+
     def _refresh_pairs(self, local_nodes):
         """[(idx1, idx2, dist)]: every pair of nodes at edge distance with idx1 local, each pair
         once. The neighbours of every node are computed once and kept until a node is added."""
@@ -593,7 +654,8 @@ class EdgeEvaluation:
             ev = self._live_eval.get((min(a, b), max(a, b)))
             if ev is None or ev.xy_a != self.nodes[min(a, b)] or ev.xy_b != self.nodes[max(a, b)]:
                 continue              # never evaluated live, or the node moved
-            if cov[i] >= ev.cov + REFRESH_COVERAGE_GAIN or mid_d[i] <= ev.mid_d - REFRESH_CLOSER_M:
+            if not SLOPE_ONCE and (cov[i] >= ev.cov + REFRESH_COVERAGE_GAIN
+                                   or mid_d[i] <= ev.mid_d - REFRESH_CLOSER_M):
                 continue              # better data now: it is recomputed
             reuse[i] = ev
         return reuse, cov, mid_d

@@ -8,6 +8,38 @@ Until 29-10-2026 the code was a flat set of Italian-named modules (`easy_walk.py
 
 ---
 
+## 2026-11-30 (slope once; hand-off to the office PC)
+
+- **`edge_evaluation.SLOPE_ONCE`** (off): the slope profile of an edge, the costly part of its
+  evaluation, is computed the first time the scan sees it and kept for the rest of the mission
+  (no recomputation when it is seen better); occupancy and weight as usual.
+- Measured in the kinematic simulator (3 x 4, frontier, woods and forest_hills, density 5, period
+  0.4 s), off / slope once / everything once (`SLOPE_ONCE` + `SETTLED_EDGES` with
+  `SETTLE_COVERAGE` 0, `SETTLE_NEAR_M` 1000): slopes recomputed per plan 70-76 / 43-57 / 48-66,
+  `edges` phase 50-60 ms median in all three (the log rounds to 10 ms), every mission complete
+  with 0 goals failed. On this simulator (flat ground, simple obstacle grid) the slope is not
+  what costs in the `edges` phase: the work done on every edge of the window at every cycle
+  (live discard, frontier, graph update) is. The lever that works is the period
+  (`PLAN_PERIOD_S` 1.0 s, see 28-11). To try in Isaac and on the CORE, where the slope may weigh more.
+- `TODO.md`: hand-off section of 30-11 (decisions, point 3, the plan to take the cells out,
+  open questions).
+
+## 2026-11-28 (settled edges: only what is new is checked again)
+
+- **`edge_evaluation.SETTLED_EDGES`** (off; the colleagues' idea of 27-11): an edge evaluated on
+  the live scan with its centre line seen at least `SETTLE_COVERAGE` (0.9) from at most
+  `SETTLE_NEAR_M` (1.5 m) is not checked again at the next refreshes, unless the occupancy of the
+  global map changes near it (`GlobalGrid.occ_changes`, every cell that turns obstacle or free)
+  or it touches the robot node; the live discard on the scan just made still applies. `[REFRESH]`
+  line: `N settled (not checked)`, stat `refresh_edges_settled`.
+- Measured in the kinematic simulator (3 x 4, frontier, woods and forest_hills, density 5): the
+  edges checked per plan go from ~400-500 to ~60-90 untouched + the same ~60-80 recomputed, the
+  `edges` phase from ~60 to ~50 ms median on the laptop; missions complete, 0 goals failed. The
+  small gain: the edges left as they were already cost little (profile kept); what costs is
+  the edges entering the window. The bigger lever is the planning period
+  (`planning_cycle.PLAN_PERIOD_S`, 0.4 s): at 1.0 s, 82 plans per mission instead of ~200, the
+  same speed (0.28 m/s), all goals reached, at most 10 cm from the line (0 at 0.4 s).
+
 ## 2026-11-26 evening (office PC: simulation and frontier, diagnostics)
 
 - `--frontier-beyond M` (`frontier.FRONTIER_BEYOND_M`, default 0 = off): with `--goals frontier`

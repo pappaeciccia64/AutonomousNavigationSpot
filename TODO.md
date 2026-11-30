@@ -6,6 +6,68 @@ with the reason: progress is read there, here only what is missing.
 
 ---
 
+## Hand-off 30-11 (from the home PC to the office PC)
+
+What was discussed and decided with Andrea up to 30-11, for whoever goes on from here.
+
+**How we work now**
+- One branch, `continuous-motion`: `git pull` before working, push when a step is verified. No
+  `Co-Authored-By` lines in commits.
+- Tests: only the fast ones after a change (`test_errors`, `test_log`, `test_goal_selection`,
+  `test_path_command`, `test_coverage`, `test_frontier`, `test_sim_core`, plus
+  `tools/behaviour_snapshot.py check ... --parts perception replay`). The long fake-robot tests
+  (`test_mission`, `test_e2e_loop`, `test_cruise`, `test_any_goal`, cruise reference, snapshot
+  missions) only when Andrea asks. Validation = real missions in the simulator: here
+  `tools/sim_missions.sh` (kinematic, a few minutes), then Isaac Sim.
+- Code taken from Gian's simulation (`spot_explorer/sim/`, `sim/`, the sim tools): every change
+  marked on the line with a dated `# FIX dd-mm:` / `# ADD dd-mm:` comment (Gian's request). The
+  rest of the code: no history in comments, it goes in `CHANGELOG.md`.
+- `andrea-branch` (Gian's repository): only when `continuous-motion` is clean, as one commit
+  bringing the code there, for Gian to review before `main`. Not yet.
+
+**Point 3: update only what is new (to cut the planning time on the CORE)** -- done, all OFF
+- `edge_evaluation.SETTLED_EDGES` (+ `SETTLE_COVERAGE`, `SETTLE_NEAR_M`): an edge seen well is not
+  checked again unless the occupancy changes near it. `edge_evaluation.SLOPE_ONCE`: the slope
+  profile of an edge (the costly part) is computed once, when the scan first sees it.
+  `planning_cycle.PLAN_PERIOD_S` (0.4 s): a scan + plan every 0.4 s.
+- Measures in the kinematic simulator: see `CHANGELOG.md` 28-11 / 30-11. In short: the big lever
+  is the period (1.0 s: 2.5x fewer cycles, the same missions); the edge options cut the `edges`
+  phase. To try in Isaac, then on the CORE (where the cycle was ~0.4 s, at the limit of the
+  0.4 s period): period 1.0 s with the edge options on, compared with today.
+
+**Point 4: the mission cells out of the main code** -- agreed, to do, in steps (fast tests +
+simulator missions after each, then push):
+1. Mission area in metres: `--width`/`--length` instead of `--rows`/`--cols`; same frame (origin
+   and heading of the robot at power-on) and same start positions (corners, centre, mid sides).
+2. Goals: two interchangeable modes, to compare in the simulator: `--goals frontier` (as today)
+   and `--goals serpentine` = points sampled along the serpentine every 2 m (strips 2 m apart;
+   both parameters), visited in order in cruise without stopping; a goal whose area is already
+   seen is skipped; a goal on an occupied point becomes the nearest FREE graph node reachable
+   from the robot (Dijkstra) within 1 m of the point, otherwise it is skipped.
+3. The attempt goes to a point (the goal node), not to a cell (today the cell plus a forced goal).
+4. Progress and end from the area seen (already there: `[COVERAGE]`, end at 97% with the frontier).
+5. GraphNav waypoints by position, not by cell: a far goal (way longer than ~4 m) = GraphNav to
+   the waypoint nearest to the goal, then the cruise.
+6. The cell mode (`cell_rules.py`, `exploration.Mission`, `cells.py`) moves to `varianti/`,
+   still runnable for comparison. Then the viewers (`live_viewer`, `mission_viewer`), the
+   summary, the docs.
+
+**Open, to discuss with Andrea**
+- Point 2, `test_e2e_loop` S13 "random jittered" (blocked in a wall gap): the trajectory cuts a
+  corner 15 cm beside node 819, the plan still asks to go back to that node with a 25-110 deg
+  turn 11 cm from the wall, the swept check refuses it, 3 times = blocked on the spot. Proposed
+  fix (rule: a node passed within 0.20 m that is not the goal counts as reached; the usual
+  checks still decide): branch `wip-node-passed-beside` (3dff322), NOT merged; S13 x10 with it:
+  10/10 (without: 4/8, 4/6, 1/4 failures).
+- Logs: keep only the per-tag switches (`records.LOG_OFF`, done) or adopt Gian's `missionLog.py`
+  (one function per message, ~360, written on the stop-and-go messages of 30-10: it would have
+  to be rewritten on today's messages). Possible middle way: a messages module only for the long
+  blocks (configuration, summary, emergency).
+- Gian's TODO "build the graph once": the graph is already built once per mission (0.2 s);
+  once for all missions makes no sense while the area is tied to the start pose.
+
+---
+
 ## In the field
 
 Until the grass is handled:
