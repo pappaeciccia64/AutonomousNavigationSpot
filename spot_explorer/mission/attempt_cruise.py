@@ -144,6 +144,12 @@ def stop_if_moving(env, reason):
     _close_track(env)
 
 
+def _point_flags(plan):
+    """The backward flags of the confirmed stretch, one per point for PathCommand.send (the
+    segment ending there; the first point, where the robot was, ends none)."""
+    return [False] + list(plan['backward'])
+
+
 def _main_timing(turn_t, poll_s, send_s):
     """The [CRUISE] Main thread line: interval between two turns of the cruise loop and what
     the network requests of a turn cost (feedback + pose, path sent). A turn longer than the
@@ -594,8 +600,7 @@ class CruiseSteps:
 
     def _cruise_first_send(self, c, plan0):
         """The confirmed stretch of the first plan, with its gait (_cruise_setup)."""
-        c.pc.send(plan0['confirmed'][1:], start_in_place_deg=c.start_in_place, backward=plan0['backward'],
-                  start_xy=plan0['confirmed'][0],
+        c.pc.send(plan0['confirmed'], start_in_place_deg=c.start_in_place, backward=_point_flags(plan0),
                   **c.gait0)
         HANDOFF.report("first send")
         c.n_sends += 1
@@ -739,7 +744,7 @@ class CruiseSteps:
             if plan['status'] == 'ok' and len(plan.get('confirmed', [])) > 1:
                 # The stretch sent follows the confirmed one of every plan (it may get
                 # shorter), whole (no dead man: the robot walks it while waiting).
-                c.pc.send(plan['confirmed'][1:], hold_s=None, backward=plan['backward'], start_xy=plan['confirmed'][0],
+                c.pc.send(plan['confirmed'], hold_s=None, backward=_point_flags(plan),
                           **self._cruise_gait(plan['terrain']))
                 c.n_sends += 1
                 self._log_plan(plan, r, "waiting for the next cell")
@@ -775,7 +780,7 @@ class CruiseSteps:
             # The last send covers the whole confirmed stretch (dead man of the
             # trajectory time, as a leg): the robot walks it while the next cell is
             # prepared (in the planning thread, or by the next attempt).
-            c.pc.send(plan['confirmed'][1:], hold_s=None, backward=plan['backward'], start_xy=plan['confirmed'][0],
+            c.pc.send(plan['confirmed'], hold_s=None, backward=_point_flags(plan),
                       **self._cruise_gait(plan['terrain']))
             c.n_sends += 1
             self.env._handoff_t = time.time()
@@ -790,8 +795,7 @@ class CruiseSteps:
             return
         c.to_goal = plan['to_goal']
         t_send = time.time()
-        c.pc.send(plan['confirmed'][1:], backward=plan['backward'], start_xy=plan['confirmed'][0],
-                 **self._cruise_gait(plan['terrain']))
+        c.pc.send(plan['confirmed'], backward=_point_flags(plan), **self._cruise_gait(plan['terrain']))
         c.send_s.append(time.time() - t_send)
         c.n_sends += 1
         if c.switch.report:

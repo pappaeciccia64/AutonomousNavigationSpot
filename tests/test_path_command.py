@@ -114,32 +114,51 @@ def test_trajectory_points():
           "10 cm from the next node along the line (no step): the corner turns as usual")
     only = motion.path_trajectory([(0.0, 0.0)], (0.0, 0.0), 0.3, 0.5, 0.6)
     check(len(only) == 1 and only[0][3] == 0.0, "empty path: only the start pose")
-    ahead, k = motion.path_ahead([(0, 0), (1, 0), (1, 1)], 1.02, 0.4)
+    ahead, k = motion.path_progress([(0, 0), (1, 0), (1, 1)], 1.02, 0.4)
     check(np.allclose(ahead, [(1.0, 0.4), (1.0, 1.0)]) and k == 1, f"part ahead: projection on (1,0)-(1,1)")
-    ahead, k = motion.path_ahead([(1, 0), (2, 0)], 0.0, 0.0)
+    ahead, k = motion.path_progress([(1, 0), (2, 0)], 0.0, 0.0)
     check(np.allclose(ahead, [(1.0, 0.0), (2.0, 0.0)]), "robot before the path: path unchanged")
     square = [(1, 0), (1, 1), (0, 1), (0, 0)]
-    ahead, k = motion.path_ahead(square, 0.0, 0.0)
-    check(len(ahead) == 4 and k == 0, "closed path starting where the robot is: not cut (searched from the start)")
-    # Hairpin of node 1556 (Mission_30-11-2026_12-23-41): forward to 1556, back to 1570 tail
-    # first; the way back passes 0.41 m from the robot, 1556 is 0.55 m ahead.
-    hairpin, flags = [(11.8, 11.76), (11.28, 11.16), (10.61, 11.58)], [False, True, False]
-    ahead, k = motion.path_ahead(hairpin, 11.88, 11.22)
-    check(k == 0 and not np.allclose(ahead[0], hairpin[0]), "hairpin without start_xy: 1556 skipped (the bug)")
+    ahead, k = motion.path_progress(square, 0.0, 0.0)
+    check(len(ahead) == 4 and k == 0, "closed path ending where the robot is: not cut (segments in order)")
+    ahead, k = motion.path_progress([(0, 0), (1, 0), (1, 1)], 1.25, 0.3)
+    check(k == 1 and np.allclose(ahead[0], (1.0, 0.3)), "past the corner, 0.25 m beside the node: on the next segment")
+    ahead, k = motion.path_progress([(0, 0), (1, 0)], 1.1, 0.05)
+    check(k == 0 and np.allclose(ahead[-1], (1.0, 0.0)), "the goal is never passed")
+
+    def sent(path, x, y, yaw_deg, flags):
+        """Headings (deg) of the trajectory the real send() builds, robot at (x, y, yaw)."""
+        spot = FakeSpot(x, y, np.radians(yaw_deg))
+        pc = motion.PathCommand(spot, spot)
+        pc.send(path, hold_s=None, backward=flags)
+        return [round(float(np.degrees(p[2]))) for p in pc.points], pc
+
+    # Hairpin of node 1556 (Mission_30-11-2026_12-23-41), the confirmed stretch whole (from the
+    # planning point): forward to 1556, back to 1570 tail first; the way back passes 0.41 m
+    # from the robot. Ordered segments: 1556 is not reached, so it is not skipped.
+    hairpin = [(11.88, 11.22), (11.8, 11.76), (11.28, 11.16), (10.61, 11.58)]
+    flags = [False, False, True, False]
     for dx, dy, what in ((0.0, 0.0, "on"), (0.04, 0.0, "4 cm beside"), (0.0, -0.05, "5 cm behind"),
-                         (0.0, 0.05, "5 cm ahead of")):
-        ahead, k = motion.path_ahead(hairpin, 11.88 + dx, 11.22 + dy, start_xy=(11.88, 11.22))
-        st = motion.path_trajectory(ahead, (11.88 + dx, 11.22 + dy), np.radians(43), 0.5, 0.6, backward=flags)
-        heads = [float(np.degrees(p[2])) for p in st]
-        bad = [h for h in heads if -60 < h < 30]
-        check(ahead == hairpin and k == 0 and not bad,
-              f"hairpin, robot {what} the planning point: 1556 kept, no clockwise turn "
-              f"(headings {[round(h) for h in heads]})")
-    ahead, k = motion.path_ahead(hairpin, 11.5, 11.45, start_xy=(11.88, 11.22))
-    check(k == 0 and not np.allclose(ahead[0], hairpin[0]),
-          "on the way back, far from the planning stretch: projection on it as before")
-    ahead, k = motion.path_ahead(hairpin, 11.88, 11.22, from_seg=1, start_xy=(11.88, 11.22))
-    check(k == 1, "path already followed (from_seg > 0): start_xy not used")
+                         (0.0, 0.05, "5 cm ahead of"), (0.04, -0.05, "5 cm behind and 4 cm beside")):
+        heads, pc = sent(hairpin, 11.88 + dx, 11.22 + dy, 43, flags)
+        check(pc._seg == 0 and min(heads) > 30 and any(85 < h < 135 for h in heads[1:4]),
+              f"hairpin, robot {what} the planning point: up to 1556 first, no clockwise turn ({heads[:7]})")
+    ahead, k = motion.path_progress(hairpin, 11.82, 11.62)
+    check(k == 1, "hairpin, robot within 0.20 m of 1556: reached, on the way back")
+    ahead, k = motion.path_progress(hairpin, 11.5, 11.45, from_seg=1)
+    check(k == 1 and len(ahead) == 3, "on the way back (resend, from_seg 1): projection on it")
+    # Node 75 (Mission_30-11-2026_13-54-08): the rotation in place at the node moved the body
+    # 7 cm; the new path still goes through it, the way on (north) passes 3 cm from the robot.
+    node75 = [(0.32, 6.95), (0.30, 6.88),
+              (0.30 + 0.7 * np.cos(np.radians(98)), 6.88 + 0.7 * np.sin(np.radians(98)))]
+    heads, pc = sent(node75, 0.32, 6.95, 112, [False, False, False])
+    check(pc._seg == 1 and all(90 < h < 120 for h in heads),
+          f"node 75 at 7 cm: reached, no turn back to it ({heads})")
+    # Hairpin so tight that the way back passes 0.16 m from the robot: the node, 0.6 m ahead,
+    # is not reached, so the robot goes there first (small corner, no rotation in place).
+    heads, pc = sent([(0.0, 0.0), (0.0, 0.6), (-0.25, -0.3)], 0.0, 0.0, 90, [False, False, True])
+    check(pc._seg == 0 and all(60 < h < 100 for h in heads),
+          f"tight hairpin (way back at 0.16 m): up to the node, then back tail first ({heads})")
 
 
 def test_backward():

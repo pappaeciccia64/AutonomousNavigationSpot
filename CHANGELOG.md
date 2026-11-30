@@ -29,6 +29,9 @@ Until 29-10-2026 the code was a flat set of Italian-named modules (`easy_walk.py
   after it): 4 and 11 exits out of 26 closed, 1.75 and 2.07 m confirmed instead of 0.07 and 0.
   `test_e2e_loop` S13 "random jittered" (the case of the branch `wip-node-passed-beside`, robot
   0.12-0.14 m from node 819 in the wall gap): 6/6 (before 1/4-4/6 failures).
+- `CruisePlanner.robot_edge` uses `motion.path_progress`, the same rule as the command sent (see
+  "One answer to 'where is the robot along the path'" below): the planner and the command no
+  longer decide it each on its own. `NODE_PASSED_M` = `motion.PATH_NODE_PASSED_M`.
 - **A goal left for "rotation not clear" is not excluded for the mission** (`_on_no_path`): the
   robot cannot turn where it is, a fact of the place; the goal is left for this attempt only.
 - `sim/worlds/thicket.json`: ramp 25% -> 10% (25% stopped the simulated robot, 30-11 10:38:
@@ -72,6 +75,16 @@ Until 29-10-2026 the code was a flat set of Italian-named modules (`easy_walk.py
   stretch from the planning point to the first node is now searched too; when the robot is
   nearest to it, the path is sent whole. Headings now [43, 98, 74, 49, ...]; tests in
   `test_path_command.py` (robot on, beside, behind, ahead of the planning point).
+- **One answer to "where is the robot along the path"** (`motion.path_progress`, replaces
+  `path_ahead` and its `start_xy`; user, 30-11: no patch per case): `start_xy` made the first node
+  never skipped, and at node 75 (`Mission_30-11-2026_13-54-08`, 14:00:15) the rotation in place
+  at the node had moved the body 7 cm and the robot went back to it (17 s, 285 deg of turns).
+  The planner (`robot_edge`) and `PathCommand.send` had two different rules, the cause of both
+  1556 and 75. Now one rule, used by both: segments in order, the next one only when the end of
+  the current one is reached (within `PATH_NODE_PASSED_M` 0.20 m, or projection past it); the
+  goal is never passed. The cruise sends the confirmed stretch whole, from the planning point
+  (flags per point: `_point_flags`). Tests: 1556 in five positions, node 75, hairpin with the
+  way back at 0.16 m (the node is reached first), corner passed 0.25 m beside.
 - **`sim/worlds/boscaglia.json`**: denser than `thicket` (seed 5, 120 obstacles against 74, same
   1.2 m minimum gap) with a 15% ramp rising to the left (25% blocked the simulated robot).
 

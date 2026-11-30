@@ -54,8 +54,10 @@ BUNDLE_QUEUE_MAX = 8           # bundles waiting for the saver thread; beyond, t
 # ahead) closes the exits of that node the robot cannot turn to, for Dijkstra, and the path is
 # searched again in the same cycle (CruisePlanner._close_turns). They open again once the robot
 # is TURN_BLOCK_MARGIN_M farther from the node than it was (and at least roadmap.TURN_BLOCK_KEEP_M).
-NODE_PASSED_M = 0.20
 TURN_BLOCK_MARGIN_M = 0.30
+# A node of the path within this of the robot is reached: one rule for the planner (robot_edge)
+# and for the command sent (motion.PathCommand.send), motion.path_progress.
+NODE_PASSED_M = motion.PATH_NODE_PASSED_M
 
 
 class BundleSaver:
@@ -482,9 +484,11 @@ class CruisePlanner:
             return fallback
 
     def robot_edge(self, robot):
-        """(seg, prev, next): the edge of the path the robot (x, y, ...) is walking."""
+        """(seg, prev, next): the edge of the path the robot (x, y, ...) is walking, by the rule of
+        the command sent too (motion.path_progress: in order, an edge is left once its end node is
+        reached)."""
         coords = [self.prm.get_node_position(n) for n in self.path_ids]
-        _, seg = motion.path_ahead(coords, robot[0], robot[1], from_seg=self._seg)
+        _, seg = motion.path_progress(coords, robot[0], robot[1], from_seg=self._seg)
         k = min(seg, len(self.path_ids) - 2) if len(self.path_ids) > 1 else 0
         nxt = self.path_ids[k + 1] if len(self.path_ids) > 1 else self.path_ids[0]
         return seg, self.path_ids[k], nxt
