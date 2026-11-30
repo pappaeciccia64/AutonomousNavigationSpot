@@ -100,6 +100,7 @@ the two always agree.
 | `forest_hills.json` | hills up to ~12 deg, a mound, a hollow, a 5% grade, trunks and a log |
 | `campo_prova.json` | the wood of `woods` (seed 7) with a 20% ramp rising to the left |
 | `thicket.json` | a denser wood (seed 3) with a 25% ramp |
+| `boscaglia.json` | denser still (seed 5, 120 obstacles against the 74 of `thicket`, the same 1.2 m minimum passage) with a gentler 15% ramp rising to the left |
 | `woods.json` | a wood with real trees, shrubs, boulders, fallen logs, grass and leaves (Isaac Sim draws them from the downloaded assets; every other simulator sees the same obstacles as plain solids) |
 
 ### The forest (`woods`)
@@ -113,6 +114,8 @@ floor material and a sky, and measures each asset: how wide it is at the robot's
 python3 sim/make_forest_world.py                                   # sim/worlds/woods.json, seed 7
 python3 sim/make_forest_world.py --seed 3 --trees 60 --tree-gap 1.2 --name thicket \
     --out sim/worlds/thicket.json                                  # denser, another layout
+python3 sim/make_forest_world.py --seed 5 --trees 90 --shrubs 35 --rocks 14 --logs 3 --tree-gap 1.2 \
+    --name boscaglia --out sim/worlds/boscaglia.json               # denser still (then add the ramp by hand)
 ```
 
 `SPOT_SIM_TRACE=<file.csv>` (kinematic simulator) writes what the simulated robot is told, 25

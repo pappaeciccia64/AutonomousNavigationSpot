@@ -13,7 +13,8 @@ from spot_explorer.mission import attempt_cruise
 from spot_explorer.mission.attempt_cruise import CruiseSteps
 
 # A cruise that ends for an exception (no new plan, a command that ends badly) is followed by a
-# new one from where the robot is; this many in a row end the attempt.
+# new one from where the robot is; this many in a row without progress towards the goal
+# (attempt_cruise.CRUISE_PROGRESS_M closer, an arrival, a hand-off) end the attempt.
 MAX_CRUISE_RESTARTS = 3
 
 
@@ -36,8 +37,9 @@ class CellAttempt(ScanSteps, CruiseSteps):
     _start_in_thread -- seen check, _local_data_into_graph, _goal_and_path, _reset_counters),
     then the cruise (attempt_cruise._cruise): the planning thread plans, the main thread sends
     the confirmed stretch; goal and cell change while walking. A cruise that ends for an
-    exception is followed by a new one from where the robot is (MAX_CRUISE_RESTARTS); a fall,
-    blocked on the spot and low battery end the attempt.
+    exception is followed by a new one from where the robot is (MAX_CRUISE_RESTARTS in a row
+    without progress); a fall, blocked on the spot, no progress towards the goal and low battery
+    end the attempt.
 
     Files: the start and the outcome here; the scan into the graph, the goal and the first path
     in attempt_scan.py (ScanSteps); the cruise in attempt_cruise.py (CruiseSteps), its
@@ -89,8 +91,8 @@ class CellAttempt(ScanSteps, CruiseSteps):
             # A cruise that ended for an exception (not arrived, no hand-off, no block that
             # leaves the cell): the attempt goes on with a new cruise from where the robot is,
             # the start in the planning thread again. A fall (the robot gets up and backs
-            # away), blocked on the spot, low battery, or MAX_CRUISE_RESTARTS in a row: the
-            # attempt ends.
+            # away), blocked on the spot, no progress towards the goal, low battery, or
+            # MAX_CRUISE_RESTARTS in a row without progress: the attempt ends.
             restarts = 0
             while started is CONTINUE:
                 why = getattr(self, 'cruise_end_reason', None) or "the cruise ended"
@@ -110,14 +112,22 @@ class CellAttempt(ScanSteps, CruiseSteps):
                     print(f"[ATTEMPT] Cell ({self.target_row},{self.target_col}): "
                           f"{self.env._attempt_fail_why}: a failure of the cell, retried later.")
                     return False
+                if why.startswith(attempt_cruise.NO_PROGRESS):
+                    # The cruise replanned all along: a new one from here would do the same.
+                    self.env._attempt_fail_why = f"cruise ended: {why}"
+                    print(f"[ATTEMPT] Cell ({self.target_row},{self.target_col}): "
+                          f"{self.env._attempt_fail_why}: a failure of the goal.")
+                    return False
                 if battery_return_due():
                     print(f"[BATTERY] Interrupting the attempt on cell ({self.target_row},"
                           f"{self.target_col}) for the low-battery return.")
                     return False
-                restarts += 1
+                # Counted in a row without progress: a cruise that got closer to its goal,
+                # arrived or handed off starts the count again.
+                restarts = 1 if getattr(self, 'cruise_progressed', False) else restarts + 1
                 if restarts > MAX_CRUISE_RESTARTS:
                     self.env._attempt_fail_why = (f"{MAX_CRUISE_RESTARTS} cruises in a row ended early "
-                                                  f"(the last: {why})")
+                                                  f"without progress (the last: {why})")
                     print(f"[ATTEMPT] Cell ({self.target_row},{self.target_col}): "
                           f"{self.env._attempt_fail_why}: a failure of the cell, retried later.")
                     return False

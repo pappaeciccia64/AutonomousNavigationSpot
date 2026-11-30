@@ -8,6 +8,73 @@ Until 29-10-2026 the code was a flat set of Italian-named modules (`easy_walk.py
 
 ---
 
+## 2026-11-30 (a rotation refused at a node closes those exits for Dijkstra; thicket at 10%)
+
+- **A rotation refused at a node is told to Dijkstra** (`CruisePlanner._close_turns`,
+  `PRM.block_turns`): Dijkstra does not see rotations, so when the heading rule
+  (`_turns_within`) found a turn on the spot not clear at node X, the next cycle gave the same
+  path again, the confirmed stretch shrank to nothing and the goal was dropped. Now every exit
+  of X is checked with the same rule (forward or backward, from the heading the robot arrives
+  with), the ones it cannot turn to get an infinite cost (directed, X -> neighbour) and the
+  path is searched again in the same cycle: another exit, back along the edge it came from
+  (walked backwards, turning at the node before), or another way. At the start (`turn_stop`
+  'start') the same, with X the node behind or ahead within `NODE_PASSED_M` (0.20 m) of the
+  robot, passed beside. The exits open again once the robot is `TURN_BLOCK_MARGIN_M` farther
+  than it was (at least `roadmap.TURN_BLOCK_KEEP_M`, 1 m). Log `[CRUISE] Rotation not clear at
+  node X: N exits out of M closed, new path through node Y`, stat `cruise_turn_blocks`.
+  Isaac 30-11 10:53 (thicket 10%, seed 1094828754), cell (4,1) -> (3,0): node 13 had an obstacle
+  ~0.4 m to the south; the path asked a ~100 deg turn there towards node 423 (2.85 m to the
+  goal) while exits to the west (61, 52: 3.0 m) were clear; 10 plans with the same path, then 4
+  goals of (3,0) excluded, the cell failed. Replayed on the saved scans (cycle 244 and the start
+  after it): 4 and 11 exits out of 26 closed, 1.75 and 2.07 m confirmed instead of 0.07 and 0.
+  `test_e2e_loop` S13 "random jittered" (the case of the branch `wip-node-passed-beside`, robot
+  0.12-0.14 m from node 819 in the wall gap): 6/6 (before 1/4-4/6 failures).
+- **A goal left for "rotation not clear" is not excluded for the mission** (`_on_no_path`): the
+  robot cannot turn where it is, a fact of the place; the goal is left for this attempt only.
+- `sim/worlds/thicket.json`: ramp 25% -> 10% (25% stopped the simulated robot, 30-11 10:38:
+  ~5 min walking on the spot at the foot of the ramp; Isaac's policy is trained on flat ground).
+
+## 2026-11-30 (progress towards the goal instead of the cruise length; arrival in a straight line; world boscaglia)
+
+- **No progress towards the goal** (`attempt_cruise.CRUISE_PROGRESS_M` 0.30 m,
+  `CRUISE_NO_PROGRESS_S` 60 s) replaces `CRUISE_MAX_S` (180 s on the whole cruise). With the
+  continuous motion one cruise walks through tens of goals (31 in the Isaac mission of 30-11
+  11:26), so the 180 s were reached while everything went well: a stop, a new cruise, and one
+  of the `MAX_CRUISE_RESTARTS`. Now the clock starts again every time the robot gets 0.30 m
+  closer (straight line) to its goal than so far, and with every new goal; 60 s without it end
+  the cruise and the attempt, a failure of the goal (the frontier refuses it), with no new
+  cruise (it replanned all along).
+- **`MAX_CRUISE_RESTARTS` counted in a row without progress**: a cruise that got closer to its
+  goal, arrived or handed off starts the count again (it was counted over the whole attempt,
+  which now spans many goals). Neither rule looks at the cells: they stay when the cells go.
+- **Arrival in a straight line** (`_handoff_why`): within `GOAL_REACHED_TOLERANCE_M` (0.65 m)
+  of the goal in a straight line while the path is longer, the goal is reached (the frontier
+  already judged it so after the attempt). Isaac 30-11 11:41, boscaglia 7 x 7 frontier: three
+  times (11:45-11:47, 11:49-11:51, 11:51-11:54+) the robot turned on the spot 0.0-0.3 m from
+  the goal for 1.5-3 minutes. A goal chosen while walking, 0.43 m from the node the robot was
+  going to (closer than the 0.5 m of the shortest edge, so no edge between them): the path from
+  the edge went to that node, back to the one before and then to the goal (2.4-3.8 m), the
+  arrival measured along it never came, the heading asked flipped by 60-170 deg at every plan.
+  Stat `cruise_straight_arrivals`.
+- **Next frontier goal chosen from the node ahead** (`FrontierRules.choose(start_node=...)`,
+  from `attempt_cruise._prepare_next_cell`): in cruise the Dijkstra search of the goal starts from
+  the node the robot walks to (the end of the edge being walked), where the path to the new
+  goal starts too; `FRONTIER_MIN_DIST_M` is measured from it. It was chosen from the robot while
+  the path started from that node: the cause of the three episodes above (a goal 0.43 m beyond
+  the node with no edge from it, or behind the robot). Only with `--goals frontier`; the cells
+  choose as before.
+- **A hairpin no longer skips its first node** (`motion.path_ahead(start_xy=...)`, passed by the
+  cruise as `plan['confirmed'][0]`): the cruise sends the path without the point it was planned
+  from, and `path_ahead` projected the robot on the nearest segment. On a hairpin (forward to
+  node 1556, back to 1570 tail first, `Mission_30-11-2026_12-23-41`) the way back passed 0.41 m
+  from the robot, so 1556 was dropped and the first leg took the backward flag of the way back:
+  a clockwise turn in place to -41 deg, then on to -141 (333 deg in all). For a new path the
+  stretch from the planning point to the first node is now searched too; when the robot is
+  nearest to it, the path is sent whole. Headings now [43, 98, 74, 49, ...]; tests in
+  `test_path_command.py` (robot on, beside, behind, ahead of the planning point).
+- **`sim/worlds/boscaglia.json`**: denser than `thicket` (seed 5, 120 obstacles against 74, same
+  1.2 m minimum gap) with a 15% ramp rising to the left (25% blocked the simulated robot).
+
 ## 2026-11-30 (slope once; hand-off to the office PC)
 
 - **`edge_evaluation.SLOPE_ONCE`** (off): the slope profile of an edge, the costly part of its

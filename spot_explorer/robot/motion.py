@@ -586,7 +586,7 @@ def distance_from_polyline(x, y, xy):
     return best
 
 
-def path_ahead(path_xy, x, y, from_seg=0, n_seg=2):
+def path_ahead(path_xy, x, y, from_seg=0, n_seg=2, start_xy=None):
     """
     The part of the path still ahead of the robot: (x, y) projected on the nearest of the
     n_seg segments from from_seg on (the first one on a tie), the points before the
@@ -594,6 +594,14 @@ def path_ahead(path_xy, x, y, from_seg=0, n_seg=2):
     going back to the points already passed. Only a few segments are searched, from where
     the robot was: a path that comes back close to where it passed (a loop, a hairpin)
     must not make it skip ahead. Returns (points ahead, segment of the projection).
+
+    start_xy: where the path was planned from (the robot when planning; the path begins at
+    the first point after it). For a new path (from_seg 0) the stretch start_xy -> path[0]
+    is searched too: when the robot is nearest to it, path[0] is still to be reached and the
+    path is returned whole (segment 0). Without it a hairpin (forward to path[0], back
+    along path[0] -> path[1] passing near the robot) projected the robot on the way back
+    and skipped path[0] (FIX 30-11, node 1556 of Mission_30-11-2026_12-23-41: the robot
+    turned in place the wrong way to walk the way back tail first).
     """
     path = [(float(px), float(py)) for px, py in path_xy]
     if len(path) < 2:
@@ -607,6 +615,12 @@ def path_ahead(path_xy, x, y, from_seg=0, n_seg=2):
         d = float(np.hypot(x - q[0], y - q[1]))
         if d < best - 1e-9:
             best, best_k, best_q = d, k, q
+    if start_xy is not None and from_seg == 0:
+        (ax, ay), (bx, by) = (float(start_xy[0]), float(start_xy[1])), path[0]
+        abx, aby = bx - ax, by - ay
+        t = float(np.clip(((x - ax) * abx + (y - ay) * aby) / max(abx * abx + aby * aby, 1e-12), 0.0, 1.0))
+        if float(np.hypot(x - ax - t * abx, y - ay - t * aby)) < best - 1e-9:
+            return path, 0
     return [best_q] + path[best_k + 1:], best_k
 
 
@@ -671,15 +685,16 @@ class PathCommand:
     def send(self, path_xy, hold_s=PATH_HOLD_S, locomotion_hint=None, ground_mu_hint=None,
              swing_height=None, disable_foot_obstacle_avoidance=None,
              max_linear_vel=None, max_angular_vel=None, start_in_place_deg=PATH_START_IN_PLACE_DEG,
-             backward=None):
+             backward=None, start_xy=None):
         """Send the path from the current pose, only the part ahead of the robot (path_ahead).
         backward: one bool per point, for the segment that ends there (see path_trajectory).
+        start_xy: where the path was planned from, if it is not its first point (path_ahead).
         Returns the seconds of the trajectory."""
         x, y, yaw = self.pose()
         path = [(float(px), float(py)) for px, py in path_xy]
         flags = [bool(b) for b in backward] if backward is not None else [False] * len(path)
         from_seg = self._seg if path == self._path else 0
-        path_xy, self._seg = path_ahead(path, x, y, from_seg)
+        path_xy, self._seg = path_ahead(path, x, y, from_seg, start_xy=start_xy)
         if len(path) > 1:
             # The projection on segment k: on its start point the segment ending there, past it
             # segment k itself (the one ending at point k + 1).

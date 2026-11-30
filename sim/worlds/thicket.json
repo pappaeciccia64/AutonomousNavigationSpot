@@ -2,7 +2,7 @@
  "ground": {"style": "forest", "size_m": 76.0},
  "made_by": "sim/make_forest_world.py --seed 3",
  "terrain": {
-    "ramp": {"dir_deg": 90, "grade_pct": 25},
+    "ramp": {"dir_deg": 90, "grade_pct": 10},
     "extent_m": [-15, 45, -30, 30]
   },
  "shapes": [

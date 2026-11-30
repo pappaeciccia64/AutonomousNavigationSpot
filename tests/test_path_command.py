@@ -121,6 +121,25 @@ def test_trajectory_points():
     square = [(1, 0), (1, 1), (0, 1), (0, 0)]
     ahead, k = motion.path_ahead(square, 0.0, 0.0)
     check(len(ahead) == 4 and k == 0, "closed path starting where the robot is: not cut (searched from the start)")
+    # Hairpin of node 1556 (Mission_30-11-2026_12-23-41): forward to 1556, back to 1570 tail
+    # first; the way back passes 0.41 m from the robot, 1556 is 0.55 m ahead.
+    hairpin, flags = [(11.8, 11.76), (11.28, 11.16), (10.61, 11.58)], [False, True, False]
+    ahead, k = motion.path_ahead(hairpin, 11.88, 11.22)
+    check(k == 0 and not np.allclose(ahead[0], hairpin[0]), "hairpin without start_xy: 1556 skipped (the bug)")
+    for dx, dy, what in ((0.0, 0.0, "on"), (0.04, 0.0, "4 cm beside"), (0.0, -0.05, "5 cm behind"),
+                         (0.0, 0.05, "5 cm ahead of")):
+        ahead, k = motion.path_ahead(hairpin, 11.88 + dx, 11.22 + dy, start_xy=(11.88, 11.22))
+        st = motion.path_trajectory(ahead, (11.88 + dx, 11.22 + dy), np.radians(43), 0.5, 0.6, backward=flags)
+        heads = [float(np.degrees(p[2])) for p in st]
+        bad = [h for h in heads if -60 < h < 30]
+        check(ahead == hairpin and k == 0 and not bad,
+              f"hairpin, robot {what} the planning point: 1556 kept, no clockwise turn "
+              f"(headings {[round(h) for h in heads]})")
+    ahead, k = motion.path_ahead(hairpin, 11.5, 11.45, start_xy=(11.88, 11.22))
+    check(k == 0 and not np.allclose(ahead[0], hairpin[0]),
+          "on the way back, far from the planning stretch: projection on it as before")
+    ahead, k = motion.path_ahead(hairpin, 11.88, 11.22, from_seg=1, start_xy=(11.88, 11.22))
+    check(k == 1, "path already followed (from_seg > 0): start_xy not used")
 
 
 def test_backward():

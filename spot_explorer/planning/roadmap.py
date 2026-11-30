@@ -56,11 +56,17 @@ STOP_NODE_MAP_IGNORE_M = 0.70
 ROUTE_WEIGHT = 1.0
 ROUTE_SATURATION_M = 1.0
 
+# Exits of a node closed because the robot cannot turn there towards them (PRM.block_turns) open
+# again once the robot is farther than this from the node (or than it was when they were closed,
+# plus CruisePlanner's margin, if that is more).
+TURN_BLOCK_KEEP_M = 1.0
+
 
 class PRM(EdgeEvaluation, EdgeStats):
     """
     Mission graph: lattice nodes, valid edges with their cost, Dijkstra.
     """
+    turn_blocked = {}   # never written: a PRM loaded from disk (pickle) without it reads none closed
 
     def __init__(self, max_edge_length: float = 2.0, connection_radius: float = 3.0,
                  min_edge_length: float = 0.5, alpha: float = 1.0, beta: float = 2.0, gamma: float = 0.0,
@@ -119,6 +125,10 @@ class PRM(EdgeEvaluation, EdgeStats):
         self.node_penalty_persistent = {}   # idx -> additional weight (possibly inf)
         self.node_penalty_transient = {}
         self.node_obstacle_cost = {}        # idx -> cost of the nearest obstacle (update_obstacle_costs)
+        # Exits of a node closed for a turn (block_turns): (node, neighbour) -> (x, y) of the node and
+        # the distance within which it stays closed; DIRECTED (leaving the node towards the
+        # neighbour), infinite cost while the robot is near the node.
+        self.turn_blocked = {}
 
         self._init_edge_evaluation()   # live data, global height map, caches (edge_evaluation.py)
         self._init_stats()             # veto statistics (edge_stats.py)
@@ -151,11 +161,33 @@ class PRM(EdgeEvaluation, EdgeStats):
 
     def effective_weight(self, idx1: int, idx2: int, weight: float, route: bool = False) -> float:
         """Geometric cost + edge penalty + arrival node penalty (+ _route_cost of the arrival
-        node, for the path search: route=True)."""
+        node, for the path search: route=True). Infinite for an exit closed for a turn
+        (block_turns)."""
+        if self.turn_blocked and (idx1, idx2) in self.turn_blocked:
+            return float('inf')
         w = weight + self.edge_penalty(idx1, idx2) + self.node_penalty(idx2)
         if route:
             w += self._route_cost(idx2)
         return w
+
+    def block_turns(self, node, neighbours, keep_m=None):
+        """Close the exits node -> neighbour (directed) for the path search: the robot arriving at
+        node cannot turn on the spot towards them, forward nor backward (CruisePlanner._close_turns).
+        They stay closed while the robot is within keep_m of the node (default TURN_BLOCK_KEEP_M;
+        prune_turn_blocks): arriving from elsewhere, other turns are needed."""
+        at = self.nodes.get(node)
+        if at is not None:
+            keep = TURN_BLOCK_KEEP_M if keep_m is None else max(float(keep_m), TURN_BLOCK_KEEP_M)
+            blocked = self.__dict__.setdefault('turn_blocked', {})
+            for v in neighbours:
+                blocked[(node, v)] = (float(at[0]), float(at[1]), keep)
+
+    def prune_turn_blocks(self, x, y):
+        """The exits closed for a turn at a node the robot (x, y) has left open again."""
+        blocked = self.__dict__.get('turn_blocked', {})
+        for key, (nx, ny, keep) in list(blocked.items()):
+            if np.hypot(nx - x, ny - y) > keep:
+                del blocked[key]
 
     def set_route_line(self, points):
         """The route of the visit (list of (x, y), e.g. the cell centres in visiting order) for

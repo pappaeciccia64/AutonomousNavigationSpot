@@ -50,6 +50,12 @@ PLAN_REPLAN_MARGIN = 0.10      # the new path must cost 10% less
 CRUISE_BUNDLE_STEP_M = 0.5     # a scan bundle every this many metres walked in cruise
 CRUISE_BUNDLE_REASON_S = 2.0   # and one when the frontier reason changes, at most this often
 BUNDLE_QUEUE_MAX = 8           # bundles waiting for the saver thread; beyond, the oldest is dropped
+# A rotation refused at a node (or at the start, with the robot within NODE_PASSED_M of the node
+# ahead) closes the exits of that node the robot cannot turn to, for Dijkstra, and the path is
+# searched again in the same cycle (CruisePlanner._close_turns). They open again once the robot
+# is TURN_BLOCK_MARGIN_M farther from the node than it was (and at least roadmap.TURN_BLOCK_KEEP_M).
+NODE_PASSED_M = 0.20
+TURN_BLOCK_MARGIN_M = 0.30
 
 
 class BundleSaver:
@@ -527,6 +533,7 @@ class CruisePlanner:
         robot = self.pose_now(robot)
         snap = snap.at(*robot)
         self.prm.set_live_snapshot(snap)
+        self.prm.prune_turn_blocks(robot[0], robot[1])
         self._seg, prev_id, next_id = self.robot_edge(robot)
         k = min(self._seg, len(self.path_ids) - 2) if len(self.path_ids) > 1 else 0
 
@@ -581,6 +588,11 @@ class CruisePlanner:
         t1 = time.perf_counter(); ph['path'] = t1 - t; t = t1
         advance = walk_advance(polyline, frontier)
         advance, turn_stop, backward = self._turns_within(polyline, remainder, advance, snap, robot[2])
+        if turn_stop is not None and status == 'ok' and not from_robot:
+            turned = self._close_turns(robot, polyline, remainder, backward, turn_stop, snap, k, prev_id)
+            if turned is not None:
+                polyline, remainder, frontier, advance, turn_stop, backward = turned
+                replanned = True
         confirmed = _cut_polyline(polyline, advance)
         backward = backward[:max(len(confirmed) - 1, 0)]
         t1 = time.perf_counter(); ph['frontier'] = t1 - t; t = t1
@@ -693,6 +705,89 @@ class CruisePlanner:
             self._bundle_xy = (robot[0], robot[1])
             self._bundle_why = (frontier['reason'], now)
             MISSION_STATS['scan_bundles'] += 1
+
+    def _close_turns(self, robot, polyline, remainder, backward, turn_stop, snap, k, prev_id):
+        """
+        The rotation at node X of the path is not clear (turn_stop; 'start': at the robot, used
+        only within NODE_PASSED_M of the node behind or ahead, the nearer, which is then X): Dijkstra does not see
+        rotations, and without this it would give the same path at every cycle. Every exit of X
+        is checked with the same rule as _turns_within (forward or backward, from the heading
+        the robot arrives with), the ones it cannot turn to are closed (PRM.block_turns) and the
+        path is searched again now: another exit of X, or back along the edge it came from
+        (walked backwards, with the turn at the node before), or another way. 'start': X is
+        passed beside, the path goes on from the robot. Returns (polyline, ids, frontier,
+        advance, turn_stop, backward) of the new path, or None (nothing closed, or no path
+        without the closed exits: the plan stays as it was).
+        """
+        prm = self.prm
+        if not remainder:
+            return None
+        if turn_stop == 'start':
+            near = [(float(np.hypot(prm.nodes[n][0] - robot[0], prm.nodes[n][1] - robot[1])), i, n)
+                    for i, n in ((k, prev_id), (k + 1, remainder[0])) if n in prm.nodes]
+            if not near:
+                return None
+            dist, first, node = min(near)
+            if node == self.goal_id or dist > NODE_PASSED_M:
+                return None
+            px, py, h = robot[0], robot[1], float(robot[2])
+            limit = geometry.ROTATION_CHECK_MIN_DYAW_DEG
+        else:
+            node = turn_stop
+            if node not in remainder:
+                return None
+            j = remainder.index(node) + 1                     # the node in polyline
+            (ax, ay), (px, py) = polyline[j - 1], polyline[j]
+            if np.hypot(px - ax, py - ay) < 0.05:
+                h = float(robot[2]) if j == 1 else None
+            else:
+                h = float(np.arctan2(py - ay, px - ax)) + (np.pi if j - 1 < len(backward) and backward[j - 1] else 0.0)
+            if h is None:
+                return None
+            limit = motion.PATH_TURN_IN_PLACE_DEG
+            first = k + 1
+        limit = np.radians(limit)
+
+        def clear(d):
+            dyaw = float(np.arctan2(np.sin(d - h), np.cos(d - h)))
+            if abs(dyaw) <= limit:
+                return True
+            ok, _m = geometry.rotation_is_clear(snap.obstacle_dist, snap.origin_x, snap.origin_y,
+                                                snap.cell_size, px, py, h, dyaw)
+            return bool(ok)
+        exits, closed = 0, []
+        for v, w in prm.edges.get(node, []):
+            if v == edge_evaluation.TEMP_NODE or not np.isfinite(prm.effective_weight(node, v, w)):
+                continue
+            exits += 1
+            vx, vy = prm.get_node_position(v)
+            d = float(np.arctan2(vy - py, vx - px))
+            if not clear(d) and not clear(d + np.pi):
+                closed.append(v)
+        if not closed:
+            return None
+        prm.block_turns(node, closed, keep_m=np.hypot(px - robot[0], py - robot[1]) + TURN_BLOCK_MARGIN_M)
+        MISSION_STATS['cruise_turn_blocks'] = MISSION_STATS.get('cruise_turn_blocks', 0) + 1
+        where = f"node {node}" + (f" (the start, robot {np.hypot(px - prm.nodes[node][0], py - prm.nodes[node][1]):.2f} m "
+                                  f"from it)" if turn_stop == 'start' else "")
+        new_ids = prm.find_path_dijkstra(node if turn_stop == 'start' else remainder[0], self.goal_id)
+        if new_ids is None or (turn_stop == 'start' and len(new_ids) < 2):
+            print(f"[CRUISE] Rotation not clear at {where}: {len(closed)} exits out of {exits} closed, "
+                  f"no other way from there (cycle {self.cycles}).")
+            return None
+        ids = list(new_ids[1:]) if turn_stop == 'start' else list(new_ids)
+        polyline = [(robot[0], robot[1])] + [prm.get_node_position(n) for n in ids]
+        frontier = safe_frontier.compute_safe_frontier(polyline, snap, allow_escape=False)
+        advance, stop, back = self._turns_within(polyline, ids, walk_advance(polyline, frontier), snap, robot[2])
+        self.path_ids = self.path_ids[:first] + list(new_ids)
+        self._seg = max(first - 1, 0) if first <= k else self._seg
+        self.replans += 1
+        MISSION_STATS['replan_count'] += 1
+        via = ids[ids.index(node) + 1] if node in ids[:-1] else ids[0]
+        print(f"[CRUISE] Rotation not clear at {where}: {len(closed)} exits out of {exits} closed, "
+              f"new path through node {via}, {len(ids)} nodes to the goal, {advance:.2f} m confirmed"
+              + (f", rotation not clear at node {stop}" if stop is not None else "") + f" (cycle {self.cycles}).")
+        return polyline, ids, frontier, advance, stop, back
 
     @staticmethod
     def _turns_within(polyline, ids, advance, snap, yaw):

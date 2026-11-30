@@ -15,8 +15,9 @@ stretch confirmed free of every new plan (motion.PathCommand).
         (the hand-off); no goal with a path in the cell and no other cell; blocked on the spot
         (BLOCK_STILL_MAX blocks without moving); the command ends badly (stopped, off the
         path); no new plan for CRUISE_PLAN_STALE_S; fall (checked every CRUISE_FALL_CHECK_S);
-        low battery; CRUISE_MAX_S. After an exception the attempt starts a new cruise from
-        where the robot is (cell_attempt.MAX_CRUISE_RESTARTS).
+        low battery; no progress towards the goal for CRUISE_NO_PROGRESS_S (a failure of the
+        goal, no new cruise). After an exception the attempt starts a new cruise from where the
+        robot is (cell_attempt.MAX_CRUISE_RESTARTS, in a row without progress).
 
 While the thread plans the main thread does not touch graph and maps: it sends commands,
 reads plans and the robot state. It takes them back after stop_planning().
@@ -58,6 +59,7 @@ from spot_explorer.perception import gait
 from spot_explorer.perception import global_maps
 from spot_explorer.perception import geometry
 from spot_explorer.planning import roadmap
+from spot_explorer.planning import edge_evaluation
 from spot_explorer.records import HANDOFF, MISSION_STATS, BodyTiltRecorder, append_trajectory, timing_add
 from spot_explorer.robot import connection
 from spot_explorer.robot import motion
@@ -74,7 +76,14 @@ CRUISE_BAD_PLANS = 3            # consecutive plans without scan or with an erro
 BLOCK_STILL_M = 0.30
 BLOCK_STILL_MAX = 3
 BLOCKED_ON_SPOT = "blocked on the spot"
-CRUISE_MAX_S = 180.0
+# Progress: the robot gets CRUISE_PROGRESS_M closer (straight line) to the goal than it has been
+# so far; a new goal starts its own count. No progress for CRUISE_NO_PROGRESS_S ends the cruise
+# and the attempt, a failure of the goal (the frontier refuses it). It replaces a limit on the
+# whole cruise (CRUISE_MAX_S, 180 s), which a cruise walking through many goals reached while
+# everything went well. No cell in it: it stays when the cells go.
+CRUISE_PROGRESS_M = 0.30
+CRUISE_NO_PROGRESS_S = 60.0
+NO_PROGRESS = "no progress towards the goal"
 # MAX_CRUISE_STALLS cruises in a row shorter than CRUISE_STALL_M (not arrived, no hand-off) end
 # the attempt: the robot is stuck in front of a stretch it cannot walk, and every short cruise
 # would otherwise reset the other stall checks.
@@ -303,6 +312,11 @@ class _CruiseRun:
         self.last_version = 0
         self.last_plan_t = self.last_crumb_t = self.last_battery_t = self.last_fall_t = 0.0
         self.crumb = None                # the thread creating a GraphNav breadcrumb
+        # Progress towards the goal (_cruise_progress): the goal it is measured on, the closest
+        # the robot got to it, when it last got CRUISE_PROGRESS_M closer; progressed: at least
+        # once in this cruise (the attempt counts the restarts in a row without it).
+        self.goal_xy, self.best_d, self.progress_t = None, np.inf, 0.0
+        self.progressed = False
 
 
 class CruiseSteps:
@@ -575,12 +589,13 @@ class CruiseSteps:
         c.t0 = time.time()
         c.track = [(self.robot_x, self.robot_y)]
         c.switch = CellSwitch(self, planner)
-        c.last_plan_t = c.last_crumb_t = c.last_battery_t = c.last_fall_t = c.t0
+        c.last_plan_t = c.last_crumb_t = c.last_battery_t = c.last_fall_t = c.progress_t = c.t0
         return c
 
     def _cruise_first_send(self, c, plan0):
         """The confirmed stretch of the first plan, with its gait (_cruise_setup)."""
         c.pc.send(plan0['confirmed'][1:], start_in_place_deg=c.start_in_place, backward=plan0['backward'],
+                  start_xy=plan0['confirmed'][0],
                   **c.gait0)
         HANDOFF.report("first send")
         c.n_sends += 1
@@ -646,11 +661,25 @@ class CruiseSteps:
                         'stopped': "command replaced or robot frozen"}.get(st, st)
         return r
 
+    def _cruise_progress(self, c, now):
+        """Progress towards the goal (CRUISE_PROGRESS_M closer in a straight line than so far; a
+        new goal starts its own count): the end of the cruise after CRUISE_NO_PROGRESS_S without."""
+        goal = (float(self.target_x), float(self.target_y))
+        rx, ry = c.track[-1]
+        d = float(np.hypot(rx - goal[0], ry - goal[1]))
+        if c.goal_xy is None or np.hypot(goal[0] - c.goal_xy[0], goal[1] - c.goal_xy[1]) > 0.01:
+            c.goal_xy, c.best_d, c.progress_t = goal, d, now
+        elif d <= c.best_d - CRUISE_PROGRESS_M:
+            c.best_d, c.progress_t, c.progressed = d, now, True
+        if now - c.progress_t > CRUISE_NO_PROGRESS_S:
+            c.reason = (f"{NO_PROGRESS} ({goal[0]:.2f}, {goal[1]:.2f}) for {CRUISE_NO_PROGRESS_S:.0f} s "
+                        f"(closest {c.best_d:.2f} m, now {d:.2f} m)")
+
     def _cruise_checks(self, c, now):
-        """The checks made every few seconds: cruise too long, fall, battery; and the GraphNav
-        breadcrumb."""
-        if now - c.t0 > CRUISE_MAX_S:
-            c.reason = f"cruise longer than {CRUISE_MAX_S:.0f} s"
+        """The checks made every few seconds: progress towards the goal, fall, battery; and the
+        GraphNav breadcrumb."""
+        self._cruise_progress(c, now)
+        if c.reason is not None:
             return
         # Fall: the cruise ends, the attempt gets the robot up and backs away before the
         # next cruise (CellAttempt.run, _prepare_for_thread).
@@ -710,7 +739,7 @@ class CruiseSteps:
             if plan['status'] == 'ok' and len(plan.get('confirmed', [])) > 1:
                 # The stretch sent follows the confirmed one of every plan (it may get
                 # shorter), whole (no dead man: the robot walks it while waiting).
-                c.pc.send(plan['confirmed'][1:], hold_s=None, backward=plan['backward'],
+                c.pc.send(plan['confirmed'][1:], hold_s=None, backward=plan['backward'], start_xy=plan['confirmed'][0],
                           **self._cruise_gait(plan['terrain']))
                 c.n_sends += 1
                 self._log_plan(plan, r, "waiting for the next cell")
@@ -746,7 +775,7 @@ class CruiseSteps:
             # The last send covers the whole confirmed stretch (dead man of the
             # trajectory time, as a leg): the robot walks it while the next cell is
             # prepared (in the planning thread, or by the next attempt).
-            c.pc.send(plan['confirmed'][1:], hold_s=None, backward=plan['backward'],
+            c.pc.send(plan['confirmed'][1:], hold_s=None, backward=plan['backward'], start_xy=plan['confirmed'][0],
                       **self._cruise_gait(plan['terrain']))
             c.n_sends += 1
             self.env._handoff_t = time.time()
@@ -761,7 +790,8 @@ class CruiseSteps:
             return
         c.to_goal = plan['to_goal']
         t_send = time.time()
-        c.pc.send(plan['confirmed'][1:], backward=plan['backward'], **self._cruise_gait(plan['terrain']))
+        c.pc.send(plan['confirmed'][1:], backward=plan['backward'], start_xy=plan['confirmed'][0],
+                 **self._cruise_gait(plan['terrain']))
         c.send_s.append(time.time() - t_send)
         c.n_sends += 1
         if c.switch.report:
@@ -791,6 +821,17 @@ class CruiseSteps:
         f = plan['frontier']
         if plan['to_goal'] and to_go <= CRUISE_HANDOFF_M:
             return f"{to_go:.2f} m from the goal", where
+        # The robot on the goal while the path goes round (a goal chosen while walking, close
+        # to the node behind the robot: the path from the edge goes to its end node, back and
+        # then to the goal): arrived, by the same straight-line tolerance as the frontier
+        # (frontier.py). Isaac 30-11 11:41, boscaglia: 1.5-3 min turning on the spot 0.1-0.3 m
+        # from the goal, the path 2.4-3.8 m long.
+        gx, gy = plan['polyline'][-1]
+        straight = float(np.hypot(rx - gx, ry - gy))
+        if straight <= P.GOAL_REACHED_TOLERANCE_M < to_go:
+            MISSION_STATS['cruise_straight_arrivals'] = MISSION_STATS.get('cruise_straight_arrivals', 0) + 1
+            return (f"{straight:.2f} m from the goal in a straight line (the path goes round, "
+                    f"{to_go:.2f} m): within the arrival tolerance of {P.GOAL_REACHED_TOLERANCE_M:.2f} m"), where
         if (not plan['to_goal'] and to_go <= P.GOAL_REACHED_TOLERANCE_M
                 and (f['reason'] in ('obstacle', 'roughness', 'slope') or ahead < CRUISE_MIN_AHEAD_M)):
             return (f"{to_go:.2f} m from the goal, the last stretch closed by "
@@ -846,6 +887,7 @@ class CruiseSteps:
         """What the attempt does after the cruise: STOP, FAILED, or _after_cruise's outcome
         (see _cruise); MAX_CRUISE_STALLS cruises in a row that hardly walked fail the cell."""
         self.cruise_end_reason = c.reason
+        self.cruise_progressed = c.progressed or c.arrived or c.handoff
         outcome = self._after_cruise(c.planner, c.track, c.t0, c.reason, c.n_plans, c.n_sends, c.pc, c.handoff)
         if c.arrived or c.handoff or c.pc.travelled >= CRUISE_STALL_M:
             self.cruise_stalls = 0
@@ -996,7 +1038,17 @@ class CruiseSteps:
             env.mark_cell_visited(*done)
         info = dict(kind='cell', done=done, why=why, where=where, next=None)
         rules = getattr(env, '_cell_rules', None)
-        choice = (rules.choose((robot[0], robot[1]), gm, self.sampler, exclude=exclude)
+        _seg, prev_id, next_id = planner.robot_edge(robot)
+        # Frontier goals: chosen from the node the robot walks to (the end of the edge being
+        # walked), where the path to the new goal starts too (_goal_with_path from next_id), so
+        # the choice and the path agree: the costs and FRONTIER_MIN_DIST_M are the path's.
+        # Chosen from the robot, a goal just beyond that node with no edge from it (closer than
+        # the shortest edge) or behind the robot got a path to the node, back and to the goal:
+        # Isaac 30-11 11:41, boscaglia, three times minutes turning on the spot on the goal.
+        start = (next_id if getattr(env, 'goal_mode', 'cells') == 'frontier'
+                 and next_id != edge_evaluation.TEMP_NODE and next_id in prm.nodes else None)
+        kw = dict(start_node=start) if start is not None else {}
+        choice = (rules.choose((robot[0], robot[1]), gm, self.sampler, exclude=exclude, **kw)
                   if rules is not None else None)
         if choice is None:
             info['reason'] = "no other candidate cell"
@@ -1005,7 +1057,6 @@ class CruiseSteps:
         if not choice.near:
             info['reason'] = f"next cell ({choice.row},{choice.col}) way costing {choice.length:.1f} (m on flat ground): GraphNav"
             return info
-        _seg, prev_id, next_id = planner.robot_edge(robot)
         prm.clear_penalties_for_attempt()
         ids, gid, tx, ty = self._goal_with_path(choice.row, choice.col, scan, robot, next_id, [])
         if ids is None:
@@ -1037,7 +1088,13 @@ class CruiseSteps:
             return dict(kind='end', reason=(f"no path from node {next_id}, and from there the graph reaches only "
                                             f"{n_free} nodes: the robot is shut in, not the goal"))
         gx, gy = prm.get_node_position(planner.goal_id)
-        goal_choice._refuse_goal(env, row, col, gx, gy, why or "no path in the updated graph")
+        if why is not None and "rotation not clear" in why:
+            # The robot cannot turn where it is: a fact of this place, not of the goal. The goal is
+            # left for this attempt only (tried_goals), not excluded for the mission.
+            print(f"[TARGET] Goal ({gx:.2f}, {gy:.2f}) of cell ({row},{col}) left for this attempt "
+                  f"(not excluded for the mission: the rotation is not clear where the robot is).")
+        else:
+            goal_choice._refuse_goal(env, row, col, gx, gy, why or "no path in the updated graph")
         planner.tried_goals.append((float(gx), float(gy)))
         MISSION_STATS['replan_fail_repicks'] = MISSION_STATS.get('replan_fail_repicks', 0) + 1
         if planner.repicks < P.MAX_BLOCK_REPLANS:

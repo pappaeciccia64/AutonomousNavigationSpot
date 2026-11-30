@@ -85,11 +85,18 @@ class FrontierRules:
     def refuse(self, x, y):
         self.refused.append((float(x), float(y)))
 
-    def choose(self, robot_xy, global_map, sampler=None, waypoints=None, exclude=()):
+    def choose(self, robot_xy, global_map, sampler=None, waypoints=None, exclude=(), start_node=None):
         """The cell of the first frontier node a Dijkstra search from the robot settles, as a
-        cell_rules.Choice, its goal forced on the node; None if none."""
+        cell_rules.Choice, its goal forced on the node; None if none. start_node: the search
+        starts from this node instead (in cruise, the node the robot walks to, where the path
+        to the new goal starts: attempt_cruise._prepare_next_cell), FRONTIER_MIN_DIST_M measured
+        from it."""
         prm, env = self.prm, self.env
-        x, y = float(robot_xy[0]), float(robot_xy[1])
+        if start_node is not None and start_node in prm.nodes:
+            x, y = (float(v) for v in prm.nodes[start_node])
+        else:
+            start_node = None
+            x, y = float(robot_xy[0]), float(robot_xy[1])
         excl = {tuple(int(v) for v in c) for c in (exclude or ())}
 
         def usable(i):
@@ -101,8 +108,9 @@ class FrontierRules:
         front = {i for i in frontier_nodes(prm, global_map, env) if usable(i)}
         if not front:
             return None
-        start = prm.anchor_node(x, y, global_map, geometry.PRM_EDGE_SAFETY_MARGIN_M,
-                                ignore_near_m=roadmap.ANCHOR_IGNORE_NEAR_M, connected_first=True)
+        start = start_node if start_node is not None else prm.anchor_node(
+            x, y, global_map, geometry.PRM_EDGE_SAFETY_MARGIN_M,
+            ignore_near_m=roadmap.ANCHOR_IGNORE_NEAR_M, connected_first=True)
         if start is None:
             return None
         prm.set_allowed_nodes(None)            # paths not limited to explored cells
@@ -120,7 +128,7 @@ class FrontierRules:
         MISSION_STATS['frontier_goals'] = MISSION_STATS.get('frontier_goals', 0) + 1
         fx, fy = (float(v) for v in prm.nodes[frontier_node])
         print(f"[FRONTIER] Goal: node {end} at ({gx:.2f}, {gy:.2f}) in cell ({row},{col}), cost "
-              f"{dist[frontier_node]:.2f} from the robot, {prm.route_distance(frontier_node):.2f} m from the route; "
+              f"{dist[frontier_node]:.2f} from " + (f"node {start_node} (where the robot is going)" if start_node is not None else "the robot") + f", {prm.route_distance(frontier_node):.2f} m from the route; "
               f"{len(front)} frontier nodes"
               + (f"; {float(np.hypot(gx - fx, gy - fy)):.2f} m beyond the frontier node {frontier_node} "
                  f"({fx:.2f}, {fy:.2f}), not seen yet" if beyond is not None else "") + ".")
