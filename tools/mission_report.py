@@ -101,11 +101,14 @@ def log_time(line):
 def section_cells(log):
     # The cell messages are in Italian from 21-10; earlier missions have them in English.
     grid = re.search(r'(?:Griglia di missione|Mission grid): (\d+) x (\d+) (?:celle da|cells of) ([\d.]+) m', log)
+    # Since 03-12-2026 no cells: the mission area and the goals done.
+    area = re.search(r'\[CONFIG\] Mission area: ([\d.]+) x ([\d.]+) m', log)
     attempts = re.findall(r'\[ATTEMPT\] (?:Trying to enter cell|Provo a entrare nella cella) \((\d+),(\d+)\)', log)
     visited = re.findall(r'\[VISITED\] Cell[a]? \((\d+),(\d+)\) (?:marked as visited|segnata come visitata)', log)
     blocked = set(re.findall(r'\[BLOCKED\] Cell[a]? \((\d+),(\d+)\) (?:marked as blocked|segnata come bloccata)', log))
     times = [t for t in (log_time(l) for l in log.splitlines()) if t is not None]
     out = dict(grid=(int(grid.group(1)), int(grid.group(2)), float(grid.group(3))) if grid else None,
+               area=(float(area.group(1)), float(area.group(2))) if area else None,
                attempts=len(attempts), visited=len(set(visited)), blocked=len(blocked),
                duration_s=(times[-1] - times[0]) if len(times) > 1 else None)
     return out
@@ -594,13 +597,22 @@ def report(name):
 
     c = section_cells(log)
     g = c['grid']
-    print(f"Grid: {f'{g[0]} x {g[1]} cells of {g[2]:.1f} m' if g else 'not stated in the log'}"
-          f" | duration {c['duration_s'] / 60:.1f} min" if c['duration_s'] else "")
-    print(f"Cells: {c['visited']} visited, {c['blocked']} blocked, {c['attempts']} attempts")
+    a = c['area']
+    print((f"Area: {a[0]:g} x {a[1]:g} m" if a else
+           f"Grid: {f'{g[0]} x {g[1]} cells of {g[2]:.1f} m' if g else 'not stated in the log'}")
+          + (f" | duration {c['duration_s'] / 60:.1f} min" if c['duration_s'] else ""))
+    if not a:
+        print(f"Cells: {c['visited']} visited, {c['blocked']} blocked, {c['attempts']} attempts")
     # Progress (since 28-10): from mission_summary.json, or from the last [PROGRESSO] line of the log
     # (mission interrupted before the summary).
     pr = ((summary or {}).get('mission_stats') or {}).get('progress')
-    if pr:
+    if pr and 'goals_done' in pr:      # since 03-12-2026
+        print(f"Progress: {pr['goals_done']} goals done, area seen "
+              + (f"{pr['seen_area']:.0f}%" if pr.get('seen_area') is not None else "?")
+              + f", {pr['minutes']:.1f} min of exploration"
+              + (f", battery at the end {pr['battery']:.0f}%" if pr.get('battery') is not None else "")
+              + ("" if pr.get('final') else "  [MISSION INTERRUPTED: last recorded value]"))
+    elif pr:
         print(f"Progress: {pr['closed_cells']}/{pr['total_cells']} cells closed "
               f"({pr['percent']:.0f}%, including the starting one), area seen "
               + (f"{pr['seen_area']:.0f}%" if pr.get('seen_area') is not None else "?")

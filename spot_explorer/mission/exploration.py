@@ -9,7 +9,6 @@ from spot_explorer.graphnav import navigation
 from spot_explorer.robot import motion
 from spot_explorer.perception import global_maps
 from spot_explorer.mission import attempt_cruise
-from spot_explorer.mission import cells
 from spot_explorer.robot import connection
 from spot_explorer.robot.errors import optional
 
@@ -39,7 +38,7 @@ class Mission:
     (frontier.FrontierMission and its subclasses)."""
 
     def __init__(self, robot_state_client, command_client, recordingInterface, local_grid,
-                 global_grid, env, prm, sampler, verification_tracker, mission_folder,
+                 global_grid, env, prm, verification_tracker, mission_folder,
                  mobility_kwargs):
         self.robot_state_client = robot_state_client
         self.command_client = command_client
@@ -48,17 +47,16 @@ class Mission:
         self.global_grid = global_grid
         self.env = env
         self.prm = prm
-        self.sampler = sampler
         self.verification_tracker = verification_tracker
         self.mission_folder = mission_folder
         self.mobility_kwargs = mobility_kwargs
         self.visualization_counter = 0   # running number of the saved images
-        # Progress (see _log_progress): start instant, closed cells at the start and
-        # at the last printed line, points of the mission rectangle for the seen area.
+        # Progress (see _log_progress): start instant, goals done, goals done at the last printed
+        # line, points of the mission rectangle for the seen area.
         self._t0 = None
-        self._closed_at_start = 0
-        self._attempt_count = 0               # attempts to enter a cell
-        self._closed_logged = None
+        self._attempt_count = 0               # attempts on a goal
+        self._goals_done = 0
+        self._goals_logged = None
         self._area_points = None
         self._coverage = []                   # (minutes, area seen) of every [COVERAGE] line
 
@@ -66,9 +64,9 @@ class Mission:
 
     def _attempt(self, choice):
         """One attempt on the goal of choice (travel.Choice) from the current position."""
-        check = cell_attempt.attempt_enter_cell_from_position(
+        check = cell_attempt.attempt_goal_from_position(
             self.local_grid, self.global_grid, self.robot_state_client, self.command_client,
-            self.env, choice.row, choice.col, choice.node_xy, self.sampler, self.prm, self.mission_folder,
+            self.env, choice.node_xy, self.prm, self.mission_folder,
             self.visualization_counter, self.recordingInterface, self.verification_tracker,
             mobility_kwargs=self.mobility_kwargs)
         HANDOFF.mark("end of the attempt")
@@ -76,21 +74,19 @@ class Mission:
         self._attempt_count += 1
         return check
 
-    def _on_visited(self, row, col, x, y):
-        """Cell (row, col) visited with the robot at (x, y): GraphNav waypoint of the cell and
-        the cell marked visited. The waypoint (and the robot cell of the grid) only if the robot
-        is in the cell or within ARRIVAL_OUTSIDE_CELL_M of it: a cell seen from afar (at the
-        attempt start, or in cruise) gets no waypoint of its own. Also for the cells done in
-        cruise (env._on_chained_visit), called once the robot walks towards the next cell."""
-        border = cells.cell_border_distance(self.env, row, col, x, y)
-        if border is not None and -border <= P.ARRIVAL_OUTSIDE_CELL_M:
-            self.env.update_position(x, y)
-            self.recordingInterface.create_default_waypoint(cell_row=row, cell_col=col)
+    def _on_visited(self, goal_xy, x, y):
+        """The goal at goal_xy done with the robot at (x, y): a GraphNav waypoint where the robot
+        is, if it is within GOAL_WAYPOINT_RADIUS_M of the goal (a goal seen from afar, at the
+        attempt start or in cruise, gets no waypoint of its own). Also for the goals done in
+        cruise (env._on_chained_visit), called once the robot walks towards the next goal."""
+        d = float(np.hypot(x - goal_xy[0], y - goal_xy[1]))
+        if d <= P.GOAL_WAYPOINT_RADIUS_M:
+            self.recordingInterface.create_default_waypoint()
         else:
-            ML.exploration_visited_seen_from_outside(row, col, border)
-        HANDOFF.mark("waypoint of the visited cell")
-        self.env.mark_cell_visited(row, col)
-        # Cells done while walking: the coverage line without waiting for the end of the
+            ML.exploration_goal_seen_from_afar(goal_xy[0], goal_xy[1], d)
+        self._goals_done += 1
+        HANDOFF.mark("waypoint of the goal done")
+        # Goals done while walking: the coverage line without waiting for the end of the
         # attempt (a log line only: the map may be in the middle of an update by the planning
         # thread).
         t0 = getattr(self, '_t0', None)
@@ -103,7 +99,7 @@ class Mission:
         decision of travel.graphnav_waypoint (the same as the next goal prepared in cruise)."""
         x, y, _, _ = connection.getPosition(self.robot_state_client)
         wp, how = travel.graphnav_waypoint((x, y), choice, self.recordingInterface.manual_waypoints())
-        ML.travel_decision(choice.row, choice.col, how)
+        ML.travel_decision(choice.node_xy[0], choice.node_xy[1], how)
         if wp is None:
             return self._attempt(choice)
         MISSION_STATS['graphnav_trips'] = MISSION_STATS.get('graphnav_trips', 0) + 1
@@ -113,7 +109,7 @@ class Mission:
     def _travel_to_choice(self, choice, wp):
         """GraphNav to the waypoint wp (travel.graphnav_waypoint), then the attempt. True/False
         as the attempt, None if GraphNav did not get there, 'fall'."""
-        res = self._graphnav_to(wp, f"to {wp['name']} for cell ({choice.row},{choice.col})",
+        res = self._graphnav_to(wp, f"to {wp['name']} for the goal ({choice.node_xy[0]:.2f}, {choice.node_xy[1]:.2f})",
                                 tuple(float(v) for v in choice.node_xy))
         if res != 'ok':
             return 'fall' if res == 'fall' else None
@@ -126,7 +122,7 @@ class Mission:
         'ok', 'fail' (it did not get there) or 'fall' (it fell and got up)."""
         recordingInterface = self.recordingInterface
         x_current, y_current, _, _ = connection.getPosition(self.robot_state_client)
-        map_shortcuts.graphnav_add_shortcuts(recordingInterface, "before the move between cells",
+        map_shortcuts.graphnav_add_shortcuts(recordingInterface, "before the GraphNav trip to a goal",
                                              map_edges=True, target_wp_id=wp['id'],
                                              robot_xy=(x_current, y_current))
         HANDOFF.report("GraphNav trip")
@@ -145,13 +141,6 @@ class Mission:
             return 'fall'
         return 'ok' if ok else 'fail'
 
-    def _cell_counts(self):
-        """(closed, visited, blocked, total): closed = visited or blocked."""
-        vals = [v for row in self.env.map for v in row]
-        visited = sum(1 for v in vals if v == 1)
-        blocked = sum(1 for v in vals if v == -1)
-        return visited + blocked, visited, blocked, len(vals)
-
     def _seen_area_pct(self):
         """Fraction of the mission rectangle already observed (free or obstacle) in the global
         map, on points every 0.1 m. None if there is no map yet."""
@@ -160,23 +149,17 @@ class Mission:
             return None
         if self._area_points is None:
             env = self.env
-            k = np.arange(-env.cell_size / 2.0 + 0.05, env.cell_size / 2.0, 0.1)
-            ox, oy = np.meshgrid(k, k)
+            ax, ay = (v.ravel() for v in np.meshgrid(np.arange(env.x0 + 0.05, env.x1, 0.1),
+                                                     np.arange(env.y0 + 0.05, env.y1, 0.1)))
             c, s_ = np.cos(env.origin_yaw), np.sin(env.origin_yaw)
-            pts = []
-            for r in range(env.rows):
-                for col in range(env.cols):
-                    cx, cy = env.get_world_position_from_cell(r, col)
-                    pts.append(np.c_[cx + ox.ravel() * c - oy.ravel() * s_,
-                                     cy + ox.ravel() * s_ + oy.ravel() * c])
-            self._area_points = np.vstack(pts)
+            self._area_points = np.c_[env.origin_x + ax * c - ay * s_, env.origin_y + ax * s_ + ay * c]
         pts = self._area_points
         return float(np.count_nonzero(gm.known_many(pts[:, 0], pts[:, 1]))) / len(pts)
 
     def _log_coverage(self, area, minutes, final=False):
         """[COVERAGE] line and coverage.csv: the area of the mission seen, every time it grows by
         COVERAGE_STEP and at the end, with the growth since the last line and since the start
-        and the time to COVERAGE_TARGET at the mean rate so far. Does not depend on the cells."""
+        and the time to COVERAGE_TARGET at the mean rate so far."""
         if area is None:
             return
         last = self._coverage[-1] if self._coverage else None
@@ -196,49 +179,33 @@ class Mission:
             parts.append(f"~{eta:.1f} min to {100 * COVERAGE_TARGET:.0f}%" if eta < 10
                          else f"~{eta:.0f} min to {100 * COVERAGE_TARGET:.0f}%")
         ML.exploration_coverage(final, area, parts)
-        closed, _v, _b, total = self._cell_counts()
-        append_csv("coverage.csv", ['time', 'minutes', 'seen_pct', 'closed_cells', 'total_cells'],
-                   [(time.time(), minutes, 100 * area, closed, total)])
+        append_csv("coverage.csv", ['time', 'minutes', 'seen_pct', 'goals_done'],
+                   [(time.time(), minutes, 100 * area, self._goals_done)])
 
     def _log_progress(self, final=False):
         """
-        Where the mission stands: a [PROGRESS] line when the closed cells change (visited
-        or blocked), and one at the end. Closed cells over the total (the main number),
-        mission area already seen in the global map, time, estimate of the remaining time
-        from the average time per cell, battery. Log and MISSION_STATS['progress'] only
-        (report, mission_summary.json): no decision depends on it.
+        Where the mission stands: a [PROGRESS] line when a goal is done, and one at the end.
+        Goals done, mission area already seen in the global map, time, battery. Log and
+        MISSION_STATS['progress'] only (report, mission_summary.json): no decision depends on it.
         """
-        closed, visited, blocked, total = self._cell_counts()
         area = None
         with optional("[PROGRESS] area seen"):
             area = self._seen_area_pct()
         minutes = (time.time() - self._t0) / 60.0 if self._t0 is not None else 0.0
         self._log_coverage(area, minutes, final=final)
-        if not final and closed == self._closed_logged:
+        if not final and self._goals_done == self._goals_logged:
             return
-        self._closed_logged = closed
-        done_here = closed - self._closed_at_start
-        per_cell = minutes / done_here if done_here > 0 else None
+        self._goals_logged = self._goals_done
         # The last charge read by the battery monitor (battery.py), without an extra reading.
         battery = MISSION_STATS.get('battery_last_pct')
-        pct = 100.0 * closed / total
         area_txt = f"area seen {100.0 * area:.0f}%" if area is not None else "area seen ?"
         bat_txt = f"battery {battery:.0f}%" if battery is not None else "battery ?"
-        if final:
-            time_txt = (f"{minutes:.1f} min of exploration"
-                     + (f" ({per_cell:.2f} min per cell)" if per_cell else "")
-                     + (f", {total - closed} cells never reached" if total > closed else ""))
-        else:
-            time_txt = (f"{minutes:.1f} min elapsed"
-                     + (f", ~{(total - closed) * per_cell:.0f} min to the end ({per_cell:.2f} min per cell)"
-                        if per_cell else ""))
-        ML.exploration_progress_end_exploration_cells_closed(closed, total, pct, visited, blocked, area_txt, time_txt, bat_txt, final)
+        time_txt = f"{minutes:.1f} min of exploration" if final else f"{minutes:.1f} min elapsed"
+        ML.exploration_progress(final, self._goals_done, area_txt, time_txt, bat_txt)
         MISSION_STATS['progress'] = {
-            'closed_cells': closed, 'total_cells': total, 'percent': round(pct, 1),
-            'visited': visited, 'blocked': blocked,
+            'goals_done': self._goals_done,
             'seen_area': None if area is None else round(100.0 * area, 1),
-            'minutes': round(minutes, 1), 'minutes_per_cell': None if per_cell is None else round(per_cell, 2),
-            'battery': battery, 'final': bool(final),
+            'minutes': round(minutes, 1), 'battery': battery, 'final': bool(final),
             'coverage': [(round(m, 2), round(100.0 * a, 1)) for m, a in self._coverage]}
 
     def final_scan(self):

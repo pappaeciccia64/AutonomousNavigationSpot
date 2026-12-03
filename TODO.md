@@ -26,19 +26,19 @@ over the 8 m threshold), frontier 6.6 min (13:57).
 - `andrea-branch`: our code goes there (one commit) when the cleanup is done, for Gian to review.
 
 **Next steps of the cells out** (each: fast tests, Isaac serpentine + frontier, commit, push):
-1. *The goal is a point*: **done 03-12 (step B, CHANGELOG)**, Isaac to run. Left: the attempt
-   still carries the goal's cell (label for waypoints, logs, photos, `_cells_left_unreachable`);
-   `recovery` takes points of the cell (`sampler.get_point_in_cell`).
-2. *The mission area is a rectangle* (origin, heading, length, width, start position), not a
-   grid: serpentine, coverage, frontier use it; `cells.py` shrinks to it; `--rows/--cols/--cell`
-   go.
-3. *Waypoints by position only* (`create_default_waypoint` without the cell,
-   `get_all_manual_waypoints_with_cells`).
-4. *Viewers, summary, mission_report, messages* without cells (the summary still prints "Cells:
-   chosen near 0 / far 0"); progress and end in area seen.
-5. *Long tests* (`test_mission`, `test_e2e_loop`, `test_cruise`, `test_any_goal`, `test_replay`):
+1. *The goal is a point*: **done 03-12 (step B, CHANGELOG)**, Isaac 14:34 OK (8.0 min, 99%).
+2. *The mission area is a rectangle*: **done 03-12 evening (step C, CHANGELOG)**, with steps 3
+   (waypoints by position only) and most of 4 (viewers, summary, mission_report, progress in
+   goals done and area seen). The lattice graph went with it (git `af95d6d`). Isaac to run:
+   serpentine and frontier, `--length 14 --width 14 --seed 177747119 --density 5`.
+3. *Names and messages*: `cell_attempt.py` / `CellAttempt`, the `cell_attempt_*` log functions,
+   `legacy.py` keeps the old log tags for the tools.
+4. *Long tests* (`test_mission`, `test_e2e_loop`, `test_cruise`, `test_any_goal`, `test_replay`):
    built on the cell mode, broken since step A; to adapt to the serpentine (the general
-   mechanics: cruise, rotations, blocks) or drop the parts about cell rules.
+   mechanics: cruise, rotations, blocks) or drop the parts about cell rules. `test_mission.run`
+   already takes `--length/--width` (the fast tests use it); `test_replay.mission_setup` and
+   `mission_area` read old and new logs, its replay loop still uses cells (`node_cells`,
+   allowed cells). `behaviour_snapshot --parts replay` goes through it.
 
 **Found 03-12, to discuss after the cleanup**
 - GraphNav threshold: on a 14 m area the change of row falls at 8-9 m, right at

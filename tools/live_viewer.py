@@ -5,7 +5,7 @@ robot is doing. It runs in a separate terminal, next to the mission, and only re
 files the mission already writes:
   MissionMap/Mission_<name>/scans/*.npz          one per loop turn (scan, path, goal,
                                                  frontier, decision)
-  MissionMap/Mission_<name>/iteration_*_vis.npz  one per attempt (cells, PRM graph)
+  MissionMap/Mission_<name>/iteration_*_vis.npz  one per attempt (mission area, PRM graph)
   MissionLogs/Mission_<name>/mission_log.txt     the log, line by line
   MissionLogs/Mission_<name>/trajectory.csv      the real trajectory, at the end of every leg
 It does not touch the mission and does not use the SDK: if it is closed or hangs, the
@@ -22,7 +22,7 @@ In the figure (a single layer with everything on top):
   background  map seen so far: red obstacle, light green free, white never seen
               (mosaic of the loop scans, the last one wins); inside the light-blue box
               the latest scan, darker
-  cells       green visited, red blocked, hatched to explore, blue border = goal
+  area        the mission area, green dashed border
   PRM graph   light grey
   blue        path taken (dashed = GraphNav)
   orange      path planned now; star = goal
@@ -31,7 +31,7 @@ In the figure (a single layer with everything on top):
   X           where the safe frontier stops (red obstacle, purple end of data, green end
               of path); thick green line = allowed advance
   arrow       the robot
-On the right: status (cell, decision, frontier, advance, battery) and the last useful log lines.
+On the right: status (decision, frontier, advance, battery) and the last useful log lines.
 
 Keys: f follow the robot / whole mission,  space pause,  q quit.
 """
@@ -110,7 +110,7 @@ class LiveState:
         self.mosaic = {}            # (ix, iy) -> 1 obstacle, 0 free
         self.scans_read = set()
         self.last = None           # latest loop scan (dict)
-        self.vis = None              # latest PRM view (cells and graph)
+        self.vis = None              # latest PRM view (mission area and graph)
         self.vis_path = None
         self.log_lines = []
         self.log_pos = 0
@@ -159,7 +159,7 @@ class LiveState:
             new_count += 1
         return new_count
 
-    # --- PRM views (cells and graph) -------------------------------------------------------
+    # --- PRM views (mission area and graph) -------------------------------------------------------
     def update_vis(self, until=None):
         cands = glob.glob(os.path.join(self.mm, "iteration_*_vis.npz"))
         if until is not None:
@@ -202,16 +202,6 @@ class LiveState:
         s = self.log_state
         shown = text
         text = modern_log_line(text)          # old missions: Italian tags and phrases
-        # ADD 26-11: cells and goal from the log as they change. The *_vis.npz views come only
-        # at the attempt start: in cruise one attempt closes several cells while walking, so the
-        # cells stayed "to explore" and the goal stayed on the first cell of the attempt.
-        m = re.match(r'\[(VISITED|BLOCKED)\] Cell \((\d+),(\d+)\) marked as', text)
-        if m:
-            rc = (int(m.group(2)), int(m.group(3)))
-            s.setdefault('cell_status', {})[rc] = '1' if m.group(1) == 'VISITED' else '-1'
-        m = re.match(r'\[TARGET\] Cell \((\d+),(\d+)\)', text)
-        if m:
-            s['target_cell'] = (int(m.group(1)), int(m.group(2)))
         # The goal source and the serpentine points taken as goals (serpentine_ref).
         m = serpentine_ref.GOALS_RE.search(text)
         if m:
@@ -235,8 +225,8 @@ class LiveState:
             s['graphnav'] = f"{clock} {text[len('[GRAPHNAV] '):]}"
         # Mission phase, from the last line that states it.
         if text.startswith('[ATTEMPT]'):
-            m = re.search(r'cell \((\d+),(\d+)\)', text)
-            s['phase'] = f"exploration, attempt on cell ({m.group(1)},{m.group(2)})" if m else "exploration"
+            m = re.search(r'(?:goal|cell) (\([^)]*\))', text)
+            s['phase'] = f"exploration, attempt on {'cell' if 'cell (' in text else 'goal'} {m.group(1)}" if m else "exploration"
         elif text.startswith('[GRAPHNAV]') and ': start (at most' in text:
             s['phase'] = "trip with GraphNav: " + text[len('[GRAPHNAV] '):].split(':')[0]
         elif text.startswith('[GRAPHNAV] before the return to wp_0'):
@@ -299,31 +289,6 @@ def _mosaic_image(mosaic):
     return img, ext
 
 
-def _draw_cells(ax, vis, target_cell, status_from_log=None):
-    """status_from_log: {(r, c): '1' visited / '-1' blocked} from the log, newer than the view."""
-    if vis is None or 'env_cells' not in vis or not len(vis['env_cells']):
-        return
-    status_from_log = status_from_log or {}  # ADD 26-11: cell status from the log
-    size = float(vis.get('env_cell_size', 5.0))
-    yaw = float(vis.get('env_origin_yaw', 0.0))
-    h = size / 2.0
-    R = np.array([[np.cos(yaw), -np.sin(yaw)], [np.sin(yaw), np.cos(yaw)]])
-    base = np.array([[-h, -h], [h, -h], [h, h], [-h, h]]) @ R.T
-    for (r, c, x, y), st in zip(vis['env_cells'], vis['env_cell_status']):
-        st = status_from_log.get((int(r), int(c)), str(st))  # FIX 26-11: was only the view of the attempt start
-        if st == '1':
-            kw = dict(edgecolor='darkgreen', facecolor='lightgreen', alpha=0.25, lw=1.0)
-        elif st == '-1':
-            kw = dict(edgecolor='darkred', facecolor='lightcoral', alpha=0.35, lw=1.0)
-        else:
-            kw = dict(edgecolor='gray', facecolor='none', alpha=0.6, lw=0.7, ls='--')
-        if target_cell is not None and (int(r), int(c)) == target_cell:
-            kw.update(edgecolor='blue', lw=2.2, alpha=0.9)
-        ax.add_patch(patches.Polygon(base + [x, y], zorder=4, **kw))
-        ax.text(x, y, f"{int(r)},{int(c)}", ha='center', va='center', fontsize=7, color='0.25', zorder=4,
-                clip_on=True)
-
-
 def _draw_graph(ax, vis, scan=None):
     """The PRM graph. Around the latest scan, the graph as it was at that scan (prm_live_* of
     the bundles since 26-11: the edges left after the vetoes of the live scan); elsewhere the
@@ -360,9 +325,7 @@ def draw(fig, ax_map, ax_txt, st, follow, until=None):
     if st.mosaic:
         img, ext = _mosaic_image(st.mosaic)
         ax_map.imshow(img, origin='lower', extent=ext, interpolation='nearest', zorder=0)
-    cell = None
     if d is not None:
-        cell = (int(d['cell'][0]), int(d['cell'][1]))
         # Latest scan, darker, inside its box.
         ny, nx = d['obstacle_mask'].shape
         ox, oy = (float(v) for v in d['grid_origin'])
@@ -376,8 +339,7 @@ def draw(fig, ax_map, ax_txt, st, follow, until=None):
         ax_map.imshow(loc, origin='lower', extent=ext_l, interpolation='nearest', zorder=3)
         ax_map.add_patch(patches.Rectangle((ext_l[0], ext_l[2]), nx * cs, ny * cs, fill=False,
                                            edgecolor='deepskyblue', lw=1.2, zorder=4))
-    cell = st.log_state.get('target_cell', cell)  # FIX 26-11: goal cell from the log, it changes while walking
-    _draw_cells(ax_map, st.vis, cell, st.log_state.get('cell_status'))  # FIX 26-11: cell status from the log
+    serpentine_ref.draw_area(ax_map, serpentine_ref.mission_area(st.vis), zorder=4)
     _draw_graph(ax_map, st.vis, d)  # FIX 26-11: graph of the latest scan (prm_live_*)
     serp = st.log_state.get('goals') == 'serpentine'
     if serp:
@@ -435,7 +397,7 @@ def draw(fig, ax_map, ax_txt, st, follow, until=None):
             ax_map.set_ylim(ry - 6, ry + 6)
         eta = time.time() - float(d['time']) if until is None else until - float(d['time'])
         lines += [
-            f"Goal cell        ({cell[0]},{cell[1]})   turn {int(d['loop_iter'])}, attempt {int(d['iteration'])}",
+            f"Attempt          {int(d['iteration'])}, turn {int(d['loop_iter'])}",
             f"Decision         {str(d['decision_kind'])}",
             f"Frontier         {reason}: {float(d['frontier_dist']):.2f} m confirmed out of "
             f"{float(d['frontier_path_len']):.2f} m, advancing {adv:.2f} m",

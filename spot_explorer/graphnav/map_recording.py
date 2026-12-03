@@ -1,4 +1,4 @@
-"""GraphNav map recording: cell waypoints and breadcrumbs, edges, Spot's loop closure, anchoring, download."""
+"""GraphNav map recording: goal waypoints and breadcrumbs, edges, Spot's loop closure, anchoring, download."""
 import os
 import time
 import numpy as np
@@ -45,7 +45,7 @@ class RecordingInterface(object):
         self._map_processing_client = robot.ensure_client(MapProcessingServiceClient.default_service_name)
         self.robot = robot
 
-        # Poses of the waypoints we created: {name: {'x', 'y', 'z', 'yaw', 'waypoint_id', 'cell_row', 'cell_col'}}
+        # Poses of the waypoints we created: {name: {'x', 'y', 'z', 'yaw', 't', 'waypoint_id'}}
         self.waypoint_poses = {}
 
         # Local copy of the graph, valid until someone modifies it
@@ -352,10 +352,10 @@ class RecordingInterface(object):
             ML.map_recording_localization_state_localization_state_readable(e)
             return None
 
-    def create_default_waypoint(self, cell_row=None, cell_col=None):
+    def create_default_waypoint(self):
         """
         Create a GraphNav waypoint at the current position, with a progressive name (wp_0,
-        wp_1, ...), and save its pose and, if given, the cell in waypoint_poses.
+        wp_1, ...), and save its pose in waypoint_poses.
         """
         robot_state_client = self.robot.ensure_client('robot-state')
         x, y, z, quat = connection.getPosition(robot_state_client)
@@ -406,11 +406,9 @@ class RecordingInterface(object):
                 'yaw': yaw,
                 't': time.time(),        # for the drift measurement (graphnav_log_drift)
                 'waypoint_id': created_waypoint_id,
-                'cell_row': cell_row,
-                'cell_col': cell_col
             }
 
-            ML.map_recording_waypoint_created_yaw_deg_cell(new_name, x, y, yaw, cell_row, cell_col)
+            ML.map_recording_waypoint_created(new_name, x, y, yaw)
 
             # Name and id of the last waypoint, from the robot's answer: whoever wants them does not
             # have to go through get_localization_state, which would download again the graph just
@@ -540,43 +538,14 @@ class RecordingInterface(object):
     def manual_waypoints(self):
         """
         The waypoints created by us (wp_N), all of them, by position: a list of dicts with
-        name, id, x, y, z, yaw (VISION, as created) and cell_row, cell_col (None if none). The
-        breadcrumbs are wp_N too: GraphNav can go to any of them (mission.travel).
+        name, id, x, y, z, yaw (VISION, as created). The breadcrumbs are wp_N too: GraphNav can go to any of them (mission.travel).
         """
         out = []
         for name, d in list(self.waypoint_poses.items()):
             if not (name.startswith('wp_') and len(name.split('_')) == 2):
                 continue
-            out.append(dict(name=name, id=d['waypoint_id'], x=d['x'], y=d['y'], z=d['z'], yaw=d['yaw'],
-                            cell_row=d.get('cell_row'), cell_col=d.get('cell_col')))
+            out.append(dict(name=name, id=d['waypoint_id'], x=d['x'], y=d['y'], z=d['z'], yaw=d['yaw']))
         return out
-
-    def get_all_manual_waypoints_with_cells(self):
-        """
-        The waypoints created by us (wp_N) that have a cell: {(row, column): data}, with
-        data = name, id, x, y, z, yaw, cell_row, cell_col.
-        """
-        waypoints_by_cell = {}
-
-        for wp_name, wp_data in self.waypoint_poses.items():
-            if not (wp_name.startswith('wp_') and len(wp_name.split('_')) == 2):
-                continue
-
-            if wp_data.get('cell_row') is not None and wp_data.get('cell_col') is not None:
-                cell_key = (wp_data['cell_row'], wp_data['cell_col'])
-                waypoints_by_cell[cell_key] = {
-                    'name': wp_name,
-                    'id': wp_data['waypoint_id'],
-                    'x': wp_data['x'],
-                    'y': wp_data['y'],
-                    'z': wp_data['z'],
-                    'yaw': wp_data['yaw'],
-                    'cell_row': wp_data['cell_row'],
-                    'cell_col': wp_data['cell_col']
-                }
-
-        ML.map_recording_waypoints_manual_waypoints_their_cell(waypoints_by_cell)
-        return waypoints_by_cell
 
     def create_edge_between_waypoint_objs(self, from_wp, to_wp):
         """
@@ -598,8 +567,7 @@ def graphnav_is_recording(recordingInterface):
         return None
 
 
-def graphnav_drop_breadcrumb(env, recordingInterface, robot_state_client, prm_node_id,
-                             cell_row, cell_col, force=False):
+def graphnav_drop_breadcrumb(env, recordingInterface, robot_state_client, prm_node_id, force=False):
     """
     Drop a breadcrumb: a GraphNav waypoint at the point where the robot is, linked to the
     PRM node it is passing through.
@@ -610,10 +578,10 @@ def graphnav_drop_breadcrumb(env, recordingInterface, robot_state_client, prm_no
     forwards, with Boston Dynamics' localization and obstacle avoidance.
 
     Density: a waypoint only if the robot is at least GRAPHNAV_WAYPOINT_MIN_SPACING_M from
-    the last one dropped, plus always one on entering a cell (force=True). A waypoint at
+    the last one dropped, plus always one at the start of an attempt (force=True). A waypoint at
     every stop would make the map too dense: partial steps leave stops 20-60 cm apart.
 
-    The trail lives on env (_graphnav_trail) because it must survive the cell attempts.
+    The trail lives on env (_graphnav_trail) because it must survive the attempts.
     Never raises: a missed breadcrumb is a breadcrumb, not a reason to stop the robot.
     """
     if recordingInterface is None:
@@ -631,7 +599,7 @@ def graphnav_drop_breadcrumb(env, recordingInterface, robot_state_client, prm_no
         if float(np.hypot(x - last['x'], y - last['y'])) < P.GRAPHNAV_WAYPOINT_MIN_SPACING_M:
             return None
     try:
-        recordingInterface.create_default_waypoint(cell_row=cell_row, cell_col=cell_col)
+        recordingInterface.create_default_waypoint()
         # Name and id from the waypoint just created (the robot's answer carries them), not from
         # get_localization_state(), which downloads the whole graph again only to read them.
         # Falls back on get_localization_state() if the interface does not expose them.
@@ -649,7 +617,7 @@ def graphnav_drop_breadcrumb(env, recordingInterface, robot_state_client, prm_no
         ML.map_recording_breadcrumb_waypoint_created_but_localized()
         return None
     crumb = {'wp_id': wp_id, 'wp_name': wp_name, 'x': float(x), 'y': float(y),
-             'prm_node': prm_node_id, 'cell': (cell_row, cell_col)}
+             'prm_node': prm_node_id}
     trail.append(crumb)
     ML.map_recording_breadcrumb_waypoint_prm_node_trail(wp_name, x, y, prm_node_id, trail)
     # GraphNav localizer state, printed only when it changes.

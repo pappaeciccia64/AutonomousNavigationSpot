@@ -1,11 +1,10 @@
 """
 Frontier goals: the mission option `--goals frontier` (the default is `--goals serpentine`).
 
-The goal does not come from the next cell of the visit: one Dijkstra search from the robot
-stops at the first frontier node it settles, i.e. the frontier node that is cheapest to
-reach. The search uses the usual costs (edges, the obstacle cost of the nodes) plus the
-distance from the route of the visit (PRM.set_route_line: the cell centres in visiting
-order), so that the sweep stays orderly. Frontier node: a node of the graph inside the mission
+One Dijkstra search from the robot stops at the first frontier node it settles, i.e. the
+frontier node that is cheapest to reach. The search uses the usual costs (edges, the obstacle
+cost of the nodes) plus the distance from a route over the area (PRM.set_route_line: the
+serpentine points, serpentine.serpentine_points), so that the sweep stays orderly. Frontier node: a node of the graph inside the mission
 area, seen free in the global map, with a valid edge towards a node never seen. Being seen,
 its distance to the obstacles is known: the cheapest frontier node is not one squeezed
 against a box.
@@ -45,15 +44,10 @@ FRONTIER_MAX_FAILURES = 6         # failed goals in a row: the exploration ends
 FRONTIER_BEYOND_M = 0.0
 
 
-def _inside(env, x, y):
-    r, c = (int(v) for v in env.get_cell_from_world(x, y))
-    return 0 <= r < env.rows and 0 <= c < env.cols
-
-
 def frontier_nodes(prm, gmap, env):
-    """The frontier nodes: inside the mission grid, seen free, with a valid edge (finite
+    """The frontier nodes: inside the mission area, seen free, with a valid edge (finite
     weight) towards a node never seen."""
-    ids = [i for i in prm.nodes if _inside(env, *prm.nodes[i])]
+    ids = [i for i in prm.nodes if env.contains(*prm.nodes[i])]
     if not ids or gmap is None:
         return set()
     xy = np.array([prm.nodes[i] for i in ids], dtype=float)
@@ -71,8 +65,8 @@ def frontier_nodes(prm, gmap, env):
 
 
 class FrontierRules:
-    """The goal choice of the frontier goals, with the choose() of cell_rules.CellRules (used by
-    the mission and, in cruise, by the planning thread to prepare the next goal)."""
+    """The goal choice of the frontier goals (choose(): used by the mission and, in cruise, by
+    the planning thread to prepare the next goal; the same as serpentine.SerpentineRules)."""
 
     def __init__(self, env, prm):
         self.env, self.prm = env, prm
@@ -82,12 +76,12 @@ class FrontierRules:
     def refuse(self, x, y):
         self.refused.append((float(x), float(y)))
 
-    def choose(self, robot_xy, global_map, sampler=None, waypoints=None, exclude=(), start_node=None):
+    def choose(self, robot_xy, global_map, exclude=(), start_node=None):
         """The first frontier node a Dijkstra search from the robot settles, as a travel.Choice;
         None if none. Not within FRONTIER_REFUSED_RADIUS_M of a refused goal or of a point in
         exclude (goals left in this attempt). start_node: the search starts from this node
         instead (in cruise, the node the robot walks to, where the path to the new goal starts:
-        attempt_cruise._prepare_next_cell), FRONTIER_MIN_DIST_M measured from it."""
+        attempt_cruise._prepare_next_goal), FRONTIER_MIN_DIST_M measured from it."""
         prm, env = self.prm, self.env
         if start_node is not None and start_node in prm.nodes:
             x, y = (float(v) for v in prm.nodes[start_node])
@@ -116,17 +110,16 @@ class FrontierRules:
         if beyond is not None:
             end = beyond
         gx, gy = (float(v) for v in prm.nodes[end])
-        row, col = (int(v) for v in env.get_cell_from_world(gx, gy))
         self.last = (end, gx, gy, float(dist[frontier_node]), len(front))
         MISSION_STATS['frontier_goals'] = MISSION_STATS.get('frontier_goals', 0) + 1
         fx, fy = (float(v) for v in prm.nodes[frontier_node])
-        ML.frontier_goal(end, gx, gy, row, col, dist, frontier_node, start_node, prm, front, fx, fy, beyond)
-        return travel.Choice(row, col, 0, dist[frontier_node], None, None, end, (gx, gy))
+        ML.frontier_goal(end, gx, gy, dist, frontier_node, start_node, prm, front, fx, fy, beyond)
+        return travel.Choice(dist[frontier_node], end, (gx, gy))
 
     def _beyond(self, start, rx, ry, global_map):  # ADD 26-11: goal beyond the edge (FRONTIER_BEYOND_M)
         """The node up to FRONTIER_BEYOND_M beyond the frontier node start, into the unseen: reached
         from start through valid edges (finite weight) over nodes never seen, inside the mission
-        grid, not near a refused goal; the one furthest along the direction robot -> start.
+        area, not near a refused goal; the one furthest along the direction robot -> start.
         None if there is none (the frontier node stays the goal)."""
         prm, env = self.prm, self.env
         sx, sy = (float(v) for v in prm.nodes[start])
@@ -143,7 +136,7 @@ class FrontierRules:
                 if v in seen or not np.isfinite(w):
                     continue
                 vx, vy = (float(c) for c in prm.nodes[v])
-                if (float(np.hypot(vx - sx, vy - sy)) > FRONTIER_BEYOND_M or not _inside(env, vx, vy)
+                if (float(np.hypot(vx - sx, vy - sy)) > FRONTIER_BEYOND_M or not env.contains(vx, vy)
                         or global_map.is_known(vx, vy)
                         or any(float(np.hypot(vx - qx, vy - qy)) <= FRONTIER_REFUSED_RADIUS_M for qx, qy in self.refused)):
                     continue
@@ -167,10 +160,10 @@ class FrontierMission(exploration.Mission):
 
     def __init__(self, *a, **k):
         super().__init__(*a, **k)
-        # The route Dijkstra keeps the goals near: the cell centres in serpentine order from the
-        # robot's corner (the serpentine goals give their own points, SerpentineMission).
-        path = self.env.generate_visit_path('auto', start_cell=self.env.start_cell)
-        self.prm.set_route_line([self.env.get_world_position_from_cell(r, c) for r, c in path])
+        # The route Dijkstra keeps the goals near: the serpentine points, from the side of the area
+        # nearest to the robot (the serpentine goals visit the same points, SerpentineMission).
+        from spot_explorer.mission import serpentine   # here: serpentine imports this module
+        self.prm.set_route_line(serpentine.serpentine_points(self.env))
 
     def make_rules(self):
         return FrontierRules(self.env, self.prm)
@@ -187,10 +180,9 @@ class FrontierMission(exploration.Mission):
 
     def _explore_frontier(self):
         rules = self.rules = self.make_rules()
-        self.env._cell_rules = rules              # in cruise: the next goal while walking
+        self.env._goal_rules = rules              # in cruise: the next goal while walking
         self.env._on_chained_visit = self._on_visited
         self._t0 = time.time()
-        self._closed_at_start = self._cell_counts()[0]
         failures, why_end = 0, None
         self._first_scan()
         while True:
@@ -208,16 +200,15 @@ class FrontierMission(exploration.Mission):
                 why_end = self.NONE_LEFT
                 break
             self.env._chain_choice = None
-            self.env._attempt_left_unreachable = False
             self.env._attempt_fail_why = None
             ok = self._go(choice)
             # In cruise the robot may have gone on through other goals: the last one.
             last = getattr(self.env, '_chain_choice', None) or choice
-            row, col, (gx, gy) = last.row, last.col, last.node_xy
+            gx, gy = last.node_xy
             x, y, _, _ = connection.getPosition(self.robot_state_client)
             if ok or float(np.hypot(x - gx, y - gy)) <= P.GOAL_REACHED_TOLERANCE_M:
                 failures = 0
-                self._on_visited(row, col, x, y)
+                self._on_visited((gx, gy), x, y)
             else:
                 failures += 1
                 rules.refuse(gx, gy)
@@ -238,7 +229,6 @@ class FrontierMission(exploration.Mission):
         if self.global_grid.global_occupancy_map is not None and any(self.prm.edges.values()):
             return
         x, y, _, _ = connection.getPosition(self.robot_state_client)
-        row, col = (int(v) for v in self.env.get_cell_from_world(x, y))
-        ML.frontier_first_scan(self.TAG, row, col)
-        self._attempt(travel.Choice(row, col, 0, 0.0, None, None, None, (float(x), float(y))))
+        ML.frontier_first_scan(self.TAG)
+        self._attempt(travel.Choice(0.0, None, (float(x), float(y))))
 

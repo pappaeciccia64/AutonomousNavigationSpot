@@ -19,7 +19,7 @@ import numpy as np
 from bosdyn.client.frame_helpers import BODY_FRAME_NAME, VISION_FRAME_NAME, get_a_tform_b, get_se2_a_tform_b
 
 from spot_explorer import config as P
-from spot_explorer.mission import cells
+from spot_explorer.mission import attempt_common
 from spot_explorer.perception import geometry
 from spot_explorer.perception import global_maps
 from spot_explorer.perception import spot_grid
@@ -361,34 +361,34 @@ class CruisePlanner:
         self.replans = 0
         self.last_scan = None
         self.last_snap = None
-        # Scan bundles for the review (mission_viewer): dict(folder, iteration, cell,
-        # loop_iter) set by the cruise, None = none. One every CRUISE_BUNDLE_STEP_M.
+        # Scan bundles for the review (mission_viewer): dict(folder, iteration, loop_iter) set
+        # by the cruise, None = none. One every CRUISE_BUNDLE_STEP_M.
         self.bundle = None
         self._bundle_xy = None
         self._bundle_why = None          # (frontier reason, time) of the last bundle saved
         self.bundle_seq = 0              # added to the cycle number in the bundle names
-        # (env, row, col) of the target cell: every plan says how much the global map has seen
-        # of what the goal is for ('cell_seen', see cells.goal_seen_fraction: the cell, or the
-        # area the goal source gave the goal). None = not computed.
-        self.seen_cell = None
-        # The next cell is prepared here, in the planning thread (see attempt_cruise):
+        # The mission area with its goal source (env): every plan says how much the global map
+        # has seen of what the goal is for ('goal_seen', see attempt_common.goal_seen_fraction:
+        # the area the goal source gave the goal). None = not computed.
+        self.env = None
+        # The next goal is prepared here, in the planning thread (see attempt_cruise):
         # the main thread sets switch_job (a callable job(planner, scan, robot) -> dict), the
         # next cycle runs it once on its fresh scan, before planning, and the plan carries its
-        # result as 'switch'. The job may change goal_id, path_ids and seen_cell.
+        # result as 'switch'. The job may change goal_id and path_ids.
         self.switch_job = None
         # Its result stays in every plan until the main thread has applied it (switch_info,
         # cleared by the main thread; 'id' to apply it once): the tracker publishes only the
         # last plan, so a plan carrying the switch could be overwritten before it is read.
         self.switch_info = None
         # No path to the goal (attempt_cruise._on_no_path): job(planner, scan, robot, prev, next)
-        # -> dict; the thread itself chooses another goal or the next cell, the plan carries it
+        # -> dict; the thread itself chooses another goal, the plan carries it
         # as 'switch' (as switch_job). None = the main thread handles the 'no_path'.
         self.no_path_job = None
         # The main thread found no way on at the end of the confirmed stretch (or Spot reports
         # the point blocked again): the reason, and the next cycle treats the goal as one without
         # a path (no_path_job). None = nothing asked. Set by the main thread, read and cleared here.
         self.block_request = None
-        self.target_cell, self.tried_goals, self.repicks = None, [], 0
+        self.tried_goals, self.repicks = [], 0
         # Times of the cycle, for the log: seconds per phase (PHASES) of every cycle, and the
         # interval between the acquisition times of two consecutive Spot grids (0 = the same
         # grid read again: the cycle was faster than Spot's update).
@@ -613,8 +613,8 @@ class CruisePlanner:
         self._diag_heading(robot, confirmed, backward, remainder, prev_id, next_id, from_robot)  # ADD 26-11: diagnostic
         self._save_bundle(scan, snap, robot, polyline, remainder, next_id, frontier, advance, confirmed)
         terrain = self._terrain(confirmed, remainder)
-        cell_seen = (cells.goal_seen_fraction(self.seen_cell[0], self.global_map, self.prm.nodes.get(self.goal_id))
-                     if self.seen_cell is not None and self.global_map is not None else None)
+        goal_seen = (attempt_common.goal_seen_fraction(self.env, self.global_map, self.prm.nodes.get(self.goal_id))
+                     if self.env is not None and self.global_map is not None else None)
         ph['other'] = time.perf_counter() - t
         for k, v in ph.items():
             self.phase_s.setdefault(k, []).append(v)
@@ -622,7 +622,7 @@ class CruisePlanner:
                     frontier=frontier, advance=advance, confirmed=confirmed, replanned=replanned,
                     turn_stop=turn_stop, backward=backward, turns=turns, terrain=terrain,
                     to_goal=(turn_stop is None and advance >= path_len - 0.01),
-                    edges=getattr(self.prm, 'cycle_counts', None), cell_seen=cell_seen, switch=switch,
+                    edges=getattr(self.prm, 'cycle_counts', None), goal_seen=goal_seen, switch=switch,
                     phases=ph, grid_dt=grid_dt, cycle_s=time.perf_counter() - t0)
 
     def timing_summary(self):
@@ -695,10 +695,10 @@ class CruisePlanner:
             # intensity, no_step) asked to Spot there: the planner does not wait for either.
             BUNDLE_SAVER.put(
                 os.path.join(b['folder'], "scans",
-                             f"scan_it{b['iteration']:03d}_cell{b['cell'][0]}_{b['cell'][1]}_"
+                             f"scan_it{b['iteration']:03d}_"
                              f"{b['loop_iter']:03d}_cruise{self.bundle_seq + self.cycles:03d}.npz"),
                 self.local_grid, dict(
-                time=time.time(), iteration=b['iteration'], cell=np.array(b['cell']), loop_iter=b['loop_iter'],
+                time=time.time(), iteration=b['iteration'], loop_iter=b['loop_iter'],
                 **scan_bundle_arrays(scan, snap, self.local_grid, (robot[0], robot[1], tf.position.z), robot[2]),
                 **graph_window_arrays(self.prm, scan),  # ADD 26-11: graph of this scan, for the viewers
                 **self._frontier_arrays(),
@@ -718,10 +718,9 @@ class CruisePlanner:
     def _frontier_arrays(self):
         """The global frontier nodes of now (frontier.frontier_nodes: seen free, inside the mission,
         with a valid edge towards a node never seen) for the viewers: prm_frontier_ids, _xy. Only
-        when a bundle is saved, not at every cycle. Empty without the mission grid (seen_cell)."""
+        when a bundle is saved, not at every cycle. Empty without the mission area (env)."""
         from spot_explorer.mission import frontier          # here: frontier imports this module
-        env = self.seen_cell[0] if self.seen_cell is not None else None
-        ids = sorted(frontier.frontier_nodes(self.prm, self.global_map, env)) if env is not None else []
+        ids = sorted(frontier.frontier_nodes(self.prm, self.global_map, self.env)) if self.env is not None else []
         xy = np.array([self.prm.nodes[i] for i in ids], dtype=np.float64).reshape(-1, 2)
         return dict(prm_frontier_ids=np.array(ids, dtype=np.int64), prm_frontier_xy=xy)
 

@@ -17,7 +17,7 @@ Run it with sim/run_isaac.sh, or with Isaac Sim's Python from the Isaac Sim fold
 
 then, in another terminal, with the mission's own Python:
 
-    python3 run_mission.py --sim --rows 2 --cols 3
+    python3 run_mission.py --sim --length 4 --width 6      (FIX 03-12: was --rows 2 --cols 3, the cells are gone)
 
 Options: --headless (no window), --device cpu|cuda, --engine physx|newton, --port,
 --render-hz (frames drawn per simulated second: lower = faster simulation),

@@ -32,7 +32,6 @@ def mission_switches():
     which settings each mission ran with (for on/off comparisons).
     """
     return {
-        'config.MISSION_GRAPH_SAMPLING': P.MISSION_GRAPH_SAMPLING,
         'planning_cycle.PLAN_PERIOD_S': planning_cycle.PLAN_PERIOD_S,
         'exploration.Mission': exploration.Mission.__name__,   # a variant may replace it
         'travel.GRAPHNAV_MIN_WAY_M': travel.GRAPHNAV_MIN_WAY_M,
@@ -71,8 +70,8 @@ def _emit_mission_summary_once():
             pct = (100.0 * count / total_gait) if total_gait > 0 else 0.0
             ML.summary_line(tier, count, pct)
         ML.summary_total_replans_replan_count()
-        # --- The continuous motion and the cells ---
-        ML.summary_cruises_and_cells()
+        # --- The continuous motion and the goals ---
+        ML.summary_cruises_and_goals()
         ML.summary_goals_excluded_mission_goals()
         tot_r = MISSION_STATS['prm_refresh'] + MISSION_STATS['prm_refresh_skipped']
         ML.summary_prm_edge_refreshes_prm(tot_r)

@@ -24,7 +24,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.dirname(HERE), HERE]
 
 import numpy as np                                                 # noqa: E402
-from spot_explorer.mission import cells, exploration               # noqa: E402
+from spot_explorer.mission import area, exploration                # noqa: E402
 from spot_explorer.perception import global_maps                   # noqa: E402
 from spot_explorer.records import MISSION_CTX                      # noqa: E402
 
@@ -37,13 +37,12 @@ def check(cond, msg):
         FAILS.append(msg)
 
 
-def bare_mission(gm, rows=4, cols=5, cell=2.0):
-    env = cells.EnvironmentMap(rows=rows, cols=cols, cell_size=cell)
-    with contextlib.redirect_stdout(io.StringIO()):
-        env.set_origin(1.0, 1.0, 0.3)
+def bare_mission(gm, length=10.0, width=8.0):
+    env = area.MissionArea.for_start(length, width, 'bottom-right')
+    env.set_origin(1.0, 1.0, 0.3)
     m = exploration.Mission.__new__(exploration.Mission)
     m.env, m.global_grid = env, type('G', (), {'global_occupancy_map': gm})()
-    m._area_points, m._coverage = None, []
+    m._area_points, m._coverage, m._goals_done = None, [], 0
     return m
 
 
@@ -69,7 +68,6 @@ def unit():
     folder = tempfile.mkdtemp(prefix="coverage_")
     MISSION_CTX['log_folder'] = folder
     m = bare_mission(global_maps.GlobalGrid(0.03))
-    m.env.map = [[0] * m.env.cols for _ in range(m.env.rows)]
     out = io.StringIO()
     with contextlib.redirect_stdout(out):
         for i, a in enumerate((0.10, 0.12, 0.16, 0.30, 0.31, 0.50)):
@@ -97,8 +95,8 @@ def mission():
     csvs = [os.path.join(dp, f) for dp, _, fs in os.walk(r['root']) for f in fs if f == 'coverage.csv']
     check(bool(csvs) and len(list(csv.DictReader(open(csvs[0])))) == len(seen), "coverage.csv, one row per line")
     lines = [l for l in log.splitlines() if '[PROGRESS]' in l and 'End' not in l]
-    closed = [int(l.split('[PROGRESS] ')[1].split('/')[0]) for l in lines]
-    check(closed == sorted(set(closed)), f"[PROGRESS] as before: one line per additional closed cell ({closed})")
+    done = [int(re.search(r'goals done (\d+)', l).group(1)) for l in lines]
+    check(done == sorted(set(done)), f"[PROGRESS]: one line per goal done ({done})")
     summ = [os.path.join(dp, f) for dp, _, fs in os.walk(r['root']) for f in fs if f == 'mission_summary.json']
     if summ:
         import json

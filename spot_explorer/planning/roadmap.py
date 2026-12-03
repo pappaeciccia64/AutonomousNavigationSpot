@@ -4,7 +4,7 @@ their cost, path search (Dijkstra).
 
 An edge is valid if it does not pass near obstacles (live scan and global map) and is not
 too steep; the cost is 1.0 * length + 2.0 * longitudinal slope + 2.0 * lateral slope
-(+ 0 * roughness). Edges are re-evaluated at cell start (mission_graph,
+(+ 0 * roughness). Edges are re-evaluated at the attempt start (mission_graph,
 add_edges_to_prm) and during the move around the robot (refresh_local_edge_weights).
 
 Here: the graph, the cost layer (penalties), attaching the robot to a node, the path search.
@@ -132,7 +132,7 @@ class PRM(EdgeEvaluation, EdgeStats):
 
     def clear_penalties_for_attempt(self):
         """
-        End of a cell attempt: the traps applied to that attempt, not to the mission.
+        End of an attempt: the traps applied to that attempt, not to the mission.
         Only those recorded as such are removed.
         """
         for k in [k for k, v in self.edge_penalty_persistent.items() if v == self._ATTEMPT_MARK]:
@@ -140,7 +140,7 @@ class PRM(EdgeEvaluation, EdgeStats):
         for k in [k for k, v in self.node_penalty_persistent.items() if v == self._ATTEMPT_MARK]:
             del self.node_penalty_persistent[k]
 
-    # Value used to mark "impassable, but only for this cell attempt".
+    # Value used to mark "impassable, but only for this attempt".
     # It is a distinguishable infinity: it behaves as inf in the cost, and clear_penalties_for_attempt
     # recognizes exactly these entries.
     _ATTEMPT_MARK = float('inf')
@@ -187,7 +187,7 @@ class PRM(EdgeEvaluation, EdgeStats):
                 del blocked[key]
 
     def set_route_line(self, points):
-        """The route of the visit (list of (x, y), e.g. the cell centres in visiting order) for
+        """The route of the visit (list of (x, y), e.g. the serpentine points in visiting order) for
         the path search: every node entered costs ROUTE_WEIGHT x its distance from the line,
         saturated at ROUTE_SATURATION_M so that going round a big obstacle stays possible. Set
         by the frontier goals (mission/frontier.py) to keep an orderly sweep; None = no line."""

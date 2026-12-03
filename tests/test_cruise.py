@@ -79,8 +79,8 @@ def run(name, rects, start, cells_seq, on_step=None, env=None):
                       connection_radius=config.PRM_CONNECTION_RADIUS_M)
     prm.mission_graph = mg
     mg.into_prm(prm)
-    if getattr(env, '_cell_rules', None) is not None:
-        env._cell_rules.prm = prm               # the cell rules of the run work on its graph
+    if getattr(env, '_goal_rules', None) is not None:
+        env._goal_rules.prm = prm               # the cell rules of the run work on its graph
     spot, tracker = RTSpot(on_step), PlanTracker()
     gg = NS(global_occupancy_map=None, global_terrain_map=None)
     env = e2e.FakeEnv() if env is None else env
@@ -319,12 +319,12 @@ def main():
     # robot is (06-11): open field, two cells in a row. The cells
     # here are 5 m and the scan window 3.84 m: before arriving the robot sees ~55% of the cell,
     # so the threshold is 50% here (90% in the mission, cells of 2 m).
-    fake_seen, frac0 = cells.goal_seen_fraction, attempt_common.GOAL_SEEN_FRACTION
-    cells.goal_seen_fraction, attempt_common.GOAL_SEEN_FRACTION = e2e.REAL_GOAL_SEEN_FRACTION, 0.50
+    fake_seen, frac0 = attempt_common.goal_seen_fraction, attempt_common.GOAL_SEEN_FRACTION
+    attempt_common.goal_seen_fraction, attempt_common.GOAL_SEEN_FRACTION = e2e.REAL_GOAL_SEEN_FRACTION, 0.50
     try:
         r = run("open field, two cells: the cell is done when seen", [], (2.0, 2.0, 0.785), [(0, 1), (1, 1)])
     finally:
-        cells.goal_seen_fraction, attempt_common.GOAL_SEEN_FRACTION = fake_seen, frac0
+        attempt_common.goal_seen_fraction, attempt_common.GOAL_SEEN_FRACTION = fake_seen, frac0
     seen_ends = [e for e in r['ends'] if e.startswith('cell seen')]
     check(r['oks'] == [True, True], f"two cells done ({r['oks']})")
     check(len(seen_ends) >= 1, f"hand-off because the cell is seen ({r['ends']})")
@@ -339,7 +339,7 @@ def main():
         real_env.set_origin(3.5, 3.5, 0.0)
     rules = cell_rules.CellRules(real_env, None, real_env.generate_visit_path('auto', start_cell=(0, 0)))
     done_cb = []
-    real_env._cell_rules = rules
+    real_env._goal_rules = rules
     real_env._on_chained_visit = lambda r, c, x, y: done_cb.append((r, c))
     near0, travel.GRAPHNAV_MIN_WAY_M = travel.GRAPHNAV_MIN_WAY_M, 8.0
     try:
@@ -377,7 +377,7 @@ def main():
     env2 = cells_mod.EnvironmentMap(rows=2, cols=2, cell_size=5.0)
     with contextlib.redirect_stdout(io.StringIO()):
         env2.set_origin(3.5, 3.5, 0.0)
-    env2._cell_rules = cell_rules.CellRules(env2, None, env2.generate_visit_path('auto', start_cell=(0, 0)))
+    env2._goal_rules = cell_rules.CellRules(env2, None, env2.generate_visit_path('auto', start_cell=(0, 0)))
     env2._on_chained_visit = lambda r, c, x, y: None
     # The way to the next cell goes around the box (~10 m): "near" up to 15 m here.
     near0, travel.GRAPHNAV_MIN_WAY_M = travel.GRAPHNAV_MIN_WAY_M, 15.0

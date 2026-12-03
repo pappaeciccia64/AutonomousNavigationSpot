@@ -297,13 +297,13 @@ def main():
             rec.clear_map()
             rec.start_recording()
             check(map_recording.graphnav_is_recording(rec) is True, "recording started")
-            r0 = rec.create_default_waypoint(cell_row=0, cell_col=0)
+            r0 = rec.create_default_waypoint()  # FIX 03-12: no cell arguments (the cells are gone)
             check(bool(r0) and 'wp_0' in rec.waypoint_poses, "waypoint wp_0 created")
             for dx, dy in ((1.0, 0.0), (1.0, 1.0)):
                 x, y, _, q = connection.getPosition(rsc)
                 motion.navigate_to(x0 + dx, y0 + dy, x, y, rsc, cmd, SimpleNamespace(rotation=q),
                                    max_linear_vel=0.5, max_angular_vel=0.6)
-            rec.create_default_waypoint(cell_row=0, cell_col=1)
+            rec.create_default_waypoint()  # FIX 03-12: no cell arguments
             graph = rec._get_graph(force_refresh=True)
             names = [w.annotations.name for w in graph.waypoints]
             check('wp_0' in names and 'wp_1' in names and len(graph.edges) >= len(graph.waypoints) - 1,

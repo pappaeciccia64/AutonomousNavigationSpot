@@ -67,7 +67,7 @@ MISSION_STATS = {
 
 
 # Context of the current mission, for the diagnostic logs that have no way to receive
-# these objects as arguments (attempt_enter_cell_from_position is called from several
+# these objects as arguments (attempt_goal_from_position is called from several
 # places and we do not want to change its signature). Filled in run.easy_walk(), read by
 # summary.emit_mission_summary_once() and the CSV writers. Diagnostics only: no robot decision reads it.
 MISSION_CTX = {
@@ -93,7 +93,7 @@ _CSV_LOCK = threading.Lock()
 
 # trajectory.csv columns. 'move' tells what kind of movement produced the sample: 'prm'
 # (navigation loop leg), 'cruise', 'graphnav', 'cone', 'backoff', 'retreat'.
-_TRAJECTORY_COLUMNS = ['time', 'iteration', 'cell_row', 'cell_col', 'loop_iter', 'node_from', 'node_to',
+_TRAJECTORY_COLUMNS = ['time', 'iteration', 'loop_iter', 'node_from', 'node_to',
                        'x', 'y', 'yaw_deg', 'roll_deg', 'pitch_deg', 'target_x', 'target_y', 'move',
                        'gpe_long_deg', 'gpe_lat_deg']
 
@@ -406,8 +406,8 @@ def append_csv(name, header, rows):
 
 
 def append_trajectory(samples, move, target_xy=(np.nan, np.nan), seg_id=None):
-    """Samples of a BodyTiltRecorder into trajectory.csv. seg_id: the 6 columns from iteration to node_to."""
-    seg_id = list(seg_id) if seg_id is not None else [''] * 6
+    """Samples of a BodyTiltRecorder into trajectory.csv. seg_id: the 4 columns from iteration to node_to."""
+    seg_id = list(seg_id) if seg_id is not None else [''] * 4
     append_csv("trajectory.csv", _TRAJECTORY_COLUMNS,
                 [[s[0]] + seg_id + list(s[1:6]) + [target_xy[0], target_xy[1], move] + list(s[6:8])
                  for s in samples])
@@ -480,16 +480,6 @@ def save_visualization_bundle(save_path, pts, terrain_real, obstacle_mask, robot
         slope_vals = [prm_graph.edge_slope_info[k] for k in slope_keys] if prm_graph else []
         traversed = np.array(sorted(getattr(prm_graph, 'traversed_edges', set())), dtype=np.int64)
 
-        cells = []
-        if env is not None:
-            for row in range(env.rows):
-                for col in range(env.cols):
-                    wp = env.get_world_position_from_cell(row, col)
-                    if wp is None:
-                        continue
-                    st = env.get_cell_status(row, col)
-                    cells.append((row, col, wp[0], wp[1], str(st)))
-
         def _pts(lst):
             try:
                 a = np.asarray([(float(p[0]), float(p[1])) for p in (lst or [])], dtype=np.float64)
@@ -518,11 +508,13 @@ def save_visualization_bundle(save_path, pts, terrain_real, obstacle_mask, robot
             prm_slope_keys=np.array(slope_keys, dtype=np.int64).reshape(-1, 2),
             prm_slope_values=np.array(slope_vals, dtype=np.float64).reshape(-1, 2),
             prm_traversed_edges=traversed.reshape(-1, 2),
-            env_cells=np.array([c[:4] for c in cells], dtype=np.float64).reshape(-1, 4),
-            env_cell_status=np.array([c[4] for c in cells]),
-            env_cell_size=np.nan if env is None else float(env.cell_size),
+            # The mission area (mission/area.py): (x0, x1, y0, y1) in the area frame, the pose of
+            # that frame (the robot at power-on). Until 03-12-2026: env_cells, env_cell_size,
+            # env_start_cell of the 2 m cells (tools/serpentine_ref.mission_area reads both).
+            env_area=np.full(4, np.nan) if env is None else np.array(env.extent, dtype=np.float64),
+            env_origin=np.full(3, np.nan) if env is None else np.array(
+                (env.origin_x, env.origin_y, env.origin_yaw), dtype=np.float64),
             env_origin_yaw=np.nan if env is None else float(env.origin_yaw),
-            env_start_cell=np.array((-1, -1) if env is None else tuple(env.start_cell), dtype=np.int64),
             traveled_arcs=np.array(getattr(env, '_traveled_arcs', []), dtype=np.float64).reshape(-1, 4),
         )
     timing_add('figure data', time.perf_counter() - t0)

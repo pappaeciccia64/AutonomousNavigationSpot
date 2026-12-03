@@ -19,8 +19,8 @@ the edges taken out on the way.
 
 Limits: the cruise saves a scan every CRUISE_BUNDLE_STEP_M or so, so the scan used is up to a
 few seconds before the end and may not show what ended the cruise; the graph is rebuilt in
-full (in the mission it is updated incrementally) and the cells allowed for the path are not
-restricted.
+full (in the mission it is updated incrementally). Since 03-12-2026 the graph has only random
+nodes: the missions with the lattice graph (before 22-10, or --graph lattice) are skipped.
 """
 import argparse
 import datetime
@@ -39,7 +39,7 @@ sys.path[:0] = [ROOT, os.path.join(ROOT, 'tests')]
 
 import test_replay as R                                                   # noqa: E402
 from spot_explorer import config as P                                     # noqa: E402
-from spot_explorer.mission import cells, mission_prm, planning_cycle as PC  # noqa: E402
+from spot_explorer.mission import mission_prm, planning_cycle as PC  # noqa: E402
 from spot_explorer.perception import geometry, global_maps, spot_grid     # noqa: E402
 from spot_explorer.planning import edge_evaluation as EE, safe_frontier   # noqa: E402
 
@@ -98,16 +98,14 @@ def replay_end(job):
         return f"{name} {hhmmss[:8]}: no cruise scan before the end"
     i_end = cruise[-1]
     with R._quiet():
-        env = cells.EnvironmentMap(rows=m['rows'], cols=m['cols'], cell_size=m['cell'])
-        env.set_origin(m['origin'][0], m['origin'][1], math.radians(m['yaw_deg']), *m['start_cell'])
-        P.MISSION_LATTICE_SPACING_M = m['spacing']
         g = m['graph']
-        P.MISSION_GRAPH_SAMPLING = g['sampling']
+        if g['sampling'] != 'random':
+            return f"{name} {hhmmss[:8]}: lattice graph, no longer rebuilt (git af95d6d)"
+        env = R.mission_area(m)
         P.PRM_MIN_EDGE_M, P.PRM_MAX_EDGE_M = g['min_edge'], g['max_edge']
-        if g['sampling'] == 'random':
-            P.MISSION_RANDOM_DISTRIBUTION, P.MISSION_RANDOM_DENSITY, P.MISSION_RANDOM_SEED = \
-                g['distribution'], g['density'], g['seed']
-        prm, _sampler, _mg = mission_prm.build_mission_prm(env, verbose=False)
+        P.MISSION_RANDOM_DISTRIBUTION, P.MISSION_RANDOM_DENSITY, P.MISSION_RANDOM_SEED = \
+            g['distribution'], g['density'], g['seed']
+        prm = mission_prm.build_mission_prm(env, verbose=False)
         gm, tm = global_maps.GlobalGrid(), global_maps.GlobalTerrainGrid()
         tm.update_rects = []
         prm.set_global_terrain_map(tm)

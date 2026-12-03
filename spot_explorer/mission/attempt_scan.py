@@ -91,7 +91,7 @@ class ScanSteps:
         terrain_real, obstacle_mask = scan.terrain, scan.obstacle_mask
         grad_values, rough_values = scan.grad, scan.rough
         save_path = os.path.join(self.mission_folder,
-                                 f"iteration_{self.iteration}_cell_{self.target_row}_{self.target_col}.png") if self.mission_folder else None
+                                 f"iteration_{self.iteration}_start.png") if self.mission_folder else None
 
 
         # --- Start and arrival nodes: Existing graph nodes ------------------------------------
@@ -106,13 +106,13 @@ class ScanSteps:
         valid_samples, rejected_samples = [(float(self.target_x), float(self.target_y))], []
 
         # GraphNav breadcrumb at the attempt's starting point: it is the one the robot needs to
-        # be able to go back to if the cell turns out to be a dead end. Robot still walking
-        # after a hand-off: the waypoint of the cell just visited is 10 cm
+        # be able to go back to if the goal turns out to be a dead end. Robot still walking
+        # after a hand-off: the waypoint of the goal just done is 10 cm
         # behind and the cruise left its breadcrumbs, so only with the usual spacing (each
         # waypoint costs ~0.4 s).
         moving = getattr(self.env, '_moving_pc', None) is not None
         map_recording.graphnav_drop_breadcrumb(self.env, self.recordingInterface, self.robot_state_client, self.robot_node_id,
-                                 self.target_row, self.target_col, force=not moving)
+                                               force=not moving)
         HANDOFF.mark("breadcrumb")
         self.goal_id = self.prm_graph.add_stop_node(
             self.target_x, self.target_y, self.global_map, geometry.PRM_EDGE_SAFETY_MARGIN_M,
@@ -124,7 +124,7 @@ class ScanSteps:
         if path_ids is None:
             ML.attempt_scan_no_path_to_goal(self)
             ML.attempt_scan_graph_disconnected_robot_start_coordinates(self)
-            ML.attempt_scan_graph_disconnected_cell_target_coordinates(self)
+            ML.attempt_scan_graph_disconnected_goal_coordinates(self)
 
 
         self.full_path_coords = None

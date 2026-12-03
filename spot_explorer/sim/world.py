@@ -4,7 +4,7 @@ would report and the rays of a LiDAR.
 
 The world is described in the simulator's world frame, which the mission sees as the VISION
 frame: the robot starts at the origin facing +x, so x is AHEAD and y is to the LEFT (the
-same convention as the mission cells: columns ahead, rows to the left).
+same convention as the mission area: length ahead, width to the left; FIX 03-12: was the cells).
 
     {"name": "example", "ground_z": 0.0,
      "terrain": {"max_slope_deg": 8, "wavelength_m": 9, "seed": 3,

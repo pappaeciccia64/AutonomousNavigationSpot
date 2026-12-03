@@ -9,7 +9,7 @@ For each world a fake mission in cruise (tests/test_mission.run), where the expl
 replaced by a sequence of goals drawn at random among ALL the nodes of the mission graph:
 seen or never seen, in the open, next to boxes, inside boxes, behind walls. Each goal is one
 attempt of the real code (cell_attempt -> cruise), with the goal forced on the node, and no
-next cell chained (env._cell_rules = None): the robot goes to that node and stops.
+next cell chained (env._goal_rules = None): the robot goes to that node and stops.
 
 The truth comes from the fake world: a node is reachable if a disk of radius
 TRUTH_RADIUS_M (the 0.30 m clearance rule) can slide from the start to it through free
@@ -75,7 +75,7 @@ class AnyGoalMission(exploration.Mission):
 
     def explore(self):
         env, prm = self.env, self.prm
-        env._cell_rules = None                     # no next cell chained: one goal, one attempt
+        env._goal_rules = None                     # no next cell chained: one goal, one attempt
         everywhere = mission_prm.planning_cells
         mission_prm.planning_cells = lambda *a, **k: None     # paths may cross any cell
         try:

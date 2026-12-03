@@ -2,7 +2,7 @@
 How the robot gets to the next goal: in cruise from where it is, or with GraphNav to a waypoint
 first. One decision, for every goal source, used by the mission loop
 (exploration.Mission._go) and by the next goal prepared while walking
-(attempt_cruise._prepare_next_cell): two places deciding it apart once stopped the cruise for a
+(attempt_cruise._prepare_next_goal): two places deciding it apart once stopped the cruise for a
 GraphNav trip the loop then never made (frontier, Isaac 30-11 15:16 and 15:20).
 
 GraphNav is for long ways: on the real robot it localizes on its waypoints and corrects the
@@ -24,16 +24,14 @@ GRAPHNAV_MIN_WAY_M = 8.0
 
 
 class Choice:
-    """The next goal of a goal source (serpentine, frontier): the cell that contains it, the
-    cost of the way to it, its graph node and position."""
-    __slots__ = ('row', 'col', 'rank', 'length', 'entry', 'edge', 'node', 'node_xy', 'near', 'waypoint')
+    """The next goal of a goal source (serpentine, frontier): the cost of the way to it, its graph
+    node and position."""
+    __slots__ = ('length', 'node', 'node_xy', 'near')
 
-    def __init__(self, row, col, rank, length, entry, edge, node, node_xy):
-        self.row, self.col, self.rank = int(row), int(col), int(rank)
-        self.length, self.entry, self.edge = float(length), entry, edge
+    def __init__(self, length, node, node_xy):
+        self.length = float(length)
         self.node, self.node_xy = node, node_xy
         self.near = self.length <= GRAPHNAV_MIN_WAY_M
-        self.waypoint = None
 
 
 def graphnav_waypoint(robot_xy, choice, waypoints):

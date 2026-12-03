@@ -1,8 +1,7 @@
-"""Getting away after a fall: the walked retreat along the way the robot came; reachable targets of a cell."""
+"""Getting away after a fall: the walked retreat along the way the robot came."""
 import numpy as np
 
 from spot_explorer.robot import motion
-from spot_explorer.perception import geometry
 from spot_explorer.robot import connection
 from spot_explorer.planning import safe_frontier
 
@@ -14,8 +13,7 @@ from spot_explorer import missionLog as ML
 
 
 # =========================================================================
-# Going back with graphnav, when from where the robot is the graph does not lead
-# to the cell
+# The walked retreat after a fall
 # =========================================================================
 
 
@@ -100,42 +98,3 @@ def retreat_along_traveled_path(env, robot_state_client, command_client,
     else:
         ML.recovery_retreat_leg_travelled()
     return done, total
-
-
-# =========================================================================
-# Blocked or deferred cells
-# =========================================================================
-
-
-def cell_has_reachable_target(env, sampler, global_map, row, col, safety_margin=None):
-    """
-    Is there still a point in the cell where the robot could stand, according to the
-    global map accumulated so far? Returns (yes_no, free, unknown, occupied).
-
-    Used not to retry a cell whose goal is physically inside an obstacle (for example
-    when the mission grid does not fit the space): finalize_or_defer_blocked_cell marks a
-    cell blocked only after trying all its sides, but if the goal is in a wall the sides
-    have nothing to do with it.
-
-    Only what has been SEEN is considered: unknown is not occupied (the same rule as the
-    frontier, which tells 'end_of_data' from 'obstacle'). So a cell never seen always answers
-    yes, and this check cannot prevent a first exploration.
-    """
-    if global_map is None:
-        return True, 0, 0, 0
-    if safety_margin is None:
-        safety_margin = geometry.PRM_EDGE_SAFETY_MARGIN_M
-    center = env.get_world_position_from_cell(row, col)
-    if center is None:
-        return False, 0, 0, 0
-    points = [center] + list(sampler.get_point_in_cell(row, col))
-    free = unknown = occupied = 0
-    for (px, py) in points:
-        if global_map.is_occupied(px, py, safety_margin=safety_margin):
-            occupied += 1
-        elif global_map.is_known(px, py):
-            free += 1
-        else:
-            unknown += 1
-    return (free + unknown) > 0, free, unknown, occupied
-

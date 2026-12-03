@@ -47,7 +47,7 @@ def graphnav_log_drift(recordingInterface, robot_state_client, where):
     the drift accumulated since the waypoint was created: the same drift that shifts, in our
     global maps (built in VISION), what was seen many minutes earlier.
 
-    Measurement only: nothing is corrected. Only measurable on waypoints we created (cell
+    Measurement only: nothing is corrected. Only measurable on waypoints we created (goal
     waypoints and breadcrumbs), whose VISION pose is known. Never raises to the caller.
     """
     try:

@@ -13,7 +13,7 @@ from spot_explorer import missionLog as ML
 
 
 # =========================================================================================
-# Graphnav during the mission: moves between cells, going back, return to wp_0; shortcuts
+# Graphnav during the mission: moves to distant goals, going back, return to wp_0; shortcuts
 # and loop closure; localization, re-anchoring and drift; breadcrumbs.
 # Uses RecordingInterface (map_recording) to talk to GraphNav.
 # =========================================================================================

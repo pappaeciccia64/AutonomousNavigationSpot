@@ -49,10 +49,9 @@ class FakeMap:
 
 
 class FakeEnv:
-    rows, cols = 10, 10
-
-    def get_cell_from_world(self, x, y):
-        return int(round(y / 2.0)), int(round(x / 2.0))
+    """A 20 x 20 m mission area from (-1, -1)."""
+    def contains(self, x, y):
+        return -1.0 <= x <= 19.0 and -1.0 <= y <= 19.0
 
 
 def lattice():
@@ -84,7 +83,7 @@ def units():
 
     print("== the route of the visit as a cost ==")
     prm, ids = lattice()
-    check(prm._route_cost(ids[(4, 4)]) == 0.0, "no line: no route cost (the cells' path search)")
+    check(prm._route_cost(ids[(4, 4)]) == 0.0, "no line: no route cost")
     prm.set_route_line([(0.0, 0.0), (4.0, 0.0)])
     on, half, far = prm._route_cost(ids[(4, 0)]), prm._route_cost(ids[(4, 1)]), prm._route_cost(ids[(4, 4)])
     check(on == 0.0 and abs(half - 0.5 * roadmap.ROUTE_WEIGHT) < 1e-9, f"0 on the line, 0.5 m away {half:.2f}")
@@ -130,7 +129,7 @@ def travel_rule():
     print("\n== Cruise or GraphNav: one decision (travel.graphnav_waypoint) ==")
 
     def choice(length, goal):
-        return travel.Choice(0, 0, 0, length, None, None, 1, goal)
+        return travel.Choice(length, 1, goal)
 
     wps = [dict(name='wp_0', x=0.0, y=0.0), dict(name='wp_7', x=9.0, y=0.0), dict(name='wp_98', x=3.0, y=4.0)]
     near = travel.GRAPHNAV_MIN_WAY_M - 0.5

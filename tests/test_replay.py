@@ -149,8 +149,14 @@ def mission_setup(name):
     if not os.path.exists(log_path) or not scans:
         return None
     log = open(log_path, errors='replace').read()
-    ox, oy = map(float, re.search(r'(?:Origin set at world coordinates|Origine fissata alle coordinate) \(([-\d.]+), ([-\d.]+)\)', log).groups())
-    yaw = float(re.search(r'(?:Initial orientation|Orientamento iniziale): ([-\d.]+)', log).group(1))
+    # Since 03-12-2026: "[CONFIG] Mission area fixed on the robot at power-on: (x, y), heading d deg".
+    o = re.search(r'Mission area fixed on the robot at power-on: \(([-\d.]+), ([-\d.]+)\), heading ([-\d.]+) deg', log)
+    if o:
+        ox, oy, yaw = float(o.group(1)), float(o.group(2)), float(o.group(3))
+    else:
+        ox, oy = map(float, re.search(r'(?:Origin set at world coordinates|Origine fissata alle coordinate) \(([-\d.]+), ([-\d.]+)\)', log).groups())
+        yaw = float(re.search(r'(?:Initial orientation|Orientamento iniziale): ([-\d.]+)', log).group(1))
+    ar = re.search(r'\[CONFIG\] Mission area: ([\d.]+) x ([\d.]+) m .*?, robot ([\w-]+):', log)
     g = re.search(r'(?:Griglia di missione|Mission grid): (\d+) x (\d+) (?:celle da|cells of) ([\d.]+) m', log)
     rows, cols, cell = (int(g.group(1)), int(g.group(2)), float(g.group(3))) if g else (2, 4, 5.0)
     # Starting cell (env.set_origin): chosen since 06-11, before always (0, 0).
@@ -171,10 +177,28 @@ def mission_setup(name):
                  seed=int(rnd.group(3)) if rnd else None)
     scans.sort(key=lambda f: float(np.load(f)['time']))
     seg_path = os.path.join(ROOT, 'MissionLogs', f'Mission_{name}', 'segments.csv')
+    if ar:
+        area_args = (float(ar.group(1)), float(ar.group(2)), ar.group(3))
+    else:   # before 03-12-2026: the area of the cells, the robot at the centre of start_cell
+        area_args = None
     return dict(origin=(ox, oy), yaw_deg=yaw, rows=rows, cols=cols, cell=cell, spacing=spacing,
-                start_cell=start_cell,
+                start_cell=start_cell, area_args=area_args,
                 graph=graph,
                 scans=scans, segments=seg_path if os.path.exists(seg_path) else None)
+
+
+def mission_area(m):
+    """The mission area (mission/area.MissionArea, origin set) of a mission_setup: from the
+    "[CONFIG] Mission area" line, or before 03-12-2026 from the grid of cells (the same area)."""
+    from spot_explorer.mission import area
+    if m.get('area_args'):
+        env = area.MissionArea.for_start(*m['area_args'])
+    else:
+        r0, c0, cs = m['start_cell'][0], m['start_cell'][1], m['cell']
+        env = area.MissionArea((-c0 - 0.5) * cs, (m['cols'] - c0 - 0.5) * cs,
+                               (-r0 - 0.5) * cs, (m['rows'] - r0 - 0.5) * cs)
+    env.set_origin(m['origin'][0], m['origin'][1], np.radians(m['yaw_deg']))
+    return env
 
 
 def scan_arrays(d):

@@ -1,6 +1,6 @@
 # Autonomous exploration with Spot
 
-Spot explores on its own a rectangular area divided into cells: it enters one cell after another, builds a map of obstacles and terrain while it walks, chooses its paths on a graph of nodes and travels them only as far as the live scan confirms they are free. At the end of the mission it goes back to the starting point with GraphNav and saves everything needed to understand, afterwards, what it did and why.
+Spot explores on its own a rectangular area: it walks from goal to goal (the points of a serpentine over the area, or the frontier of what it has seen), builds a map of obstacles and terrain while it walks, chooses its paths on a graph of nodes and travels them only as far as the live scan confirms they are free. At the end of the mission it goes back to the starting point with GraphNav and saves everything needed to understand, afterwards, what it did and why.
 
 The history of the changes, with the measurements of the missions that motivated them, is in [`CHANGELOG.md`](CHANGELOG.md). What to check in the next field test is in [`FIELD_TEST.md`](FIELD_TEST.md); ideas, postponed decisions and work to do, with the data needed to decide them, in [`TODO.md`](TODO.md).
 
@@ -24,75 +24,70 @@ The history of the changes, with the measurements of the missions that motivated
 
 **Parameters.** All the numbers that are changed in the field are in `spot_explorer/config.py`; those specific to a module (terrain thresholds in `perception/`, graph in `planning/roadmap.py` and `planning/edge_evaluation.py`, frontier in `planning/safe_frontier.py`, speeds in `robot/motion.py`) stay there.
 
-**Mission size.** The default is in `config.py` (`MISSION_GRID_ROWS`, `MISSION_GRID_COLS`, `MISSION_CELL_SIZE_M`): today 8 rows × 7 columns of 2 m, i.e. 16 m to the left and 14 m ahead of the robot. For a single mission, without touching the code (in order of precedence):
+**Mission size.** The default is in `config.py` (`MISSION_LENGTH_M`, `MISSION_WIDTH_M`): today 14 m ahead of the robot × 16 m to its left. For a single mission, without touching the code:
 ```bash
 python3 run_mission.py --length 14 --width 10          # metres: ahead of the robot, to its left
-python3 run_mission.py --rows 2 --cols 3 --cell 4      # or in cells
-SPOT_MISSION_GRID="2,3,4" python3 run_mission.py       # environment variable
 ```
-The `[CONFIG] Mission grid` line of the log says which value was used and where it came from.
+The `[CONFIG] Mission area` line of the log says which value was used and where it came from.
 
-**Where the robot starts in the grid.** `config.MISSION_START_POSITION`, or for a single mission `--start`. Looking at the grid from above with the robot's forward direction up:
+**Where the robot starts in the area.** `config.MISSION_START_POSITION`, or for a single mission `--start`. The area has its **points** every 2 m (`mission/area.py`), the first and the last 1 m inside the border: they are the goals of the serpentine and fixed nodes of the graph, and the robot stands on one of them, so it is 1 m inside the borders near it. Looking at the area from above with the robot's forward direction up:
 
 | | left | centre | right |
 |---|---|---|---|
-| **top** (grid behind) | `top-left` | `top-centre` | `top-right` |
+| **top** (area behind) | `top-left` | `top-centre` | `top-right` |
 | **centre** | `centre-left` | `centre` | `centre-right` |
-| **bottom** (grid ahead) | `bottom-left` | `bottom-centre` | `bottom-right` (default, cell (0,0)) |
+| **bottom** (area ahead) | `bottom-left` | `bottom-centre` | `bottom-right` (default) |
 
 ```bash
 python3 run_mission.py --start centre              # the robot in the middle of the area
-python3 run_mission.py --start bottom-left         # grid ahead and to the RIGHT of the robot
-python3 run_mission.py --start 3,2                 # any cell (row,column)
+python3 run_mission.py --start bottom-left         # area ahead and to the RIGHT of the robot
 ```
-The goals come from `--goals serpentine` (default: the points of a serpentine over the area, from the side nearest to the robot) or `--goals frontier`. The `[CONFIG] Start` line of the log gives the cell, how far the grid goes ahead, behind, left and right. An invalid start (cell outside the grid, unknown name): the mission does not start.
+The `[CONFIG] Mission area` line gives how far the area goes behind, ahead, right and left of the robot. An unknown start name: the mission does not start.
 
 In a simulator (Isaac Sim, or a kinematic one without physics): `run_mission.py --sim`, see `sim/README_SIM.md` and `SIMULATOR.md`.
 
-Where the goals come from (`--goals`, `config.MISSION_GOALS`): `cells` (default) takes the next cell of the visit and a goal near its centre; `frontier` takes the frontier node (seen, free, next to the unseen) that is cheapest to reach from the robot, with the distance from the route of the visit as a cost so that the sweep stays orderly, and ends at 97% of the area seen (`spot_explorer/mission/frontier.py`); `--frontier-beyond M` puts the goal on the node up to M m beyond the frontier node, into the unseen (default 0 = on the frontier node). The navigation is the same in both; the option is there to compare them, in the simulator first.
+Where the goals come from (`--goals`, `config.MISSION_GOALS`): `serpentine` (default) takes the points of the area in the order of a serpentine (strips parallel to the robot's heading, from the side nearest to the robot), skipping a point whose surroundings (1 m) are already 90% seen (`spot_explorer/mission/serpentine.py`); `frontier` takes the frontier node (seen, free, next to the unseen) that is cheapest to reach from the robot, with the distance from the serpentine as a cost so that the sweep stays orderly (`spot_explorer/mission/frontier.py`); `--frontier-beyond M` puts the goal on the node up to M m beyond the frontier node, into the unseen (default 0 = on the frontier node). Both end at 97% of the area seen, or when no goal is left that the robot can reach. The navigation is the same in both; the option is there to compare them, in the simulator first.
 
-**Mission graph.** The nodes are generated in two ways (`--graph`, default in `config.MISSION_GRAPH_SAMPLING`):
+**Mission graph.** Random nodes plus the points of the area as fixed nodes (`planning/mission_graph.py`, `planning/graph_nodes.py`):
 ```bash
-python3 run_mission.py --graph random --distribution poisson --density 9 --seed 7     # random nodes (default: poisson, 9 nodes/m², random seed)
-python3 run_mission.py --graph lattice --spacing 0.5                                  # lattice
+python3 run_mission.py --distribution poisson --density 9 --seed 7     # default: poisson, 9 nodes/m², random seed
 ```
 | Argument | Default | What it does |
 |---|---|---|
-| `--min-edge`, `--max-edge` | 0.5, 1.25 m | Minimum and maximum edge length, for both methods |
-| `--spacing` | 0.5 m | Lattice: spacing between nodes, rounded to cell side / n |
-| `--rings` | all | Lattice: rings of linked neighbours (within min and max) |
-| `--distribution` | `poisson` | Random nodes: `uniform` (classic PRM, with holes and clumps), `poisson` (minimum distance between nodes), `jittered` (one random point in every small square), `halton` (quasi-random, very uniform) |
-| `--density` | 9 nodes/m² | Random nodes: how many per m² (4 = the density of the lattice at 0.5 m) |
-| `--seed` | random | Random nodes: same seed, same graph. If missing one is drawn; the one used is in the log (`[GRAPH] Random nodes`, with the command to repeat it) and in `mission_summary.json` |
+| `--min-edge`, `--max-edge` | 0.5, 1.25 m | Minimum and maximum edge length |
+| `--distribution` | `poisson` | `uniform` (classic PRM, with holes and clumps), `poisson` (minimum distance between nodes), `jittered` (one random point in every small square), `halton` (quasi-random, very uniform) |
+| `--density` | 9 nodes/m² | How many random nodes per m² |
+| `--seed` | random | Same seed, same graph. If missing one is drawn; the one used is in the log (`[GRAPH] Random nodes`, with the command to repeat it) and in `mission_summary.json` |
 
-With random nodes the cell centres and the starting point are still nodes. The coverage (how far a point of the area can be from the nearest node) is measured and written in the log. To look at the graphs before going out: `python3 tools/bench_graph.py`. It uses the same parameters as the mission (`config.py`) and opens an image with the methods side by side and a table; at the end it prints, for each graph, the lines to put in `config.py` (or the arguments of `run_mission.py`) to use exactly that one in a mission, seed included. To try other values without touching `config.py`, change the TEST block at the top of the file. From the command line, with the same defaults as the mission:
+The graph is relative to the robot pose at power-on. With sides multiple of 2 m it is the same, node for node, as the one of the missions before 03-12-2026 (when the points were the centres of 2 m cells) with the same seed. Until then there was also a regular lattice of nodes (`--graph lattice`): it is in git, commit `af95d6d`. The coverage (how far a point of the area can be from the nearest node) is measured and written in the log. To look at the graphs before going out: `python3 tools/bench_graph.py`. It uses the same parameters as the mission (`config.py`) and opens an image with the four distributions side by side and a table; at the end it prints, for each graph, the lines to put in `config.py` (or the arguments of `run_mission.py`) to use exactly that one in a mission, seed included. To try other values without touching `config.py`, change the TEST block at the top of the file. From the command line, with the same defaults as the mission:
 ```bash
-python3 tools/bench_graph.py --compare-methods methods.png --seed 7 --zoom -2 2 -2 2       # the five methods side by side, with the numbers
-python3 tools/bench_graph.py --graph random --distribution halton --seed 7 --preview halton.png --zoom -2 2 -2 2   # just one
+python3 tools/bench_graph.py --compare-methods methods.png --seed 7 --zoom -2 2 -2 2       # the four distributions side by side, with the numbers
+python3 tools/bench_graph.py --distribution halton --seed 7 --preview halton.png --zoom -2 2 -2 2   # just one
+python3 tools/bench_graph.py --compare-density --seed 7                                   # nodes, edges, coverage as the density varies
 ```
 
 ---
 
 ## How a mission works
 
-### Cells and exploration
-The area is a grid of cells (`mission/cells.py`) relative to the robot pose at start-up: the **columns** go forward, the **rows** to the left. The cells are visited in a serpentine from the starting corner, or in rings if the robot starts in the centre or mid-side. The next cell (`mission/cell_rules.py`): among the cells the graph can reach from the robot, the first in the visiting order whose way costs at most `travel.GRAPHNAV_MIN_WAY_M` (8 m on flat ground, provisional), reached in cruise without stopping; if none is that near, the first in the visiting order among all. How a goal is reached, for the cells and the frontier alike (`mission/travel.py`): a way longer than that goes with GraphNav to the waypoint nearest to the goal (it localizes there and corrects the odometry drift), then in cruise, unless that waypoint would not bring the robot nearer to the goal. A cell is done when its goal is reached or when 90% of it is already seen in the global map, wherever the robot is (also before moving: no trip towards a cell already seen); it is blocked when every candidate point is inside an obstacle; after `MAX_FAILURES` (2) real failures from the same entry it is set aside and comes back when the graph has a new way into it (`mission/exploration.py`).
+### Area and exploration
+The area is a rectangle (`mission/area.py`) fixed on the robot pose at power-on: its **length** goes forward, its **width** to the left. The goals come from the serpentine or the frontier (see *Running a mission*); the loop is `FrontierMission` (`mission/frontier.py`), with what every mission shares in `mission/exploration.py`. How a goal is reached (`mission/travel.py`): a way longer than `travel.GRAPHNAV_MIN_WAY_M` (8 m on flat ground, provisional) goes with GraphNav to the waypoint nearest to the goal (it localizes there and corrects the odometry drift), then in cruise, unless that waypoint would not bring the robot nearer to the goal. A goal is done when the robot gets within `GOAL_REACHED_TOLERANCE_M` (0.65 m) of it, or while walking (the next goal prepared by the planning thread, no stop); it is left as soon as its surroundings are seen while walking. A goal done with the robot within `GOAL_WAYPOINT_RADIUS_M` (1.35 m) gets a GraphNav waypoint. A goal without a path is refused for the mission and the next one chosen.
 
-### A cell attempt (`CellAttempt` in `mission/cell_attempt.py`)
-The attempt is a cruise (`mission/attempt_cruise.py`): its start (scan, maps, graph, goal and path, `attempt_scan.py`) is the first cycle of the planning thread, then the robot walks along the path without stopping while the planning thread re-plans (`mission/planning_cycle.py`). The start and the outcome are in `cell_attempt.py`.
+### An attempt (`CellAttempt` in `mission/cell_attempt.py`, name kept from the cells)
+The attempt is a cruise (`mission/attempt_cruise.py`): its start (scan, maps, graph, goal and path, `attempt_scan.py`) is the first cycle of the planning thread, then the robot walks along the path without stopping while the planning thread re-plans (`mission/planning_cycle.py`). The start and the outcome are in `cell_attempt.py`. One attempt can do several goals in a row without stopping.
 1. **Scan** of Spot's local grid (obstacle_distance, terrain, terrain_valid): corrected terrain, never-written cells discarded, slope and roughness, obstacle mask (`perception/spot_grid.py`).
 2. **Global maps** accumulated over the whole mission: occupancy (an obstacle counts only after several observations), terrain, free space (`perception/global_maps.py`).
-3. **Graph** (`planning/mission_graph.py`, `planning/graph_nodes.py`, `planning/roadmap.py`, `planning/edge_evaluation.py`): the nodes are random nodes with the cell centres included, or a regular deterministic lattice at 0.5 m spacing with the centre of every cell as a node (see *Mission graph*); the edges go from 0.5 to 1.25 m. Every edge is vetoed or weighted with occupancy, longitudinal and lateral slope (also measured beyond the nodes, by half a body on each side) and a preliminary discard on the live scan. At cell start only the edges near the new data are re-evaluated.
-4. **Goal** (`planning/goal.py`): among the points of the cell not inside obstacles, first those reachable from the robot in the graph, with at least 0.33 m of free space and 0.30 m from the cell border; a goal refused by the frontier stays excluded for the whole mission. Arrival also counts with the robot up to 0.35 m outside the cell. **Path** with Dijkstra, only over the cells already visited, the robot's, the goal's and the cells next to both (`mission_prm.planning_cells`; every cell with `--goals frontier`): it goes wherever a path exists, however long the way round.
-5. **Cruise** with the **safe frontier** (`planning/safe_frontier.py`, `mission/planning_cycle.py`): every 0.4 s the planning thread takes a fresh scan, updates maps and edges, runs Dijkstra and the frontier, and the stretch confirmed free of each plan is sent to Spot as one path command (`motion.PathCommand`) that replaces the previous one without stopping. No way on is a block at once: another goal in the cell, or the next cell, chosen while walking; blocked on the spot several times without moving, the attempt ends and the cell rules count a failure.
+3. **Graph** (`planning/mission_graph.py`, `planning/graph_nodes.py`, `planning/roadmap.py`, `planning/edge_evaluation.py`): the nodes are random nodes with the points of the area included (see *Mission graph*); the edges go from 0.5 to 1.25 m. Every edge is vetoed or weighted with occupancy, longitudinal and lateral slope (also measured beyond the nodes, by half a body on each side) and a preliminary discard on the live scan. At the attempt start only the edges near the new data are re-evaluated.
+4. **Path** to the goal with Dijkstra over the whole graph: it goes wherever a path exists, however long the way round.
+5. **Cruise** with the **safe frontier** (`planning/safe_frontier.py`, `mission/planning_cycle.py`): every 0.4 s the planning thread takes a fresh scan, updates maps and edges, runs Dijkstra and the frontier, and the stretch confirmed free of each plan is sent to Spot as one path command (`motion.PathCommand`) that replaces the previous one without stopping. No way on is a block at once: the goal is refused and the next one chosen while walking; blocked on the spot several times without moving, the attempt ends and counts as a failed goal.
    - The robot walks forward or backward along the path, never sideways; the rotation at the start of a path is made on the spot inside the same command.
-   - While walking it drops GraphNav "breadcrumbs" (waypoints) along the way: the GraphNav trips between cells and the return to `wp_0` use them.
+   - While walking it drops GraphNav "breadcrumbs" (waypoints) along the way: the GraphNav trips to distant goals and the return to `wp_0` use them.
 6. **Gait** from the terrain of the confirmed stretch (`robot/motion.select_mobility_params`, `perception/gait.py`): PLAIN, MODERATE (crawl), HARD (crawl), with maximum speeds per level; in cruise a lighter level only after the plans have asked for it for a while.
 
 ### Safety
 - Speed limits on every command, stop halfway through a move, time limit for every move and every GraphNav trip.
 - Fall detection: the robot gets up, the spot is marked as dangerous in the map; at the third fall the mission stops.
-- **Battery** (`robot/battery.py`): charge read at every turn and saved in `battery.csv` with the consumption per minute and per metre. Below `BATTERY_RETURN_PCT` (today 30%, provisional) the mission stops exploring and closes as at the end of a mission, with the return to `wp_0`; the unexplored cells stay in the frontier.
+- **Battery** (`robot/battery.py`): charge read at every turn and saved in `battery.csv` with the consumption per minute and per metre. Below `BATTERY_RETURN_PCT` (today 30%, provisional) the mission stops exploring and closes as at the end of a mission, with the return to `wp_0`; what is not explored stays unexplored.
 - GraphNav re-anchors the localization on the nearest waypoint if it gets lost; it never declares "arrived" without being there.
 - If the mission is interrupted (exception or Ctrl+C) with the robot powered, the robot is stopped, sat down and powered off, and the GraphNav map is downloaded.
 
@@ -109,8 +104,8 @@ It gets here when the frontier is empty, or earlier if the battery drops below t
 | `spot_explorer/config.py` | All the mission parameters, read as `P.NAME` |
 | `spot_explorer/records.py` | Statistics, logs and saved data (CSV, scan bundles, views); nothing here decides the movement |
 | `spot_explorer/legacy.py` | Old Italian names of tags, values and keys, so the tools still read missions recorded before 30-10-2026 |
-| `spot_explorer/mission/` | `run.py` start-up, closure and command line; `exploration.py` the cell-by-cell loop (`Mission`); `cell_rules.py` which cell next; `frontier.py` the frontier goals of `--goals frontier`; `cell_attempt.py` one entry into a cell (`CellAttempt`), with its start in `attempt_scan.py`, the cruise in `attempt_cruise.py` and `planning_cycle.py`, outcomes in `attempt_common.py`; `mission_prm.py` the graph during the mission (build, edge update, allowed cells); `recovery.py` the retreat after a fall; `cells.py` the cell grid; `summary.py` options line and end-of-mission summary |
-| `spot_explorer/planning/` | `mission_graph.py` the mission graph and its edge update; `graph_nodes.py` lattice and random nodes; `roadmap.py` the PRM (graph, penalties, Dijkstra); `edge_evaluation.py` edge vetoes and weights; `edge_stats.py` veto statistics; `goal.py` goal choice in a cell; `safe_frontier.py` the safe frontier and its thread |
+| `spot_explorer/mission/` | `run.py` start-up, closure and command line; `area.py` the mission area and its points; `exploration.py` what every mission shares (`Mission`: the attempt, GraphNav trips, coverage, progress); `frontier.py` the goal loop and the frontier goals; `serpentine.py` the serpentine goals; `travel.py` cruise or GraphNav to a goal; `cell_attempt.py` one attempt (`CellAttempt`), with its start in `attempt_scan.py`, the cruise in `attempt_cruise.py` and `planning_cycle.py`, outcomes in `attempt_common.py`; `mission_prm.py` the graph during the mission (build, edge update); `recovery.py` the retreat after a fall; `summary.py` options line and end-of-mission summary |
+| `spot_explorer/planning/` | `mission_graph.py` the mission graph and its edge update; `graph_nodes.py` random nodes; `roadmap.py` the PRM (graph, penalties, Dijkstra); `edge_evaluation.py` edge vetoes and weights; `edge_stats.py` veto statistics; `safe_frontier.py` the safe frontier and its thread |
 | `spot_explorer/perception/` | `spot_grid.py` the local grid and its processing; `global_maps.py` global maps; `slopes.py` edge slope; `geometry.py` robot footprint and clearances; `gait.py` gait thresholds; `low_obstacles.py` the filter of low intermittent obstacles (grass) on their history |
 | `spot_explorer/graphnav/` | `map_recording.py` recording, waypoints, breadcrumbs, loop closure, download; `navigation.py` GraphNav moves and return to `wp_0`; `localization.py` localization, re-anchoring, drift; `map_shortcuts.py` shortcuts; `apriltags.py` starting fiducial and correction of the return |
 | `spot_explorer/robot/` | `connection.py` robot connection and E-Stop; `motion.py` motion commands (`PathCommand`), gait, falls; `battery.py` charge and early return; `photos.py` camera photos at blocks; `errors.py` the error rules (which SDK errors are caught) |
@@ -130,10 +125,9 @@ which replace functions of this code at start-up (`python3 varianti/run.py --wit
 
 | Option | Default | What it does |
 |---|---|---|
-| `config.MISSION_GOALS` | `cells` | Where the goals come from: `cells` or `frontier` (`--goals`, see *Running a mission*) |
-| `config.MISSION_GRAPH_SAMPLING` | `random` | How the nodes are generated: `lattice` or `random` (see *Mission graph*) |
+| `config.MISSION_GOALS` | `serpentine` | Where the goals come from: `serpentine` or `frontier` (`--goals`, see *Running a mission*) |
 | `geometry.ROBOT_CLEARANCE_AIR_M` | `0.05` | Air between body and obstacles: the path line stays 0.25 m + this value (0.30 m) from the obstacles, one threshold for frontier, edges, nodes and goals |
-| `config.GRAPHNAV_ARRIVAL_HEADING` | `toward_goal` | Heading on arrival of the GraphNav trips between cells and of the returns: facing the cell to attempt (or the goal of the attempt); `waypoint` = the waypoint's, `free` = no final rotation. The return to wp_0 always keeps the starting heading |
+| `config.GRAPHNAV_ARRIVAL_HEADING` | `toward_goal` | Heading on arrival of the GraphNav trips to distant goals and of the returns: facing the goal to attempt; `waypoint` = the waypoint's, `free` = no final rotation. The return to wp_0 always keeps the starting heading |
 | `config.WP0_FIDUCIAL_CORRECTION` | `True` | At the end of the mission, if the starting tag says the robot is more than `WP0_FIDUCIAL_TOLERANCE_M` (0.30 m) from the start, relocalization on the tag and a new return to wp_0 (at most twice) |
 | `config.GRAPHNAV_RETURN_NEAR_M` | `1.0` | Return to wp_0 stopped within this distance: it stays unsuccessful, but fiducial and drift are measured anyway |
 | `config.GRAPHNAV_SHORTCUTS` | `True` | Shortcuts in the GraphNav graph before every move |
@@ -161,7 +155,7 @@ python3 tools/live_viewer.py                   # in a second terminal: the lates
 python3 tools/live_viewer.py 28-10-2026_14-23-50 --replay --speed 20   # a finished mission, replayed
 ```
 
-A single figure with everything on it: map seen so far (red obstacle, green free), latest scan in the light-blue box, cells (green visited, red blocked, blue border = goal), PRM graph, path taken (blue, dashed = GraphNav), planned path (orange), goal (star), point where the frontier stops (X) and allowed advance (thick green), robot (arrow), correction of the return to wp_0 (crimson). On the right phase, cell, decision, frontier, progress, battery, return to wp_0 and the last useful log lines. It only reads the files the mission already writes: it does not slow it down and cannot stop it. Keys: `f` follow the robot / whole mission, space pause, `q` quit.
+A single figure with everything on it: map seen so far (red obstacle, green free), latest scan in the light-blue box, mission area (green dashed border), serpentine (violet), PRM graph, path taken (blue, dashed = GraphNav), planned path (orange), goal (star), point where the frontier stops (X) and allowed advance (thick green), robot (arrow), correction of the return to wp_0 (crimson). On the right phase, attempt, decision, frontier, progress, battery, return to wp_0 and the last useful log lines. It only reads the files the mission already writes: it does not slow it down and cannot stop it. Keys: `f` follow the robot / whole mission, space pause, `q` quit.
 
 ## After the mission
 
@@ -172,7 +166,7 @@ python3 tests/test_replay.py --missions <mission>      # replay the scans throug
 python3 tests/test_replay.py --all --graph random --distribution halton --seed 7   # same scans, another graph
 ```
 
-- **`mission_report.py`**: one page with cells, timings, smoothness of the motion, gaits and tilts, frontier stops, return to wp_0, and the **test checks** (OK / CHECK / NOT TRIGGERED / DECISION).
+- **`mission_report.py`**: one page with area, goals, timings, smoothness of the motion, gaits and tilts, frontier stops, return to wp_0, and the **test checks** (OK / CHECK / NOT TRIGGERED / DECISION).
 - **`mission_viewer.py`**: the figures are made here, afterwards; during the mission the robot draws nothing.
 - **`test_replay.py`**: checks a change without the robot, on the real scans of 10 missions (`--all`, about 5 minutes): invariants that must always hold, and comparison with the reference behaviour (`replay_reference.json`). With `--graph` (and `--distribution`, `--density`, `--seed`, `--min-edge`, `--max-edge`) it replays the same scans with another graph: the final table (paths found, length, edges per path, graph time) is compared with that of the lattice.
 - **`test_e2e_loop.py`**: the fake robot and worlds (corridors, traps, walls) the other tests use, and the attempt against them.
@@ -191,7 +185,6 @@ Every change is checked with the tests (`tests/`), `test_replay.py --all`, `tool
 ## Conventions
 
 - **Coordinates**: Spot's VISION frame. x, y and heading are relative to the pose at mission start (`env.set_origin`); heights to the ground height at start-up (`mission_z0`), because Spot measures them from where it was powered on.
-- **Cells**: columns forward, rows to the left; the starting cell is (0,0) unless `--start` says otherwise.
-- **Sides of a cell**: 4 bits, `0b1000` north, `0b0100` east, `0b0010` south, `0b0001` west.
+- **Mission area**: length forward, width to the left of the robot at power-on; the robot on one of the points of the area (`--start`), 1 m inside the borders near it.
 - **GraphNav waypoints**: `wp_0` at the start, then numbered in order (`wp_1`, `wp_2`, …).
 - **Log**: every line has a tag in square brackets (`[ATTEMPT]`, `[FRONTIER]`, `[BLOCK]`, `[GRAPHNAV]`, `[TIMING]`, …), which stays stable: messages may change, tags do not. Missions before 30-10-2026 have Italian logs (`[FRONTE]`, `[BLOCCO]`, `[TEMPO]`, …); the tools read both.

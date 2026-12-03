@@ -53,6 +53,9 @@ from spot_explorer.sim.controller import yaw_of                 # noqa: E402
 from spot_explorer.sim.lidar import Lidar, scan_to_world       # noqa: E402
 from spot_explorer.sim.link import SimLink, SimLinkError, parse_address   # noqa: E402
 from spot_explorer.sim.world import GRID_CELL_M, GRID_CELLS, World       # noqa: E402
+# ADD 03-12: the mission area (serpentine_ref.mission_area), instead of the cells
+sys.path.insert(0, os.path.join(HERE, "tools"))
+import serpentine_ref                                           # noqa: E402
 
 REFRESH_S = 0.5
 FOLLOW_HALF_M = 9.0
@@ -175,10 +178,10 @@ def view_limits(follow, st, world, trail, vis):
                 st['y'] - FOLLOW_HALF_M, st['y'] + FOLLOW_HALF_M)
     xs = [st['x']] + [p[0] for p in trail] + [s['x'] for s in world.shapes]
     ys = [st['y']] + [p[1] for p in trail] + [s['y'] for s in world.shapes]
-    if vis is not None and len(vis.get('env_cells', ())):
-        half = float(vis.get('env_cell_size', 2.0))
-        xs += [float(vis['env_cells'][:, 2].min()) - half, float(vis['env_cells'][:, 2].max()) + half]
-        ys += [float(vis['env_cells'][:, 3].min()) - half, float(vis['env_cells'][:, 3].max()) + half]
+    env = serpentine_ref.mission_area(vis)          # FIX 03-12: the area, not the cells
+    if env is not None:
+        xs += [c[0] for c in env.corners()]
+        ys += [c[1] for c in env.corners()]
     cx, cy = 0.5 * (min(xs) + max(xs)), 0.5 * (min(ys) + max(ys))
     half = 0.5 * max(max(xs) - min(xs), max(ys) - min(ys), 6.0) + 1.5
     return cx - half, cx + half, cy - half, cy + half
@@ -252,17 +255,7 @@ def draw_planner(ax, cax, fig, vis, vis_path, world, st, lim, state):
     if vis is None:
         ax.set_title("PLANNER\nno PRM view yet: waiting for a mission in MissionMap/", fontsize=9)
         return
-    # cells
-    if len(vis.get('env_cells', ())):
-        size, yaw = float(vis['env_cell_size']), float(vis['env_origin_yaw'])
-        c, sn = math.cos(yaw), math.sin(yaw)
-        base = np.array([[-.5, -.5], [.5, -.5], [.5, .5], [-.5, .5]]) * size @ np.array([[c, sn], [-sn, c]])
-        for (r, col, x, y), status in zip(vis['env_cells'], vis['env_cell_status']):
-            status = str(status)
-            kw = (dict(edgecolor='darkgreen', facecolor='lightgreen', alpha=0.25) if status == '1' else
-                  dict(edgecolor='darkred', facecolor='lightcoral', alpha=0.35) if status == '-1' else
-                  dict(edgecolor='gray', facecolor='none', alpha=0.6, ls='--'))
-            ax.add_patch(patches.Polygon(base + [x, y], lw=0.8, zorder=2, **kw))
+    serpentine_ref.draw_area(ax, serpentine_ref.mission_area(vis), zorder=2)   # FIX 03-12: the area border, not the cells
     # obstacle cells the mission saw
     pts, mask = np.asarray(vis.get('pts', ())), np.asarray(vis.get('obstacle_mask', ()))
     if pts.ndim == 2 and len(pts) and len(mask) == len(pts):

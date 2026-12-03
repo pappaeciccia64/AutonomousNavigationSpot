@@ -45,9 +45,9 @@ from spot_explorer.perception import low_obstacles   # noqa: E402
 # and these scenarios are about entering it. In the fake world no cell counts as seen
 # (attempt_common.GOAL_SEEN_FRACTION); a scenario about that rule sets REAL_GOAL_SEEN_FRACTION
 # back for itself and restores the fake in a finally.
-from spot_explorer.mission import cells as _cells     # noqa: E402
-REAL_GOAL_SEEN_FRACTION = _cells.goal_seen_fraction
-_cells.goal_seen_fraction = lambda *a, **k: None
+from spot_explorer.mission import attempt_common as _attempt_common     # noqa: E402
+REAL_GOAL_SEEN_FRACTION = _attempt_common.goal_seen_fraction
+_attempt_common.goal_seen_fraction = lambda *a, **k: None
 from spot_explorer.planning import roadmap
 from spot_explorer.robot import motion
 from spot_explorer.robot import connection
@@ -449,8 +449,8 @@ def run(name, rects, start, target_cell, ghosts=True, dynamic=None, fall=None, s
     prm.mission_graph = mg
     mg.into_prm(prm)
     env = FakeEnv() if env is None else env
-    if getattr(env, '_cell_rules', None) is not None:
-        env._cell_rules.prm = prm               # the cell rules of the run work on its graph
+    if getattr(env, '_goal_rules', None) is not None:
+        env._goal_rules.prm = prm               # the cell rules of the run work on its graph
     folder = tempfile.mkdtemp(prefix="mission_e2e_")
     for k in list(records.MISSION_STATS['time_s']):
         records.MISSION_STATS['time_s'][k] = 0.0

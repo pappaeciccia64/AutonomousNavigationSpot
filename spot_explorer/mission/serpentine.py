@@ -1,14 +1,15 @@
 """
 Serpentine goals: the mission option `--goals serpentine`.
 
-The goals are points laid out before the mission along a serpentine over the mission area:
-strips STRIP_M apart, parallel to the robot's heading at power-on, walked back and forth
-starting from the side of the area nearest to the robot, one point every STEP_M along each strip.
+The goals are the points of the mission area (area.py: every area.POINT_SPACING_M, the first half
+a spacing inside the border; they are also the fixed nodes of the graph) visited along a
+serpentine: strips parallel to the robot's heading at power-on, walked back and forth starting
+from the side of the area nearest to the robot.
 The next goal is the first point, in that order, whose surroundings (a disc of half a strip
 around it) are still not seen for SEEN_FRACTION: a point whose area the robot has already seen
 while walking is skipped, so the goal never goes to a place with nothing left to see. The same
-test holds while the robot walks to the goal (goal_area, cells.goal_seen_fraction): as soon as
-the disc is seen the goal is left and the next one prepared, as a cell seen is with the cells. The goal is
+test holds while the robot walks to the goal (goal_area, attempt_common.goal_seen_fraction): as
+soon as the disc is seen the goal is left and the next one prepared. The goal is
 the graph node nearest to the point within SNAP_M that the robot can reach (a point inside an
 obstacle moves to the free node beside it); with none the point is left for now and tried again
 at the next choice.
@@ -23,58 +24,36 @@ frontier.FRONTIER_END_SEEN.
 """
 import numpy as np
 
-from spot_explorer.mission import attempt_common, cells, frontier, travel
+from spot_explorer.mission import area, attempt_common, frontier, travel
 from spot_explorer.perception import geometry
 from spot_explorer.planning import edge_evaluation, roadmap
 from spot_explorer.records import MISSION_STATS
 from spot_explorer import missionLog as ML
 
-STRIP_M = 2.0                       # distance between two strips of the serpentine
-STEP_M = 2.0                        # distance between two points along a strip
+STRIP_M = area.POINT_SPACING_M      # distance between two strips of the serpentine
+STEP_M = area.POINT_SPACING_M       # distance between two points along a strip
 SEEN_FRACTION = attempt_common.GOAL_SEEN_FRACTION   # surroundings of a point seen this much: skipped
 SNAP_M = 1.0                        # the goal node within this of the point
 
 
-def area_frame(env):
-    """(x0, x1, y0, y1) of the mission area in the grid frame (x ahead of the robot at power-on,
-    y to its left, origin at the robot at power-on)."""
-    cs, (r0, c0) = env.cell_size, env.start_cell
-    return ((-c0 - 0.5) * cs, (env.cols - c0 - 0.5) * cs, (-r0 - 0.5) * cs, (env.rows - r0 - 0.5) * cs)
-
-
-def to_world(env, gx, gy):
-    """A point of the grid frame in the world frame."""
-    c, s = np.cos(env.origin_yaw), np.sin(env.origin_yaw)
-    return float(env.origin_x + gx * c - gy * s), float(env.origin_y + gx * s + gy * c)
-
-
-def _stops(a, b, step):
-    """Points from a to b (either way), the first and the last half a step inside, at most `step`
-    apart, evenly spaced."""
-    n = max(1, int(np.ceil((abs(b - a) - step) / step - 1e-9)) + 1) if abs(b - a) > step else 1
-    if n == 1:
-        return [(a + b) / 2.0]
-    lo, hi = a + np.sign(b - a) * step / 2.0, b - np.sign(b - a) * step / 2.0
-    return list(np.linspace(lo, hi, n))
-
-
-def serpentine_points(env, strip_m=STRIP_M, step_m=STEP_M):
-    """The goal points in visiting order, world frame: strips along x (the robot's heading at
-    power-on), back and forth, from the side of the area nearest to the robot."""
-    x0, x1, y0, y1 = area_frame(env)
-    ys = _stops(y0, y1, strip_m) if abs(y0) <= abs(y1) else _stops(y1, y0, strip_m)
-    fwd = abs(x0) <= abs(x1)                        # first strip from the end nearest to the robot
+def serpentine_points(env):
+    """The goal points in visiting order, world frame: the points of the area (env.point_axes),
+    strips along x (the robot's heading at power-on), back and forth, from the side of the area
+    nearest to the robot."""
+    xs, ys = env.point_axes()
+    if abs(env.y0) > abs(env.y1):
+        ys = ys[::-1]
+    fwd = abs(env.x0) <= abs(env.x1)                # first strip from the end nearest to the robot
     pts = []
     for y in ys:
-        xs = _stops(x0, x1, step_m) if fwd else _stops(x1, x0, step_m)
-        pts += [to_world(env, x, y) for x in xs]
+        pts += [env.to_world(x, y) for x in (xs if fwd else xs[::-1])]
         fwd = not fwd
     return pts
 
 
 def seen_fraction(global_map, x, y, radius):
-    """Share of the disc of `radius` around (x, y) already observed (cells.disc_seen_fraction)."""
-    return cells.disc_seen_fraction(global_map, x, y, radius)
+    """Share of the disc of `radius` around (x, y) already observed (attempt_common.disc_seen_fraction)."""
+    return attempt_common.disc_seen_fraction(global_map, x, y, radius)
 
 
 class SerpentineRules:
@@ -91,7 +70,7 @@ class SerpentineRules:
     def goal_area(self, x, y):
         """(x, y, radius) of the disc whose seen share chose the goal at (x, y) (its serpentine
         point and half a strip), None for a goal not chosen here: the same test decides, while
-        walking, that the goal has nothing left to see (cells.goal_seen_fraction)."""
+        walking, that the goal has nothing left to see (attempt_common.goal_seen_fraction)."""
         return self.areas.get((round(float(x), 2), round(float(y), 2)))
 
     def refuse(self, x, y):
@@ -111,12 +90,12 @@ class SerpentineRules:
                 best, best_d = i, d
         return best
 
-    def choose(self, robot_xy, global_map, sampler=None, waypoints=None, exclude=(), start_node=None):
+    def choose(self, robot_xy, global_map, exclude=(), start_node=None):
         """The first point in order with something left to see, as a travel.Choice with the
         goal on its node; None if no point is left that the robot can reach. Not a goal within
         frontier.FRONTIER_REFUSED_RADIUS_M of a point in exclude (goals left in this attempt).
         start_node: the search starts from this node (in cruise, the node the robot walks to)."""
-        prm, env = self.prm, self.env
+        prm = self.prm
         x, y = float(robot_xy[0]), float(robot_xy[1])
         excl = [tuple(float(v) for v in p) for p in (exclude or ())]
         start = start_node if start_node is not None else prm.anchor_node(
@@ -142,12 +121,11 @@ class SerpentineRules:
             gx, gy = (float(v) for v in prm.nodes[node])
             if any(float(np.hypot(gx - ex, gy - ey)) <= frontier.FRONTIER_REFUSED_RADIUS_M for ex, ey in excl):
                 continue
-            row, col = (int(v) for v in env.get_cell_from_world(gx, gy))
             self.areas[(round(gx, 2), round(gy, 2))] = (float(px), float(py), radius)
             self.last = (node, gx, gy, float(dist[node]), k)
             MISSION_STATS['serpentine_goals'] = MISSION_STATS.get('serpentine_goals', 0) + 1
-            ML.serpentine_goal(k, len(self.points), px, py, node, gx, gy, row, col, dist[node], start_node, skipped)
-            return travel.Choice(row, col, 0, dist[node], None, None, node, (gx, gy))
+            ML.serpentine_goal(k, len(self.points), px, py, node, gx, gy, dist[node], start_node, skipped)
+            return travel.Choice(dist[node], node, (gx, gy))
         return None
 
     def explain_end(self, attempts):

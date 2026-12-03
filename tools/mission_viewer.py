@@ -19,7 +19,7 @@ records.py): it saves the raw data, and the figures are made here, afterwards.
 Keys (interactive mode):
     On the left the scan (layer of choice), on the right the GLOBAL MAP at that moment:
     mosaic of the scans made so far (red obstacle, light green free, white never seen),
-    mission cells (green visited, red blocked), PRM graph coloured by slope
+    mission area (green dashed border), PRM graph coloured by slope
     (green forward, red sideways), real path, planned path, area the cameras saw in the
     current scan (light blue contour; dashed square = the local grid window), blocks (red squares).
     right / left arrow           next / previous scan
@@ -37,11 +37,11 @@ Keys (interactive mode):
                                  (terrain coloured by height, obstacles in red on top;
                                  white line = height 0, the ground at mission start, also
                                  marked on the bar)
-    r                            both panels in the MISSION frame: cell grid straight, start
+    r                            both panels in the MISSION frame: mission area straight, start
                                  at the origin, robot nose at the start pointing up (under the
                                  mouse the VISION coordinates are still shown)
     b / B                        next / previous block
-    c / C                        first scan of the next / previous attempt (cell)
+    c / C                        first scan of the next / previous attempt
     v / V                        first scan after the next / previous GraphNav move
                                  (or unrecorded leg, in missions before 26-10)
     e                            legends: show / hide
@@ -414,8 +414,6 @@ def draw_vis_bundle(ax, d):
     ax.plot(*d['robot_xy'], 'o', color='blue', ms=10, label='robot')
     if np.all(np.isfinite(d['chosen_point'])):
         ax.plot(*d['chosen_point'], '*', color='green', ms=16, label='goal')
-    for (r, c, x, y), st in zip(d['env_cells'], d['env_cell_status']):
-        ax.text(x, y, f"{int(r)},{int(c)}", fontsize=7, ha='center')
     ax.set_aspect('equal'); ax.grid(alpha=0.3); ax.autoscale_view()
     ax.set_title(f"Iteration {int(d['iteration'])}: {len(segs)} PRM edges, {len(stops)} stop nodes",
                  fontsize=10)
@@ -536,7 +534,7 @@ def load_navgraph(folder):
         return None
 
 
-_VIS_NAME = re.compile(r'iteration_(\d+)(?:_cell_\d+_\d+)?(?:_replan_(\d+)|_(BLOCKED)|_(FINAL_SCAN))?_vis\.npz$')
+_VIS_NAME = re.compile(r'iteration_(\d+)(?:_cell_\d+_\d+|_start)?(?:_replan_(\d+)|_(BLOCKED)|_(FINAL_SCAN))?_vis\.npz$')
 
 
 def _vis_times(vis, scans):
@@ -545,14 +543,15 @@ def _vis_times(vis, scans):
     Since 2026-10-26 the view has the 'time' field. Before it did not, and the file date is
     no use: after a git clone or a pull it is the download date, the same for all, and the
     first view was always shown. So the instant is rebuilt from the name and position:
-      iteration_I_cell_R_C          start of attempt I: shortly before its first scan
+      iteration_I_start             start of attempt I: shortly before its first scan
+                                    (iteration_I_cell_R_C until 03-12-2026)
       ..._replan_K                  replan during the turn: the scan of iteration I in which
                                     the robot was where the view says (robot_xy)
       ..._BLOCKED                   end of the blocked attempt: after its last scan
       iteration_I_FINAL_SCAN        final scan of the mission: after all of them
     An attempt without scans (failed before moving) goes after the last previous scan.
     The instants are made increasing in the order of the names. When every view has its
-    time, that is the order: in cruise one iteration has several cell views, whose names do
+    time, that is the order: in cruise one iteration has several views, whose names do
     not follow the time.
     """
     own = [_scalar(d, 'time', np.nan) if 'time' in d else np.nan for _t, _n, d in vis]
@@ -616,7 +615,7 @@ def _vis_times(vis, scans):
 # in 98.8% of the cells); the raw height is the corrected one; the heading comes
 # from trajectory.csv (last sample before, at the same point) and without it the area
 # under the body is missing. Frontier and decision do not exist: empty fields, and the 'extra_kind' field.
-_VIS_SCAN_NAME = re.compile(r'iteration_(\d+)_(?:cell_(\d+)_(\d+)|FINAL_SCAN)_vis\.npz$')
+_VIS_SCAN_NAME = re.compile(r'iteration_(\d+)_(cell_\d+_\d+|start|FINAL_SCAN)_vis\.npz$')
 
 
 def _scan_from_vis(t, name, v, yaw_at=None):
@@ -650,9 +649,9 @@ def _scan_from_vis(t, name, v, yaw_at=None):
             'robot_xyz': np.array([rx, ry, np.nan]),
             'time': np.array(t),
             'iteration': np.array(int(m.group(1))),
-            'decision_kind': np.array('attempt start' if m.group(2) else 'final scan'),
-            'extra_kind': np.array(f"start of the attempt on cell ({m.group(2)},{m.group(3)})"
-                                   if m.group(2) else "final scan of the mission"),
+            'decision_kind': np.array('attempt start' if m.group(2) != 'FINAL_SCAN' else 'final scan'),
+            'extra_kind': np.array("start of the attempt" if m.group(2) != 'FINAL_SCAN'
+                                   else "final scan of the mission"),
             'polyline': np.zeros((0, 2)),
             'frontier_reason': np.array(''),
             'frontier_stop_xy': np.array([np.nan, np.nan]),
@@ -978,7 +977,7 @@ class MissionContext:
         """
         Indices of the scans to jump to (keys b, c, v), by kind:
           'block'    -- scans with decision 'blocked'
-          'cell'     -- first scan of every attempt (the iteration changes)
+          'attempt'  -- first scan of every attempt (the iteration changes)
           'graphnav' -- first scan after a GraphNav move ('graphnav' samples of
                         trajectory.csv) or after an unrecorded leg (older missions)
         """
@@ -986,7 +985,7 @@ class MissionContext:
             kinds = [str(d['decision_kind']) for d in self.scans]
             its = [int(d['iteration']) if 'iteration' in d else -1 for d in self.scans]
             ev = {'block': [i for i, k in enumerate(kinds) if k == 'blocked'],
-                  'cell': [i for i in range(len(its)) if i == 0 or its[i] != its[i - 1]],
+                  'attempt': [i for i in range(len(its)) if i == 0 or its[i] != its[i - 1]],
                   'graphnav': []}
             t_sc = np.array([float(d['time']) if 'time' in d else np.nan for d in self.scans])
             if self.traj is not None and len(self.traj) and np.isfinite(t_sc).all():
@@ -1005,18 +1004,14 @@ class MissionContext:
 
     def mission_frame(self):
         """
-        (x, y, yaw) of the mission frame: origin at the centre of the starting cell
-        (env_start_cell; (0, 0) before 06-11, when the start was always there), and
-        orientation of the cell grid (env_origin_yaw, the robot's nose at the start). From the
-        PRM views; without them, from the first scan.
+        (x, y, yaw) of the mission frame: the robot pose at power-on, the frame of the mission
+        area (serpentine_ref.mission_area: env_origin, or the centre of the starting cell and the
+        grid heading before 03-12-2026). From the PRM views; without them, from the first scan.
         """
         for _t, _n, vd in self.vis:
-            cells = _arr(vd, 'env_cells', (4,))
-            yaw = _scalar(vd, 'env_origin_yaw', np.nan)
-            r0, c0 = (int(v) for v in vd['env_start_cell']) if 'env_start_cell' in vd else (0, 0)
-            k = np.flatnonzero((cells[:, 0] == r0) & (cells[:, 1] == c0)) if len(cells) else []
-            if len(k) and np.isfinite(yaw):
-                return float(cells[k[0], 2]), float(cells[k[0], 3]), float(yaw)
+            env = serpentine_ref.mission_area(vd)
+            if env is not None:
+                return env.origin_x, env.origin_y, env.origin_yaw
         d = self.scans[0]
         return float(d['robot_xyz'][0]), float(d['robot_xyz'][1]), float(d.get('robot_yaw', 0.0))
 
@@ -1189,25 +1184,9 @@ def _cached_edges_image(key, build):
     return img
 
 
-def _draw_cells(ax, vd):
-    """Mission grid: green = visited, red = blocked, hatched = to explore."""
-    if vd is None or 'env_cells' not in vd or not len(vd['env_cells']):
-        return
-    size = _scalar(vd, 'env_cell_size', 5.0)
-    yaw = _scalar(vd, 'env_origin_yaw', 0.0)
-    h = size / 2.0
-    R = np.array([[np.cos(yaw), -np.sin(yaw)], [np.sin(yaw), np.cos(yaw)]])
-    base = np.array([[-h, -h], [h, -h], [h, h], [-h, h]]) @ R.T
-    for (r, c, x, y), st in zip(vd['env_cells'], vd['env_cell_status']):
-        st = str(st)
-        if st == '1':
-            kw = dict(edgecolor='darkgreen', facecolor='lightgreen', alpha=0.25, lw=1.2)
-        elif st == '-1':
-            kw = dict(edgecolor='darkred', facecolor='lightcoral', alpha=0.35, lw=1.2)
-        else:
-            kw = dict(edgecolor='gray', facecolor='none', alpha=0.6, lw=0.8, ls='--')
-        ax.add_patch(patches.Polygon(base + [x, y], zorder=1, **kw))
-        ax.text(x, y, f"{int(r)},{int(c)}", ha='center', va='center', fontsize=7, color='0.3', zorder=1)
+def _draw_area(ax, vd):
+    """The border of the mission area (serpentine_ref.mission_area)."""
+    serpentine_ref.draw_area(ax, serpentine_ref.mission_area(vd))
 
 
 def overlay_prm_local(ax, ctx, i):
@@ -1417,7 +1396,7 @@ def _mark_zero(cbar):
 
 
 def _hover_global(ax, ctx, occ, height, ng=None):
-    """Coordinates, cell state, height and nearby waypoint under the mouse in the global panel."""
+    """Coordinates, map state, height and nearby waypoint under the mouse in the global panel."""
     names = {0: 'never seen', 1: 'free', 2: 'OBSTACLE'}
 
     def fmt(x, y):
@@ -1463,7 +1442,7 @@ def draw_navgraph(ax, ng, t_now=None):
                 label='automatic GraphNav waypoints')
     if ours.any():
         ax.plot(xy[ours, 0], xy[ours, 1], 'o', color='black', mfc='white', ms=3.5, mew=0.8, zorder=3,
-                label='mission waypoints (breadcrumbs, cells)')
+                label='mission waypoints (breadcrumbs, goals)')
     k0 = np.flatnonzero(shown & (names == 'wp_0'))
     if len(k0):
         ax.plot(*xy[k0[0]], 'P', color='black', mfc='gold', ms=11, zorder=8, label='wp_0 (start)')
@@ -1547,9 +1526,9 @@ def draw_global(ax, ctx, i, final=False, raw=False, bg='obstacles', navgraph=Fal
     vis = ctx.vis_before(None if final else t_now)
     vd = vis[1] if vis else None
     try:
-        _draw_cells(ax, vd)
+        _draw_area(ax, vd)
     except Exception as e:
-        print(f"[viewer] cells not drawn: {e}")
+        print(f"[viewer] mission area not drawn: {e}")
     if ctx.goals == 'serpentine' and vis:
         try:
             if vis[0] not in ctx._serp:
@@ -1571,7 +1550,7 @@ def draw_global(ax, ctx, i, final=False, raw=False, bg='obstacles', navgraph=Fal
             ax.plot(stops[:, 0], stops[:, 1], '.', color='tab:orange', ms=5, zorder=4, label='stop nodes')
         cp = _arr(vd, 'chosen_point').astype(float).ravel()
         if cp.size == 2 and np.all(np.isfinite(cp)):
-            ax.plot(*cp, '*', color='green', ms=15, mec='k', zorder=6, label='cell goal')
+            ax.plot(*cp, '*', color='green', ms=15, mec='k', zorder=6, label='goal of the attempt')
 
     # real trajectory (trajectory.csv) or, if missing, the positions at the scans
     if ctx.traj is not None and len(ctx.traj):
@@ -1744,8 +1723,8 @@ def main():
             png = os.path.basename(f).replace(".npz", ".png")
             m = _VIS_SCAN_NAME.search(os.path.basename(f))
             if m:                                         # scan outside the loop
-                png = (f"scan_it{int(m.group(1)):03d}_cell{m.group(2)}_{m.group(3)}_000_start.png"
-                       if m.group(2) else f"scan_it{int(m.group(1)):03d}_final.png")
+                png = (f"scan_it{int(m.group(1)):03d}_000_start.png"
+                       if m.group(2) != 'FINAL_SCAN' else f"scan_it{int(m.group(1)):03d}_final.png")
             fig.savefig(os.path.join(out_dir, png), dpi=100)
             plt.close(fig)
         for f in vis_files:
@@ -1844,11 +1823,11 @@ def main():
         elif ev.key == 'l':
             state['layer'] = (state['layer'] + 1) % len(LAYERS)
         elif ev.key in ('b', 'B', 'c', 'C', 'v', 'V'):
-            kind = {'b': 'block', 'c': 'cell', 'v': 'graphnav'}[ev.key.lower()]
+            kind = {'b': 'block', 'c': 'attempt', 'v': 'graphnav'}[ev.key.lower()]
             lst = ctx.events()[kind]
             fwd = ev.key.islower()
             cand = [k for k in lst if (k > state['i'] if fwd else k < state['i'])]
-            what = {'block': 'block', 'cell': 'cell attempt', 'graphnav': 'GraphNav move'}[kind]
+            what = {'block': 'block', 'attempt': 'attempt', 'graphnav': 'GraphNav move'}[kind]
             if not cand:
                 print(f"[viewer] no {what} {'after' if fwd else 'before'} this scan "
                       f"({len(lst)} in all).")
@@ -1887,7 +1866,7 @@ def main():
     for k, layer in enumerate(LAYERS):
         print(f"  {keys.get(k, (k + 1) % 10)}: {layer[0]}")
     ev = ctx.events()
-    print(f"  jumps: {len(ev['block'])} blocks, {len(ev['cell'])} attempts, "
+    print(f"  jumps: {len(ev['block'])} blocks, {len(ev['attempt'])} attempts, "
           f"{len(ev['graphnav'])} GraphNav moves")
     redraw()
     # The edge images of the global panel are prepared in the background.

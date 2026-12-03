@@ -9,7 +9,7 @@ simulation back end without starting Isaac Sim. What it is NOT: a test of locomo
 slope the body simply follows the ground and tilts with it, at the commanded speed.
 
     python3 sim/kinematic_server.py --world sim/worlds/boxes.json
-    python3 run_mission.py --sim --rows 2 --cols 3            # in another terminal
+    python3 run_mission.py --sim --length 4 --width 6            # in another terminal (FIX 03-12: was --rows 2 --cols 3)
 
 Needs only numpy. Runs with any Python 3.
 """

@@ -1,5 +1,4 @@
-"""One attempt on a goal point: CellAttempt, the cruise towards it (the goal's cell is only a label
-for waypoints and logs, to go in the next steps of the cells out)."""
+"""One attempt on a goal point: CellAttempt, the cruise towards it."""
 import numpy as np
 
 from spot_explorer import config as P
@@ -22,14 +21,13 @@ MAX_CRUISE_RESTARTS = 3
 
 
 # =========================================================================
-# ENTERING A CELL: one attempt (CellAttempt)
+# One attempt on a goal (CellAttempt)
 # =========================================================================
 
 
 
 class CellAttempt(ScanSteps, CruiseSteps):
-    """Go to the goal point goal_xy (in cell target_row, target_col) from the robot's current
-    position, in cruise. True if the robot ends within GOAL_REACHED_TOLERANCE_M of the goal, or
+    """Go to the goal point goal_xy from the robot's current position, in cruise. True if the robot ends within GOAL_REACHED_TOLERANCE_M of the goal, or
     the goal is done while walking (hand-off: arrived or nothing left to see there).
 
     mobility_kwargs: optional dict forcing the gait (locomotion_hint, ground_mu_hint,
@@ -39,7 +37,7 @@ class CellAttempt(ScanSteps, CruiseSteps):
     How it is made. The start is the first cycle of the planning thread (attempt_cruise:
     _start_in_thread -- _local_data_into_graph, _goal_and_path, _reset_counters),
     then the cruise (attempt_cruise._cruise): the planning thread plans, the main thread sends
-    the confirmed stretch; goal and cell change while walking. A cruise that ends for an
+    the confirmed stretch; the goal changes while walking. A cruise that ends for an
     exception is followed by a new one from where the robot is (MAX_CRUISE_RESTARTS in a row
     without progress); a fall, blocked on the spot, no progress towards the goal and low battery
     end the attempt.
@@ -50,7 +48,7 @@ class CellAttempt(ScanSteps, CruiseSteps):
     """
 
     def __init__(self, local_grid, global_grid, robot_state_client, command_client,
-                 env, target_row, target_col, goal_xy, sampler, prm_graph, mission_folder=None,
+                 env, goal_xy, prm_graph, mission_folder=None,
                  iteration=0,
                  recordingInterface=None, verification_tracker=None, mobility_kwargs=None):
         self.local_grid = local_grid
@@ -58,10 +56,7 @@ class CellAttempt(ScanSteps, CruiseSteps):
         self.robot_state_client = robot_state_client
         self.command_client = command_client
         self.env = env
-        self.target_row = target_row
-        self.target_col = target_col
         self.target_x, self.target_y = (float(v) for v in goal_xy)   # changed by the hand-offs
-        self.sampler = sampler
         self.prm_graph = prm_graph
         self.mission_folder = mission_folder
         self.iteration = iteration
@@ -72,7 +67,7 @@ class CellAttempt(ScanSteps, CruiseSteps):
     def run(self):
         """True if the goal is reached or done while walking (see _finish)."""
         self._handoff = False
-        HANDOFF.mark("choice of the next cell")
+        HANDOFF.mark("choice of the next goal")
         HANDOFF.start("attempt start (robot standing) -> first command", restart=False)
         try:
             if not self._can_start_in_thread():
@@ -91,7 +86,7 @@ class CellAttempt(ScanSteps, CruiseSteps):
                     break
                 ML.cell_attempt_no_path_from_thread(k)
             # A cruise that ended for an exception (not arrived, no hand-off, no block that
-            # leaves the cell): the attempt goes on with a new cruise from where the robot is,
+            # leaves the goal): the attempt goes on with a new cruise from where the robot is,
             # the start in the planning thread again. A fall (the robot gets up and backs
             # away), blocked on the spot, no progress towards the goal, low battery, or
             # MAX_CRUISE_RESTARTS in a row without progress: the attempt ends.
@@ -100,7 +95,7 @@ class CellAttempt(ScanSteps, CruiseSteps):
                 why = getattr(self, 'cruise_end_reason', None) or "the cruise ended"
                 if why.startswith('fall'):
                     # The robot gets up, backs away along the way it came, and the attempt
-                    # ends (a failure of the cell).
+                    # ends (a failure of the goal).
                     motion.check_and_recover_fall(self.robot_state_client, self.command_client,
                                                   self.global_grid.global_occupancy_map, "during the cruise")
                     recovery.retreat_along_traveled_path(self.env, self.robot_state_client, self.command_client,
@@ -111,15 +106,15 @@ class CellAttempt(ScanSteps, CruiseSteps):
                     # Every goal needs a way the robot cannot take from where it stands: a new
                     # cruise from here would find the same.
                     self.env._attempt_fail_why = f"cruise ended {why}"
-                    ML.cell_attempt_failed_cell_retried_later(self)
+                    ML.cell_attempt_failed(self)
                     return False
                 if why.startswith(attempt_cruise.NO_PROGRESS):
                     # The cruise replanned all along: a new one from here would do the same.
                     self.env._attempt_fail_why = f"cruise ended: {why}"
-                    ML.cell_attempt_failed_goal(self)
+                    ML.cell_attempt_failed(self)
                     return False
                 if battery_return_due():
-                    ML.cell_attempt_battery_interrupting_attempt_cell_low(self)
+                    ML.cell_attempt_battery(self)
                     return False
                 # Counted in a row without progress: a cruise that got closer to its goal,
                 # arrived or handed off starts the count again.
@@ -127,7 +122,7 @@ class CellAttempt(ScanSteps, CruiseSteps):
                 if restarts > MAX_CRUISE_RESTARTS:
                     self.env._attempt_fail_why = (f"{MAX_CRUISE_RESTARTS} cruises in a row ended early "
                                                   f"without progress (the last: {why})")
-                    ML.cell_attempt_failed_cell_retried_later(self)
+                    ML.cell_attempt_failed(self)
                     return False
                 MISSION_STATS['cruise_restarts'] = MISSION_STATS.get('cruise_restarts', 0) + 1
                 ML.cell_attempt_cruise_ended_new_cruise(why, restarts, MAX_CRUISE_RESTARTS)
@@ -140,18 +135,17 @@ class CellAttempt(ScanSteps, CruiseSteps):
                 return self._finish()
             if started is None and not self.path_waypoints:
                 # Not "unreachable now": that is a fact of the graph, this may be a slow or
-                # stuck computer. A failure of the cell (retried later, set aside after
-                # cell_rules.MAX_FAILURES), with its cause.
+                # stuck computer. A failure of the goal, with its cause.
                 self.loop_iter = 0
                 why = getattr(self, 'start_failure_reason', None) or "the planning thread gave no path"
                 self.env._attempt_fail_why = f"start in the planning thread failed: {why}"
                 MISSION_STATS.setdefault('start_failures', []).append(
-                    dict(cell=[self.target_row, self.target_col], reason=why))
+                    dict(goal=[self.target_x, self.target_y], reason=why))
                 ML.cell_attempt_no_start_from_thread(self, why)
                 return False
             if started is None:
                 # The first plan did not allow to start, and no other goal did in time
-                # (attempt_cruise._first_plan: a block at once): the cell left for later.
+                # (attempt_cruise._first_plan: a block at once): the goal fails.
                 self.env._attempt_fail_why = (f"no start in cruise: "
                                               f"{getattr(self, 'start_failure_reason', None) or 'no plan'}")
                 ML.cell_attempt_failed(self)
@@ -168,7 +162,7 @@ class CellAttempt(ScanSteps, CruiseSteps):
         """Attempt start in the planning thread: what stays in the main thread before the planner starts -- get up if
         fallen (and leave the spot of the fall), global maps created if this is the first attempt."""
         self.mobility_kwargs = self.mobility_kwargs or {}
-        ML.cell_attempt_attempt_trying_enter_cell_current(self)
+        ML.cell_attempt_start(self)
         if motion.check_and_recover_fall(self.robot_state_client, self.command_client,
                                          self.global_grid.global_occupancy_map, "at the start of the attempt") is not None:
             recovery.retreat_along_traveled_path(self.env, self.robot_state_client, self.command_client,
@@ -208,12 +202,11 @@ class CellAttempt(ScanSteps, CruiseSteps):
         return bool(np.hypot(self.robot_x - self.target_x, self.robot_y - self.target_y) <= P.GOAL_REACHED_TOLERANCE_M)
 
 
-def attempt_enter_cell_from_position(local_grid, global_grid, robot_state_client, command_client,
-                                     env, target_row, target_col, goal_xy, sampler, prm_graph, mission_folder=None,
-                                     iteration=0,
-                                     recordingInterface=None, verification_tracker=None, mobility_kwargs=None):
-    """One attempt on the goal point goal_xy, in cell (target_row, target_col): see CellAttempt."""
+def attempt_goal_from_position(local_grid, global_grid, robot_state_client, command_client,
+                               env, goal_xy, prm_graph, mission_folder=None, iteration=0,
+                               recordingInterface=None, verification_tracker=None, mobility_kwargs=None):
+    """One attempt on the goal point goal_xy: see CellAttempt."""
     return CellAttempt(local_grid, global_grid, robot_state_client, command_client,
-                          env, target_row, target_col, goal_xy, sampler, prm_graph, mission_folder,
-                          iteration, recordingInterface, verification_tracker,
-                          mobility_kwargs).run()
+                       env, goal_xy, prm_graph, mission_folder,
+                       iteration, recordingInterface, verification_tracker,
+                       mobility_kwargs).run()

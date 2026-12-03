@@ -77,8 +77,8 @@ from spot_explorer.robot import connection
 # The real frontier tracker, before run() patches it (test_cruise reads it at import).
 _REAL_AVT = safe_frontier.ArcVerificationTracker
 
-CELL = 3.0
-ROWS, COLS = 3, 3
+# The mission area: 9 x 9 m, the robot 1 m inside its back and right borders (area.py).
+LENGTH, WIDTH = 9.0, 9.0
 START = (1.5, 1.5, 0.0)
 _CLOSED_22 = [(6.1, 9.0, 6.0, 6.2), (6.1, 6.3, 6.0, 9.0), (8.8, 9.0, 6.0, 9.0), (6.1, 9.0, 8.8, 9.0)]
 WORLDS = {
@@ -423,13 +423,12 @@ def run(walls=None, name='MISSION', fiducial=None, stuck_wp0_m=None, wp0_offset_
     spot_grid.LocalGrid = lambda r: T.FakeLocalGrid()
     safe_frontier.ArcVerificationTracker = tracker_factory
     attempt_cruise.BodyTiltRecorder = records.BodyTiltRecorder = _NoTilt
-    config.MISSION_GRAPH_SAMPLING = 'lattice'
 
     root = tempfile.mkdtemp(prefix="fake_mission_", dir=RUN_DIR)
     mission_run.DATA_ROOT = root                                    # data folders here
     argv = sys.argv
-    sys.argv = ["run_mission.py", "--rows", str(ROWS), "--cols", str(COLS), "--cell", str(CELL),
-                "--graph", "lattice", "--spacing", "0.5"] + list(extra_args)
+    sys.argv = ["run_mission.py", "--length", str(LENGTH), "--width", str(WIDTH),
+                "--density", "4", "--seed", "1"] + list(extra_args)
     t0 = time.time()
     out = io.StringIO()
     try:
@@ -675,14 +674,14 @@ def _check_seen_before_moving():
     rank = {cell: i for i, cell in enumerate(m.path)}
     open_cells = sorted([(1, 1), (0, 3), (1, 0)], key=lambda rc: rank[rc])
     T.ROBOT = T.Robot(2.3, 1.7, 0.0)              # inside (1,1), 0.3 m from its border
-    fake_seen = cells.goal_seen_fraction
-    cells.goal_seen_fraction = T.REAL_GOAL_SEEN_FRACTION
+    fake_seen = attempt_common.goal_seen_fraction
+    attempt_common.goal_seen_fraction = T.REAL_GOAL_SEEN_FRACTION
     try:
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             n = m._close_seen_cells(lambda: [rc for rc in open_cells if env.map[rc[0]][rc[1]] == 0])
     finally:
-        cells.goal_seen_fraction = fake_seen
+        attempt_common.goal_seen_fraction = fake_seen
     log = out.getvalue()
     check(n == 2 and env.map[1][1] == 1 and env.map[0][3] == 1 and env.map[1][0] == 0,
           f"(1,1) and (0,3) visited without moving, (1,0) half seen still to do (closed {n})")

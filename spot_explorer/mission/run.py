@@ -1,5 +1,4 @@
 """Mission start-up and shutdown, emergency shutdown, command line (see run_mission.py)."""
-import math
 import os
 import sys
 import time
@@ -23,7 +22,7 @@ from spot_explorer.perception import global_maps
 from spot_explorer.perception import slopes
 from spot_explorer.perception import spot_grid
 from spot_explorer.robot import connection
-from spot_explorer.mission import cells
+from spot_explorer.mission import area
 from spot_explorer.planning import safe_frontier
 from spot_explorer.robot import battery
 from spot_explorer.robot import photos
@@ -116,73 +115,18 @@ def _mission_folders():
 GOAL_MODES = {'serpentine': serpentine.SerpentineMission, 'frontier': frontier.FrontierMission}
 
 
-def _grid_size(options, verbose=True):
-    """Rows, columns and cell side of the mission grid, and where they come from.
-
-    Default P.MISSION_GRID_ROWS x P.MISSION_GRID_COLS cells of P.MISSION_CELL_SIZE_M. They
-    can be changed without touching the code, in order of precedence:
-      1. arguments:  python3 run_mission.py --length 14 --width 10 (metres: ahead of the robot and
-                     to its left; the cells of --cell m, as many as cover them), or --rows/--cols
-      2. variable:   SPOT_MISSION_GRID="rows,cols,cell_side"   e.g. "2,3,3"
-    """
-    grid_rows, grid_cols, grid_cell = P.MISSION_GRID_ROWS, P.MISSION_GRID_COLS, P.MISSION_CELL_SIZE_M
-    _grid_source = "config.MISSION_GRID_*"
-    _env_grid = os.environ.get("SPOT_MISSION_GRID", "").strip()
-    if _env_grid:
-        try:
-            _r, _c, _cs = _env_grid.split(",")
-            grid_rows, grid_cols, grid_cell = int(_r), int(_c), float(_cs)
-            _grid_source = f"SPOT_MISSION_GRID='{_env_grid}'"
-        except ValueError:              # not three comma-separated numbers
-            if verbose:
-                ML.grid_env_invalid(_env_grid, grid_rows, grid_cols, grid_cell)
-    _cli = (getattr(options, 'grid_rows', None), getattr(options, 'grid_cols', None),
-            getattr(options, 'grid_cell', None))
-    if any(v is not None for v in _cli):
-        grid_rows = int(_cli[0]) if _cli[0] is not None else grid_rows
-        grid_cols = int(_cli[1]) if _cli[1] is not None else grid_cols
-        grid_cell = float(_cli[2]) if _cli[2] is not None else grid_cell
-        _grid_source = "arguments --rows/--cols/--cell"
-    length, width = getattr(options, 'length_m', None), getattr(options, 'width_m', None)
-    if length is not None or width is not None:
-        # The area in metres; while the cells exist, the cells that cover it (rounded up).
-        grid_cols = math.ceil(length / grid_cell - 1e-9) if length is not None else grid_cols
-        grid_rows = math.ceil(width / grid_cell - 1e-9) if width is not None else grid_rows
-        _grid_source = (f"arguments --length/--width: {grid_cols * grid_cell:g} m ahead x {grid_rows * grid_cell:g} m "
-                        f"to the left, the asked "
-                        + " x ".join(f"{v:g} m" if v is not None else "default" for v in (length, width))
-                        + " rounded up to whole cells")
-    return grid_rows, grid_cols, grid_cell, _grid_source
-
-
-def _start_cell(options, rows, cols):
-    """The starting cell (see P.MISSION_START_POSITION, argument --start) and where it comes
-    from. ValueError if it is not valid for a rows x cols grid."""
-    pos = getattr(options, 'start_position', None)
-    source = "argument --start" if pos is not None else "config.MISSION_START_POSITION"
-    if pos is None:
-        pos = P.MISSION_START_POSITION
-    return cells.start_cell_for(pos, rows, cols), source
-
-
-def _mission_grid(options):
-    """The mission grid: EnvironmentMap with columns ahead and rows to the left, and the
-    robot's starting cell (see _grid_size and _start_cell)."""
-    grid_rows, grid_cols, grid_cell, _grid_source = _grid_size(options)
-    ML.mission_grid(grid_rows, grid_cols, grid_cell, _grid_source)
-    # Already checked in main() before connecting to the robot.
-    start_cell, _pos_source = _start_cell(options, grid_rows, grid_cols)
-    _name = cells.describe_start_cell(start_cell, grid_rows, grid_cols)
-    r0, c0 = start_cell
-    # Extent of the grid around the robot: ahead/behind, left/right.
-    _ahead, _behind = (grid_cols - 1 - c0 + 0.5) * grid_cell, (c0 + 0.5) * grid_cell
-    _left, _right = (grid_rows - 1 - r0 + 0.5) * grid_cell, (r0 + 0.5) * grid_cell
-    ML.mission_start_cell(r0, c0, _name, _ahead, _behind, _left, _right, _pos_source)
-    # test_replay reads the [CONFIG] Graph line (see missionLog.mission_lattice_and_graph).
-    ML.mission_lattice_and_graph()
-    env = cells.EnvironmentMap(rows=grid_rows, cols=grid_cols, cell_size=grid_cell)
-    env.start_cell = env.current_cell = start_cell   # set_origin confirms it with the pose
-    return env
+def _mission_area(options):
+    """The mission area (area.MissionArea): --length/--width and --start, else config.
+    ValueError if not valid."""
+    length = getattr(options, 'length_m', None)
+    width = getattr(options, 'width_m', None)
+    start = getattr(options, 'start_position', None)
+    source = ", ".join(f"{what} from {'the arguments' if v is not None else 'config'}"
+                       for what, v in (("length", length), ("width", width), ("start", start)))
+    env = area.MissionArea.for_start(P.MISSION_LENGTH_M if length is None else length,
+                                     P.MISSION_WIDTH_M if width is None else width,
+                                     P.MISSION_START_POSITION if start is None else start)
+    return env, source
 
 
 def _close_mission(robot, robot_state_client, command_client, recordingInterface):
@@ -249,8 +193,7 @@ def _close_mission(robot, robot_state_client, command_client, recordingInterface
 
 
 def easy_walk(options):
-    """The whole mission: robot and GraphNav start-up, graph, cell-by-cell exploration
-    (Mission), final scan, summary, return to the start and power-off."""
+    """The whole mission: robot and GraphNav start-up, graph, exploration (Mission), final scan, summary, return to the start and power-off."""
     robot, lease_client, robot_state_client, client_metadata = connection.setLogInfo(options)
     if getattr(options, 'no_estop', False):
         estop = None
@@ -315,9 +258,11 @@ def easy_walk(options):
             else:
                 ML.no_starting_fiducial()
 
-            env = _mission_grid(options)
-            start_row, start_col = env.start_cell
-            recordingInterface.create_default_waypoint(cell_row=start_row, cell_col=start_col)
+            env, _area_source = _mission_area(options)
+            ML.mission_area(env, _area_source)
+            # test_replay reads the [CONFIG] Graph line (see missionLog.mission_graph_config).
+            ML.mission_graph_config()
+            recordingInterface.create_default_waypoint()
             if fiducials:
                 recordingInterface.initialize_with_fiducial(robot_state_client, fiducials[0]['id'])
 
@@ -333,17 +278,18 @@ def easy_walk(options):
             #   )
             mobility_kwargs = {}
 
-            # --- Starting pose, before building the graph: the lattice is relative to it ---
+            # --- Starting pose, before building the graph: the area is fixed on it ---
             x_boot, y_boot, z_boot, quat_boot = connection.getPosition(robot_state_client)
             yaw_boot = connection.yaw_of(quat_boot)
-            env.set_origin(x_boot, y_boot, yaw_boot, start_row=start_row, start_col=start_col)
+            env.set_origin(x_boot, y_boot, yaw_boot)
+            ML.mission_area_origin(env)
             set_mission_z0(robot_state_client, z_boot)
 
-            # PRM nodes: the mission graph (see mission_prm.build_mission_prm). The power-on
-            # point and the cell centres are graph nodes, with both methods. The EDGES are not
+            # PRM nodes: the mission graph (see mission_prm.build_mission_prm). The points of the
+            # area (the power-on point is one of them) are graph nodes. The EDGES are not
             # created here: there is no terrain or occupancy data yet. CellAttempt creates them
             # at the first scan (see mission_prm.rebuild_prm_edges).
-            prm, gb_sampler, mission_lattice = mission_prm.build_mission_prm(env)
+            prm = mission_prm.build_mission_prm(env)
             MISSION_CTX['prm'] = prm  # for the end-of-mission summary (even if interrupted)
 
             verification_tracker = safe_frontier.ArcVerificationTracker(robot)
@@ -355,16 +301,13 @@ def easy_walk(options):
             mission_class = GOAL_MODES[P.MISSION_GOALS]
             ML.run_config_goals()
             mission = mission_class(robot_state_client, command_client, recordingInterface, local_grid,
-                                    global_grid, env, prm, gb_sampler, verification_tracker,
+                                    global_grid, env, prm, verification_tracker,
                                     mission_folder, mobility_kwargs)
             mission.explore()
 
-            env.print_map()
             if attempt_common.battery_low():
                 ML.battery_low_closure()
-            x_final, y_final, _, _ = connection.getPosition(robot_state_client)
-            final_row, final_col = env.get_cell_from_world(x_final, y_final)
-            recordingInterface.create_default_waypoint(cell_row=final_row, cell_col=final_col)
+            recordingInterface.create_default_waypoint()
 
             mission.final_scan()
 
@@ -387,25 +330,17 @@ def easy_walk(options):
 def _parse_args(argv=None):
     """
     Command-line arguments. All optional: without arguments the mission uses the values
-    of config.py (MISSION_GRID_ROWS, MISSION_GRID_COLS, MISSION_CELL_SIZE_M,
-    MISSION_LATTICE_SPACING_M, MISSION_LATTICE_RINGS, MISSION_GRAPH_SAMPLING...).
+    of config.py (MISSION_LENGTH_M, MISSION_WIDTH_M, MISSION_START_POSITION, MISSION_GOALS,
+    MISSION_RANDOM_*...).
     """
     p = argparse.ArgumentParser(description="Autonomous exploration mission with Spot")
     p.add_argument('--length', type=float, default=None, metavar='M',
-                   help="length of the mission area in m, ahead of the robot at power-on "
-                        f"(default {P.MISSION_GRID_COLS} x {P.MISSION_CELL_SIZE_M:g} m)")
+                   help=f"length of the mission area in m, ahead of the robot at power-on (default {P.MISSION_LENGTH_M:g})")
     p.add_argument('--width', type=float, default=None, metavar='M',
-                   help="width of the mission area in m, to the robot's left at power-on "
-                        f"(default {P.MISSION_GRID_ROWS} x {P.MISSION_CELL_SIZE_M:g} m)")
-    p.add_argument('--rows', type=int, default=None,
-                   help=f"rows of cells, to the robot's left (default {P.MISSION_GRID_ROWS})")
-    p.add_argument('--cols', type=int, default=None,
-                   help=f"columns of cells, ahead of the robot (default {P.MISSION_GRID_COLS})")
-    p.add_argument('--cell', type=float, default=None,
-                   help=f"cell side in m (default {P.MISSION_CELL_SIZE_M:g})")
+                   help=f"width of the mission area in m, to the robot's left at power-on (default {P.MISSION_WIDTH_M:g})")
     p.add_argument('--start', default=None,
-                   help=f"starting cell of the robot in the grid: {', '.join(cells.START_POSITIONS)}, "
-                        f"or 'row,column' (default {P.MISSION_START_POSITION})")
+                   help=f"where the robot stands in the area: {', '.join(area.START_POSITIONS)} "
+                        f"(default {P.MISSION_START_POSITION})")
     p.add_argument('--goals', choices=tuple(GOAL_MODES), default=None,
                    help=f"where the goals come from: the points of a serpentine over the area with "
                         f"something left to see, or the cheapest frontier node (default {P.MISSION_GOALS})")
@@ -415,14 +350,6 @@ def _parse_args(argv=None):
     p.add_argument('--plan-period', type=float, default=None, metavar='S',
                    help="seconds between two planning cycles (scan + plan) while walking "
                         f"(default {planning_cycle.PLAN_PERIOD_S:g}); the stop for no new plan follows it")
-    p.add_argument('--spacing', type=float, default=None,
-                   help=f"spacing between lattice nodes in m, rounded to cell/n; the edges "
-                        f"stay >= {P.PRM_MIN_EDGE_M:g} m (default {P.MISSION_LATTICE_SPACING_M}; "
-                        f"0 = suggested)")
-    p.add_argument('--rings', default=None,
-                   help=f"rings of linked neighbours, or 'all' (default {P.MISSION_LATTICE_RINGS})")
-    p.add_argument('--graph', choices=graph_nodes.GRAPH_SAMPLINGS, default=None,
-                   help=f"how the nodes are generated (default {P.MISSION_GRAPH_SAMPLING})")
     p.add_argument('--distribution', choices=graph_nodes.RANDOM_DISTRIBUTIONS, default=None,
                    help=f"random nodes: distribution (default {P.MISSION_RANDOM_DISTRIBUTION})")
     p.add_argument('--density', type=float, default=None,
@@ -445,18 +372,11 @@ def _parse_args(argv=None):
                    help="do not register our software E-Stop: the one of the tablet stays. On the CORE "
                         "I/O our keepalive runs on board and would never expire when the WiFi drops")
     a = p.parse_args(argv)
-    if a.rows is not None and a.rows < 1 or a.cols is not None and a.cols < 1:
-        p.error("--rows and --cols must be at least 1")
-    if a.cell is not None and a.cell <= 0:
-        p.error("--cell must be positive")
-    if (a.length is not None or a.width is not None) and (a.rows is not None or a.cols is not None):
-        p.error("give the area either in metres (--length/--width) or in cells (--rows/--cols)")
     if a.length is not None and a.length <= 0 or a.width is not None and a.width <= 0:
         p.error("--length and --width must be positive")
     if a.start is not None:
         try:
-            # Only the form here; main() checks that the cell is inside the grid.
-            cells.start_cell_for(a.start, 10 ** 6, 10 ** 6)
+            area.start_name(a.start)
         except ValueError as e:
             p.error(f"--start: {e}")
     if a.density is not None and a.density <= 0:
@@ -470,8 +390,6 @@ def _parse_args(argv=None):
 
 def main():
     args = _parse_args()
-    if args.graph is not None:
-        P.MISSION_GRAPH_SAMPLING = args.graph
     if args.distribution is not None:
         P.MISSION_RANDOM_DISTRIBUTION = args.distribution
     if args.density is not None:
@@ -482,16 +400,8 @@ def main():
         P.PRM_MIN_EDGE_M = float(args.min_edge)
     if args.max_edge is not None:
         P.PRM_MAX_EDGE_M = float(args.max_edge)
-    if args.spacing is not None:
-        P.MISSION_LATTICE_SPACING_M = None if args.spacing <= 0 else float(args.spacing)
-    if args.rings is not None:
-        P.MISSION_LATTICE_RINGS = (None if str(args.rings).lower() in ('none', 'tutti', 'all', '-1')
-                                 else int(args.rings))
 
     options = SimpleNamespace()
-    options.grid_rows = args.rows
-    options.grid_cols = args.cols
-    options.grid_cell = args.cell
     options.length_m, options.width_m = args.length, args.width
     options.start_position = args.start
     if args.goals is not None:
@@ -504,12 +414,11 @@ def main():
         if args.plan_period <= 0:
             sys.exit("--plan-period must be more than 0")
         planning_cycle.PLAN_PERIOD_S = args.plan_period
-    # The start is checked here, before connecting to the robot.
-    _rows, _cols, _cell, _src = _grid_size(options, verbose=False)
+    # The area is checked here, before connecting to the robot.
     try:
-        _start_cell(options, _rows, _cols)
+        _mission_area(options)
     except ValueError as e:
-        ML.run_config_grid_not_valid(e, _rows, _cols, _src)
+        ML.run_config_area_not_valid(e)
         sys.exit(2)
     options.name = "easyWalk"
     options.hostname = args.hostname

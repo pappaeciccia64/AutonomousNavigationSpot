@@ -32,11 +32,7 @@ LOG_ENABLED = {
     'BACKOFF': True,
     'BATTERY': True,
     'BLOCK': True,
-    'BLOCKED': True,
     'BREADCRUMB': True,
-    'CELL': True,
-    'CELL FRONTIER': True,
-    'CELL RULES': True,
     'CLOSURE': True,
     'CONE': True,
     'CONFIG': True,
@@ -193,38 +189,27 @@ def print_configuration():
           f"the goal source gives the next one")
 
 
-def grid_env_invalid(env_grid, rows, cols, cell):
-    """SPOT_MISSION_GRID cannot be read: the values in use are these."""
-    log('CONFIG', f"SPOT_MISSION_GRID='{env_grid}' not valid (expected 'rows,cols,side'): "
-                  f"using {rows},{cols},{cell:g}.")
+def mission_area(env, source):
+    """The mission area and where the robot stands in it."""
+    log('CONFIG', f"Mission area: {env.describe()} ({source})")
 
 
-def mission_grid(rows, cols, cell, source):
-    """Size of the mission grid and where it comes from."""
-    log('CONFIG', f"Mission grid: {rows} x {cols} cells of {cell:.1f} m "
-                  f"({rows * cell:.0f} m x {cols * cell:.0f} m; source: {source})")
+def mission_area_origin(env):
+    """The area fixed on the robot pose at power-on."""
+    import numpy as np
+    log('CONFIG', f"Mission area fixed on the robot at power-on: ({env.origin_x:.2f}, {env.origin_y:.2f}), "
+                  f"heading {np.rad2deg(env.origin_yaw):.1f} deg; corners "
+                  + " ".join(f"({x:.1f}, {y:.1f})" for x, y in env.corners()))
 
 
-def mission_start_cell(r0, c0, name, ahead, behind, left, right, source):
-    """Starting cell and extent of the grid around the robot."""
-    log('CONFIG', f"Start: cell ({r0},{c0}){' ' + name if name else ''}; from the robot the grid "
-                  f"goes {ahead:.1f} m ahead, {behind:.1f} m behind, {left:.1f} m to the left, "
-                  f"{right:.1f} m to the right (source: {source})")
-
-
-def mission_lattice_and_graph():
-    """Lattice and graph of the mission (the test_replay reads the Graph line)."""
+def mission_graph_config():
+    """The graph of the mission (the test_replay reads the Graph line: method and edges here;
+    distribution, density and seed from the [GRAPH] Random nodes line, written when the graph is
+    built)."""
     from spot_explorer import config as P
-    log('CONFIG', f"Lattice: requested spacing "
-                  f"{'suggested' if P.MISSION_LATTICE_SPACING_M is None else '%.3f m' % P.MISSION_LATTICE_SPACING_M}, "
-                  f"rings {P.MISSION_LATTICE_RINGS if P.MISSION_LATTICE_RINGS is not None else 'all'}")
-    # test_replay reads method and edges from this line; distribution, density and seed from
-    # the [GRAPH] Random nodes line, written when the graph is built.
-    log('CONFIG', f"Graph: nodes {P.MISSION_GRAPH_SAMPLING}"
-                  + (f" ({P.MISSION_RANDOM_DISTRIBUTION}, {P.MISSION_RANDOM_DENSITY:g} nodes/m2, seed "
-                     f"{'random' if P.MISSION_RANDOM_SEED is None else P.MISSION_RANDOM_SEED})"
-                     if P.MISSION_GRAPH_SAMPLING == 'random' else "")
-                  + f"; edges from {P.PRM_MIN_EDGE_M:g} to {P.PRM_MAX_EDGE_M:g} m")
+    log('CONFIG', f"Graph: nodes random ({P.MISSION_RANDOM_DISTRIBUTION}, {P.MISSION_RANDOM_DENSITY:g} nodes/m2, "
+                  f"seed {'random' if P.MISSION_RANDOM_SEED is None else P.MISSION_RANDOM_SEED}); "
+                  f"edges from {P.PRM_MIN_EDGE_M:g} to {P.PRM_MAX_EDGE_M:g} m")
 
 
 # =========================================================================================
@@ -616,12 +601,10 @@ def map_recording_localization_state_localization_state_readable(e):
         print(f"\n[LOCALIZATION STATE] ✗ Localization state not readable: {describe(e)}")
 
 
-def map_recording_waypoint_created_yaw_deg_cell(new_name, x, y, yaw, cell_row, cell_col):
+def map_recording_waypoint_created(new_name, x, y, yaw):
     if enabled('WAYPOINT'):
         import numpy as np
-        print(f"[WAYPOINT] {new_name} created at ({x:.2f}, {y:.2f}), yaw {np.degrees(yaw):.0f} deg"
-              + (f", cell ({cell_row},{cell_col})" if cell_row is not None and cell_col is not None else "")
-              + ".")
+        print(f"[WAYPOINT] {new_name} created at ({x:.2f}, {y:.2f}), yaw {np.degrees(yaw):.0f} deg.")
 
 
 def map_recording_waypoint_created_status(new_name, resp):
@@ -711,9 +694,6 @@ def map_recording_map_download_edge_snapshots(num_edge_snapshots_downloaded, num
         print(f'[MAP DOWNLOAD] Edge snapshots: {num_edge_snapshots_downloaded} of {num_to_download}.')
 
 
-def map_recording_waypoints_manual_waypoints_their_cell(waypoints_by_cell):
-    if enabled('WAYPOINTS'):
-        print(f"[WAYPOINTS] {len(waypoints_by_cell)} manual waypoints with their cell")
 
 
 def map_recording_breadcrumb_position_readable(e):
@@ -914,9 +894,9 @@ def cruise_no_start_in_cruise(why):
         print(f"[CRUISE] The attempt does not start in cruise ({why}).")
 
 
-def cruise_turn_on_spot_towards_next_cell(dyaw, back):
+def cruise_turn_on_spot_towards_next_goal(dyaw, back):
     if enabled('CRUISE'):
-        print(f"[CRUISE] {dyaw:+.0f} deg to turn towards the next cell: on the spot inside the new "
+        print(f"[CRUISE] {dyaw:+.0f} deg to turn towards the next goal: on the spot inside the new "
               f"command, without stopping first" + (" (then tail first)" if back else "") + ".")
 
 
@@ -962,13 +942,13 @@ def cruise_stall_give_up(self, CRUISE_STALL_M):
         print(f"[STALL] {self.cruise_stalls} cruises in a row of less than "
               f"{CRUISE_STALL_M:.2f} m towards ({self.target_x:.2f}, {self.target_y:.2f}): "
               f"the way confirmed at the start is not one the cruise can walk. I give up "
-              f"entering ({self.target_row},{self.target_col}) from here.")
+              f"the goal from here.")
 
 
-def cruise_no_path_to_cell(self):
+def cruise_no_path_to_goal(self):
     if enabled('CRUISE'):
-        print(f"[CRUISE] Attempt on cell ({self.target_row},{self.target_col}) ended: no path in "
-              f"the graph to any goal of the cell from here.")
+        print(f"[CRUISE] Attempt on the goal ({self.target_x:.2f}, {self.target_y:.2f}) ended: no path "
+              f"in the graph to it from here.")
 
 
 def cruise_blocked_on_spot(BLOCKED_ON_SPOT, BLOCK_STILL_MAX, BLOCK_STILL_M, why):
@@ -999,7 +979,7 @@ def cruise_plan(f, plan, note, ahead, r):
               # how long the plan waited before the main thread read it
               + (f", read after {1000 * (time.time() - plan['time']):.0f} ms" if plan.get('time') else "")
               + f", robot at {100 * r['deviation']:.0f} cm from the line"
-              + (f", goal area seen {100 * plan['cell_seen']:.0f}%" if plan.get('cell_seen') is not None else "")
+              + (f", goal area seen {100 * plan['goal_seen']:.0f}%" if plan.get('goal_seen') is not None else "")
               # The terrain the gait is chosen from (first GAIT_LOOKAHEAD_M of the confirmed
               # stretch): worst slope (90th percentile of the plane, along or across) and
               # roughness -- to compare with the ground under the feet (gpe, trajectory.csv).
@@ -1010,15 +990,15 @@ def cruise_plan(f, plan, note, ahead, r):
                  if plan.get('edges') else ""))
 
 
-def cruise_goal_left_rotation_not_clear(gx, gy, row, col):
+def cruise_goal_left_rotation_not_clear(gx, gy):
     if enabled('TARGET'):
-        print(f"[TARGET] Goal ({gx:.2f}, {gy:.2f}) of cell ({row},{col}) left for this attempt "
+        print(f"[TARGET] Goal ({gx:.2f}, {gy:.2f}) left for this attempt "
               f"(not excluded for the mission: the rotation is not clear where the robot is).")
 
 
-def cruise_next_cell_prepared(what, nxt, sw):
+def cruise_next_goal_prepared(what, sw):
     if enabled('CRUISE'):
-        print(f"[CRUISE] {what}: next cell ({nxt[0]},{nxt[1]}), goal ({sw['goal'][0]:.2f}, {sw['goal'][1]:.2f}), "
+        print(f"[CRUISE] {what}: next goal ({sw['goal'][0]:.2f}, {sw['goal'][1]:.2f}), "
               f"{sw['n_nodes']} nodes, prepared in the planning thread in {sw['prep_s']:.2f} s.")
 
 
@@ -1084,9 +1064,9 @@ def attempt_scan_graph_disconnected_robot_start_coordinates(self):
         print(f" -> Robot start coordinates: ({self.robot_x:.2f}, {self.robot_y:.2f})")
 
 
-def attempt_scan_graph_disconnected_cell_target_coordinates(self):
+def attempt_scan_graph_disconnected_goal_coordinates(self):
     if enabled('GRAPH DISCONNECTED'):
-        print(f" -> Cell target coordinates: ({self.target_x:.2f}, {self.target_y:.2f})")
+        print(f" -> Goal coordinates: ({self.target_x:.2f}, {self.target_y:.2f})")
 
 
 def attempt_scan_edges_edges_out_graph_because(n_live, prm):
@@ -1116,21 +1096,21 @@ def attempt_scan_no_path_to_goal(self):
 # mission/cell_attempt.py 
 # =========================================================================================
 
-def cell_attempt_attempt_trying_enter_cell_current(self):
+def cell_attempt_start(self):
     if enabled('ATTEMPT'):
-        print(f"\n[ATTEMPT] Trying to enter cell ({self.target_row},{self.target_col}) from the current position "
-              f"(start in the planning thread)...")
+        print(f"\n[ATTEMPT] Towards the goal ({self.target_x:.2f}, {self.target_y:.2f}) from the current "
+              f"position (start in the planning thread)...")
 
 
-def cell_attempt_battery_interrupting_attempt_cell_low(self):
+def cell_attempt_battery(self):
     if enabled('BATTERY'):
-        print(f"[BATTERY] Interrupting the attempt on cell ({self.target_row},"
-              f"{self.target_col}) for the low-battery return.")
+        print(f"[BATTERY] Interrupting the attempt on the goal ({self.target_x:.2f}, {self.target_y:.2f}) "
+              f"for the low-battery return.")
 
 
 def cell_attempt_failed(self):
     if enabled('ATTEMPT'):
-        print(f"[ATTEMPT] Cell ({self.target_row},{self.target_col}): {self.env._attempt_fail_why}.")
+        print(f"[ATTEMPT] Goal ({self.target_x:.2f}, {self.target_y:.2f}): {self.env._attempt_fail_why}.")
 
 
 def cell_attempt_no_path_from_thread(k):
@@ -1140,16 +1120,8 @@ def cell_attempt_no_path_from_thread(k):
               f"(try {k + 1} of {attempt_cruise.START_TRIES}).")
 
 
-def cell_attempt_failed_cell_retried_later(self):
-    if enabled('ATTEMPT'):
-        print(f"[ATTEMPT] Cell ({self.target_row},{self.target_col}): "
-              f"{self.env._attempt_fail_why}: a failure of the cell, retried later.")
 
 
-def cell_attempt_failed_goal(self):
-    if enabled('ATTEMPT'):
-        print(f"[ATTEMPT] Cell ({self.target_row},{self.target_col}): "
-              f"{self.env._attempt_fail_why}: a failure of the goal.")
 
 
 def cell_attempt_cruise_ended_new_cruise(why, restarts, MAX_CRUISE_RESTARTS):
@@ -1161,73 +1133,8 @@ def cell_attempt_cruise_ended_new_cruise(why, restarts, MAX_CRUISE_RESTARTS):
 def cell_attempt_no_start_from_thread(self, why):
     if enabled('ATTEMPT'):
         from spot_explorer.mission import attempt_cruise
-        print(f"[ATTEMPT] Cell ({self.target_row},{self.target_col}): no start from the planning thread "
-              f"after {attempt_cruise.START_TRIES} tries ({why}): a failure of the cell, retried later.")
-
-
-# =========================================================================================
-# mission/cells.py 
-# =========================================================================================
-
-def cells_visited_cell_marked_visited_value(row, col):
-    if enabled('VISITED'):
-        print(f"[VISITED] Cell ({row},{col}) marked as visited (value 1)")
-
-
-def cells_error_cannot_mark_cell_visited(row, col):
-    if enabled('ERROR'):
-        print(f"[ERROR] Cannot mark cell ({row},{col}) as visited: outside the grid")
-
-
-def cells_blocked_cell_marked_blocked_value(row, col):
-    if enabled('BLOCKED'):
-        print(f"[BLOCKED] Cell ({row},{col}) marked as blocked (value -1)")
-
-
-def cells_error_cannot_mark_cell_blocked(row, col):
-    if enabled('ERROR'):
-        print(f"[ERROR] Cannot mark cell ({row},{col}) as blocked: outside the grid")
-
-
-def cells_ok_origin_set_world_coordinates(x, y):
-    if enabled('OK'):
-        print(f"[OK] Origin set at world coordinates ({x:.2f}, {y:.2f})")
-
-
-def cells_ok_initial_orientation(yaw):
-    if enabled('OK'):
-        import numpy as np
-        print(f"[OK] Initial orientation: {np.rad2deg(yaw):.1f}°")
-
-
-def cells_ok_starting_cell_marked_visited(start_row, start_col):
-    if enabled('OK'):
-        print(f"[OK] Starting cell ({start_row}, {start_col}) marked as visited")
-
-
-def cells_info_robot_centre_grid_between(x, y, grid_x, grid_y):
-    if enabled('INFO'):
-        print(f"[INFO] Robot centre at ({x:.2f}, {y:.2f}) -> grid ({grid_x:.2f}, {grid_y:.2f}): between two cells or outside the grid")
-
-
-def cells_cell_map():
-    if enabled('OTHER'):
-        print("\n--- Cell map ---")
-
-
-def cells_line(row):
-    if enabled('OTHER'):
-        print(" ".join(str(cell) for cell in row))
-
-
-def cells_current_cell(self):
-    if enabled('OTHER'):
-        print(f"Current cell: {self.current_cell}")
-
-
-def cells_line_2():
-    if enabled('OTHER'):
-        print("-----------------------\n")
+        print(f"[ATTEMPT] Goal ({self.target_x:.2f}, {self.target_y:.2f}): no start from the planning thread "
+              f"after {attempt_cruise.START_TRIES} tries ({why}).")
 
 
 # =========================================================================================
@@ -1235,11 +1142,10 @@ def cells_line_2():
 # =========================================================================================
 
 
-def exploration_progress_end_exploration_cells_closed(closed, total, pct, visited, blocked, area_txt, time_txt, bat_txt, final):
+def exploration_progress(final, goals, area_txt, time_txt, bat_txt):
     if enabled('PROGRESS'):
-        print(f"[PROGRESS] {'End of exploration: ' if final else ''}{closed}/{total} cells closed "
-              f"({pct:.0f}%): {visited} visited, {blocked} blocked, {total - closed} to do | "
-              f"{area_txt}\n            {time_txt} | {bat_txt}")
+        print(f"[PROGRESS] {'End of exploration: ' if final else ''}goals done {goals} | {area_txt} | "
+              f"{time_txt} | {bat_txt}")
 
 
 def exploration_fall_got_up_after_move():
@@ -1262,9 +1168,9 @@ def exploration_final_scan_done_last_scan_global():
         print("[FINAL SCAN] Done: the last scan is in the global maps.")
 
 
-def exploration_visited_seen_from_outside(row, col, border):
+def exploration_goal_seen_from_afar(gx, gy, d):
     if enabled('VISITED'):
-        print(f"[VISITED] Cell ({row},{col}) seen from {-border:.1f} m outside: no GraphNav "
+        print(f"[VISITED] Goal ({gx:.2f}, {gy:.2f}) done with the robot {d:.1f} m from it: no GraphNav "
               f"waypoint of its own.")
 
 
@@ -1278,10 +1184,10 @@ def exploration_coverage(final, area, parts):
 # mission/frontier.py 
 # =========================================================================================
 
-def frontier_goal(end, gx, gy, row, col, dist, frontier_node, start_node, prm, front, fx, fy, beyond):
+def frontier_goal(end, gx, gy, dist, frontier_node, start_node, prm, front, fx, fy, beyond):
     if enabled('FRONTIER'):
         import numpy as np
-        print(f"[FRONTIER] Goal: node {end} at ({gx:.2f}, {gy:.2f}) in cell ({row},{col}), cost "
+        print(f"[FRONTIER] Goal: node {end} at ({gx:.2f}, {gy:.2f}), cost "
               f"{dist[frontier_node]:.2f} from " + (f"node {start_node} (where the robot is going)" if start_node is not None else "the robot") + f", {prm.route_distance(frontier_node):.2f} m from the route; "
               f"{len(front)} frontier nodes"
               + (f"; {float(np.hypot(gx - fx, gy - fy)):.2f} m beyond the frontier node {frontier_node} "
@@ -1307,9 +1213,9 @@ def frontier_end_exploration(tag, stat, why_end):
               f"{MISSION_STATS.get(f'{stat}_goals', 0)} goals ({MISSION_STATS.get(f'{stat}_goals_failed', 0)} failed).")
 
 
-def frontier_first_scan(tag, row, col):
+def frontier_first_scan(tag):
     if enabled(tag):
-        print(f"[{tag}] First scan: attempt on the cell of the robot ({row},{col}), goal on the robot.")
+        print(f"[{tag}] First scan: an attempt with the goal on the robot.")
 
 
 # =========================================================================================
@@ -1473,9 +1379,9 @@ def run_config_goals():
                  if P.MISSION_GOALS == 'frontier' and frontier.FRONTIER_BEYOND_M > 0 else ""))
 
 
-def run_config_grid_not_valid(e, _rows, _cols, _src):
+def run_config_area_not_valid(e):
     if enabled('CONFIG'):
-        print(f"[CONFIG] {e} (grid {_rows} x {_cols}, source: {_src}). Mission not started.")
+        print(f"[CONFIG] Mission area not valid: {e}. Mission not started.")
 
 
 # =========================================================================================
@@ -1503,8 +1409,8 @@ def summary_total_replans_replan_count():
         print(f"Total replans: {MISSION_STATS['replan_count']}")
 
 
-def summary_cruises_and_cells():
-    """The continuous motion and the cells: cruises, cells chosen and closed, attempt starts,
+def summary_cruises_and_goals():
+    """The continuous motion and the goals: cruises, goals done while walking, attempt starts,
     ends of the cruises, PRM nodes discarded and scan bundles."""
     if enabled('OTHER'):
         from spot_explorer.records import MISSION_STATS
@@ -1516,22 +1422,19 @@ def summary_cruises_and_cells():
               f"path from the robot (edge walked closed) {g('cruise_from_robot', 0)}, "
               f"edges closed by the frontier {g('cruise_edge_drops', 0)}, "
               f"plans skipped (more than 20 cm from the robot) {g('cruise_stale_plans', 0)}")
-        print(f"Cells: chosen near {g('cell_choices_near', 0)} / far (GraphNav) {g('cell_choices_far', 0)}; "
+        print(f"Goals: GraphNav trips {g('graphnav_trips', 0)}; "
               f"done while walking with the next one prepared in the planning thread {g('cruise_switches', 0)} "
-              f"(waits at the goal {g('cruise_switch_waits_at_goal', 0)}, next cell late beyond the wait "
+              f"(waits at the goal {g('cruise_switch_waits_at_goal', 0)}, next goal late beyond the wait "
               f"{g('cruise_switch_timeouts', 0)}), hand-offs to the next attempt {g('cruise_handoffs', 0)}; "
-              f"closed because seen: in cruise {g('cruise_seen_handoffs', 0)}, at the attempt start "
-              f"{g('cells_seen_only', 0)}, before moving {g('cells_seen_before_moving', 0)}"
-              + (f"; on the way {g('cells_on_the_way')}" if g('cells_on_the_way') else ""))
+              f"left because seen while walking {g('cruise_seen_handoffs', 0)}")
         print(f"Attempt starts from the planning thread: {g('thread_first_turns', 0)}, no start in cruise "
-              f"{g('thread_first_turn_fallbacks', 0)}, failed {len(g('start_failures', []))}; cell failures "
-              f"{g('cell_failures', 0)}, cruises that did not walk {g('cruise_stalls', 0)}; goals refused "
-              f"{g('goals_refused', 0)}")
+              f"{g('thread_first_turn_fallbacks', 0)}, failed {len(g('start_failures', []))}; "
+              f"cruises that did not walk {g('cruise_stalls', 0)}; goals refused {g('goals_refused', 0)}")
         exits = g('cruise_exits') or {}
         if exits:
             print("Ends of the cruises: " + ", ".join(f"{k} {v}" for k, v in sorted(exits.items(), key=lambda kv: -kv[1])))
         for f in g('start_failures', []):
-            print(f"Attempt start failed on cell ({f['cell'][0]},{f['cell'][1]}): {f['reason']}")
+            print(f"Attempt start failed on the goal ({f['goal'][0]:.2f}, {f['goal'][1]:.2f}): {f['reason']}")
         print(f"PRM nodes discarded as inside obstacles: {MISSION_STATS['nodes_pruned']}; scan bundles "
               f"{MISSION_STATS.get('scan_bundles', 0)}, dropped because the saver was behind "
               f"{MISSION_STATS.get('bundle_drops', 0)}")
@@ -1776,13 +1679,12 @@ def edge_stats_line_2():
 
 
 # =========================================================================================
-# planning/goal.py 
+# Goals refused
 # =========================================================================================
 
-def goal_target_goal_cell_excluded_rest(x, y, row, col, why):
+def goal_excluded_rest(x, y, why):
     if enabled('TARGET'):
-        print(f"[TARGET] Goal ({x:.2f}, {y:.2f}) of cell ({row},{col}) excluded for the "
-              f"rest of the mission: {why}.")
+        print(f"[TARGET] Goal ({x:.2f}, {y:.2f}) excluded for the rest of the mission: {why}.")
 
 
 # =========================================================================================
@@ -1795,24 +1697,15 @@ def mission_graph_graph_local_update_re_evaluated(added, todo, todo_all):
               f"(near the areas with new data), {added} allowed; the others stay as they were.")
 
 
-def mission_graph_graph_edges_allowed_out_pairs(added, where, n_fast, self):
+def mission_graph_graph_edges_allowed_out_pairs(added, n_fast, self):
     if enabled('GRAPH'):
-        print(f"[GRAPH] {added} edges allowed out of {self.n_edges} pairs of the "
-              f"{'graph' if self.is_random else 'lattice'} ({self.n_nodes} nodes, {where}); "
+        print(f"[GRAPH] {added} edges allowed out of {self.n_edges} pairs of the graph "
+              f"({self.n_nodes} nodes, random nodes {self.distribution}); "
               f"{n_fast} in an area without data, with the geometric cost only")
 
 
-def mission_graph_graph_spacing_aligned_cell_side(requested, spacing_m, cell_size_m, n_div):
-    if enabled('GRAPH'):
-        print(f"[GRAPH] Spacing aligned to the cell side: {requested:.3f} -> {spacing_m:.4f} m "
-              f"(= {cell_size_m:.1f}/{n_div}); it is the condition for every cell centre "
-              f"to be a lattice node.")
 
 
-def mission_graph_graph_cell_centres_outside_lattice(border_margin_m, rows, cols, cell_center_ids):
-    if enabled('GRAPH'):
-        print(f"[GRAPH] {rows * cols - len(cell_center_ids)} cell centres outside the lattice "
-              f"(border margin {border_margin_m:.2f} m): those cells have no goal.")
 
 
 def mission_graph_graph_line(mg):
@@ -1820,16 +1713,8 @@ def mission_graph_graph_line(mg):
         print(mg.report())
 
 
-def mission_graph_graph_rings_would_reach_beyond(rings, ring_reach, prm_reach):
-    if enabled('GRAPH'):
-        print(f"[GRAPH] {rings} rings would reach {ring_reach:.2f} m, beyond the "
-              f"PRM reach {prm_reach:.2f} m: I stop there.")
 
 
-def mission_graph_graph_cell_centres_outside_area(border_margin_m, rows, cols, cell_center_ids):
-    if enabled('GRAPH'):
-        print(f"[GRAPH] {rows * cols - len(cell_center_ids)} cell centres outside the area "
-              f"(border margin {border_margin_m:.2f} m): those cells have no goal.")
 
 
 # =========================================================================================
@@ -2169,20 +2054,20 @@ def robot_sim_simulated_robot(robot):
 # =========================================================================================
 # GOALS AND TRAVEL (serpentine, cruise or GraphNav)
 # =========================================================================================
-def serpentine_goal(k, n, px, py, node, gx, gy, row, col, cost, start_node, skipped):
+def serpentine_goal(k, n, px, py, node, gx, gy, cost, start_node, skipped):
     if enabled('SERPENTINE'):
         print(f"[SERPENTINE] Goal: point {k + 1} of {n} ({px:.2f}, {py:.2f}), node {node} at "
-              f"({gx:.2f}, {gy:.2f}) in cell ({row},{col}), cost {cost:.2f} from "
+              f"({gx:.2f}, {gy:.2f}), cost {cost:.2f} from "
               + (f"node {start_node} (where the robot is going)" if start_node is not None else "the robot")
               + f"; {skipped} points before it already seen.")
 
 
-def travel_decision(row, col, how):
+def travel_decision(gx, gy, how):
     if enabled('TRAVEL'):
-        print(f"[TRAVEL] Cell ({row},{col}): {how}.")
+        print(f"[TRAVEL] Goal ({gx:.2f}, {gy:.2f}): {how}.")
 
 
-def cruise_wait_next_cell_at_goal(dt, wait_s):
+def cruise_wait_next_goal_at_goal(dt, wait_s):
     if enabled('CRUISE'):
-        print(f"[CRUISE] At the goal of the cell done, {dt:.1f} s after asking the next "
-              f"cell: standing until it is prepared (at most {wait_s:.0f} s).")
+        print(f"[CRUISE] At the goal done, {dt:.1f} s after asking the next "
+              f"goal: standing until it is prepared (at most {wait_s:.0f} s).")

@@ -6,7 +6,7 @@ CHANGELOG.md. Parameters that belong to one module stay in that module: grids an
 perception/, graph in planning/roadmap.py and planning/edge_evaluation.py, frontier in
 planning/safe_frontier.py, motion in robot/motion.py.
 
-The command-line arguments of run_mission.py (--rows, --graph, --spacing, ...) override these
+The command-line arguments of run_mission.py (--length, --width, --start, ...) override these
 values for one mission. The code reads them as config.NAME when it uses them, so the tests
 (test_replay.py, test_e2e_loop.py) can change them too.
 """
@@ -17,22 +17,21 @@ from spot_explorer.perception import geometry
 # =========================================================================================
 # The mission: size, node graph, edges
 # =========================================================================================
-# Rows (to the robot's left) x columns (ahead) x cell side. The cell map and the graph are both
-# built from these values. For one mission: --rows --cols --cell of run_mission.py, or the
-# variable SPOT_MISSION_GRID="rows,cols,side".
-MISSION_GRID_ROWS = 8
-MISSION_GRID_COLS = 7
-MISSION_CELL_SIZE_M = 2.0
+# The mission area (mission/area.py): a rectangle MISSION_LENGTH_M ahead of the robot at
+# power-on x MISSION_WIDTH_M to its left. The area and the graph are built from these values.
+# For one mission: --length --width of run_mission.py.
+MISSION_LENGTH_M = 14.0
+MISSION_WIDTH_M = 16.0
 
-# The cell the robot starts in, looking at the grid from above with the robot's forward
-# direction up (see cells.py):
+# Where the robot stands in the area, looking at it from above with the robot's forward
+# direction up (see area.py):
 #     'top-left'      'top-centre'      'top-right'
 #     'centre-left'   'centre'          'centre-right'
 #     'bottom-left'   'bottom-centre'   'bottom-right'
-# 'bottom-right' is cell (0, 0): the grid opens ahead and to the left of the robot.
-# 'bottom-left': ahead and to the right; 'top-...': the grid is behind the robot; 'centre': the
-# robot in the middle of the area. A cell can also be given as "row,column". With an even number
-# of rows or columns the centre is n//2. From the command line: --start.
+# 'bottom-right': the area opens ahead and to the left of the robot; 'bottom-left': ahead and to
+# the right; 'top-...': the area is behind the robot; 'centre': the robot in the middle. The
+# robot stands on one of the points of the area (every 2 m, the first 1 m inside the border):
+# 1 m inside the borders near it. From the command line: --start.
 MISSION_START_POSITION = 'bottom-right'
 
 # Where the goals come from:
@@ -43,24 +42,14 @@ MISSION_START_POSITION = 'bottom-right'
 # From the command line: --goals.
 MISSION_GOALS = 'serpentine'
 
-# How the graph nodes are generated (see mission_graph.py):
-#   'lattice' rectangular lattice; the centre of every cell is a node;
-#   'random'  scattered nodes with MISSION_RANDOM_DISTRIBUTION ('uniform', 'poisson',
-#             'jittered', 'halton'), cell centres always included.
-# From the command line: --graph --distribution --density --seed.
-MISSION_GRAPH_SAMPLING = 'random'
+# The graph nodes (see planning/graph_nodes.py): the points of the area, then random nodes with
+# MISSION_RANDOM_DISTRIBUTION ('uniform', 'poisson', 'jittered', 'halton').
+# From the command line: --distribution --density --seed.
 MISSION_RANDOM_DISTRIBUTION = 'poisson'
-# Nodes per m2: 4 gives as many nodes as the lattice at 0.5 m spacing; a bit more helps in
-# narrow passages.
+# Nodes per m2: a bit more helps in narrow passages.
 MISSION_RANDOM_DENSITY = 9.0
 MISSION_RANDOM_SEED = None              # None = drawn at random, and written in the log
 MISSION_POISSON_MIN_DIST_M = None       # None = 0.75 / sqrt(density)
-
-# Lattice: spacing between nodes, rounded to cell_size/n (None = mission_graph.
-# suggested_spacing()); rings of linked neighbours (None = all nodes between PRM_MIN_EDGE_M and
-# PRM_MAX_EDGE_M). From the command line: --spacing --rings.
-MISSION_LATTICE_SPACING_M = 0.5
-MISSION_LATTICE_RINGS = None
 
 # Edges: every pair of nodes between PRM_MIN_EDGE_M and PRM_MAX_EDGE_M apart is linked. With
 # shorter edges a path becomes a chain of many nodes, each a possible rotation, which is a
@@ -111,10 +100,11 @@ GRAPHNAV_SDK_LOOP_MAX_M = 2.0
 # A PRM node with less free space than this cannot be reached by the frontier: discarded.
 PRM_NODE_MIN_CLEARANCE_M = geometry.FRONTIER_CLEARANCE_M   # 0.30
 
-# The robot ends a goal near the edge of its cell: the GraphNav waypoint of the cell is still
-# made if the robot is outside the cell by at most ARRIVAL_OUTSIDE_CELL_M
-# (exploration.Mission._on_visited; goes with the waypoints by cell).
-ARRIVAL_OUTSIDE_CELL_M = 0.35
+# A goal done with the robot within GOAL_WAYPOINT_RADIUS_M of it gets a GraphNav waypoint where
+# the robot is (exploration.Mission._on_visited); a goal seen from further gets none (the
+# breadcrumbs of the cruise are there anyway). 1.35 m: the waypoint was made with the robot in
+# the goal's 2 m cell or at most 0.35 m outside it, before the cells were removed (03-12-2026).
+GOAL_WAYPOINT_RADIUS_M = 1.35
 # Failed replan (the updated graph has no path to the goal): if from the robot the graph still
 # reaches at least REPLAN_FAIL_ROBOT_FREE_NODES nodes, the goal is isolated, not the robot, and
 # it is refused and the next goal is chosen at once (attempt_cruise._on_no_path).
@@ -162,7 +152,7 @@ RETREAT_CONTINUITY_M = 0.50
 RETREAT_MAX_SEGMENT_M = 2.50
 
 # ==================================================================
-# GraphNav moves: between distant cells, going back, and the return to wp_0. They all go
+# GraphNav moves: to distant goals, going back, and the return to wp_0. They all go
 # through navigation.graphnav_navigate_to, which:
 #   - has a time limit (GRAPHNAV_TIMEOUT_S), so a fallen robot or one without a route does not
 #     block the mission;
@@ -200,9 +190,9 @@ GRAPHNAV_MAX_ANGULAR_VEL_RPS = 0.6
 #   3. a permissive loss detector in the GraphNav moves.
 GRAPHNAV_LOST_DETECTOR_STRICTNESS = 'LOST_DETECTOR_STRICTNESS_PERMISSIVE'   # None = Spot's one
 
-# Heading on arrival of the GraphNav trips between cells and of the returns to breadcrumbs (the
+# Heading on arrival of the GraphNav trips to distant goals and of the returns to breadcrumbs (the
 # final return to wp_0 always keeps the starting heading):
-#   'toward_goal'  facing the centre of the cell to attempt (trips between cells) or the goal of
+#   'toward_goal'  facing the goal to attempt (trips to distant goals) or the goal of
 #                  the attempt (returns): the first move after arrival starts almost straight;
 #   'waypoint'     the heading the robot had when it created the waypoint;
 #   'free'         GraphNav does not turn at the end (ignore_final_yaw).

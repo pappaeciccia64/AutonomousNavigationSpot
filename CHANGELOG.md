@@ -8,6 +8,60 @@ Until 29-10-2026 the code was a flat set of Italian-named modules (`easy_walk.py
 
 ---
 
+## 2026-12-03 evening (the cells out, step C: the mission area is a rectangle)
+
+The area was still a grid of 2 m cells inside (`mission/cells.py`), even with `--length/--width`.
+Now it is a rectangle, `mission/area.py` (`MissionArea`: x0, x1, y0, y1 in the frame of the robot
+at power-on, `contains`, `to_world`, `point_axes`). Its **points** every 2 m (`POINT_SPACING_M`),
+the first and the last 1 m inside the border, are the goals of the serpentine, the fixed nodes of
+the graph and the start of the robot (`--start`): they are the old cell centres, inserted in the
+same order, so with sides multiple of 2 m and the same `--seed` the graph is **the same, bit for
+bit** (checked: 14x14 bottom-right 1029 nodes / 9894 pairs, 14x16 centre, 10x6 top-left).
+
+- **Gone**: `mission/cells.py` (`EnvironmentMap`, the cell map, `start_cell_for`, `print_map`),
+  `--rows/--cols/--cell`, `--start row,col`, `SPOT_MISSION_GRID`, `MISSION_GRID_ROWS/COLS`,
+  `MISSION_CELL_SIZE_M` (now `MISSION_LENGTH_M` 14, `MISSION_WIDTH_M` 16), `ARRIVAL_OUTSIDE_CELL_M`
+  (now `GOAL_WAYPOINT_RADIUS_M`, see below), `recovery.cell_has_reachable_target`,
+  `RecordingInterface.get_all_manual_waypoints_with_cells`, the cell of waypoints, breadcrumbs,
+  attempts, photos and logs, the `CELL`, `CELL FRONTIER`, `CELL RULES`, `BLOCKED` log switches.
+- **The lattice graph is gone** (`--graph`, `--spacing`, `--rings`, `MISSION_GRAPH_SAMPLING`,
+  `MISSION_LATTICE_*`, `LatticeSampler`, `MissionGraph.save_npz/load_npz`): unused since the
+  random nodes became the default, and built on the cells. To try it again: git `af95d6d`
+  (`planning/graph_nodes.py`, `planning/mission_graph.py`); the cell mode itself is at `f11f35e`.
+- `goal_seen_fraction` and `disc_seen_fraction` moved to `attempt_common.py`;
+  `build_mission_prm(env)` returns only the PRM (the graph is `prm.mission_graph`);
+  `attempt_cruise.CellSwitch` -> `GoalSwitch`; `travel.Choice(length, node, node_xy)`.
+  `cell_attempt.py` / `CellAttempt` keep their names for now (naming step).
+
+**Behaviour that changes**
+- *GraphNav waypoint of a goal*: made when the goal is done with the robot within
+  `GOAL_WAYPOINT_RADIUS_M` (1.35 m = half a 2 m cell + the old 0.35 m outside it); before: with
+  the robot inside the goal's cell or up to 0.35 m outside.
+- *Frontier route* (`--goals frontier`, the line the search keeps to): the serpentine of the area
+  for every start. Before, a start in the centre or mid-side used the rings of cells.
+- *Goals left by the planner* (`tried_goals`): no longer forgotten when the goal changes (they
+  were at every change of cell, and two goals left in turn could be chosen again in turn).
+- `[PROGRESS]`: goals done and area seen, instead of cells closed; `mission_summary.json`
+  progress: `goals_done`, `seen_area`, `minutes`, `battery`.
+
+**Files of a mission** (the tools read both the old and the new ones)
+- PRM views: `iteration_<I>_start_vis.npz` (was `iteration_<I>_cell_<R>_<C>`), with `env_area`
+  (x0, x1, y0, y1) and `env_origin` (x, y, yaw) instead of `env_cells`, `env_cell_status`,
+  `env_cell_size`, `env_start_cell`. Cruise scans: `scan_it<I>_<loop>_cruise<N>.npz`, no cell.
+- `coverage.csv`: `goals_done` instead of the closed cells; `trajectory.csv`: no
+  `cell_row/cell_col`, segment id of 4 columns.
+
+**Tools**: `serpentine_ref.mission_area` rebuilds the area from a view, new or old (from the
+cells: the same rectangle); mission_viewer, live_viewer and sim_viewer draw the area border
+instead of the cells (`c` in mission_viewer still jumps between attempts); mission_report prints
+the area and the goals done; `bench_graph.py` rewritten for the area and the four random
+distributions (`--length --width --start`, `--compare-methods`, `--compare-density`);
+`replay_cruise_ends.py` rebuilds the area from the log (lattice missions are skipped).
+
+Checks: fast tests (`test_errors`, `test_log`, `test_path_command`, `test_coverage`,
+`test_frontier`, `test_sim_core`) and preflight all OK; the long fake-robot tests are still the
+ones broken since step A. Isaac: to run (serpentine and frontier).
+
 ## 2026-12-03 (viewers: the wanted serpentine)
 
 `tools/serpentine_ref.py`: for the missions whose log says `[CONFIG] Goals: serpentine`,
