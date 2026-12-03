@@ -46,7 +46,7 @@ MISSION_STATS = {
     'last_tier': None,   # gait level of the last command, for the [LOCALIZATION] line
     'time_s': {},        # seconds spent per phase, see timing_add / [TIMING]
     'scan_bundles': 0,
-    'goals_refused': 0,       # goals excluded for the rest of the mission (_refuse_goal)
+    'goals_refused': 0,       # goals refused for the rest of the mission (attempt_cruise._on_no_path)
     'goals_unreachable': 0,   # goal choices without any reachable point in the graph
     'sdk_loop_calls': 0,      # successful Spot loop closures (with an answer)
     'sdk_loop_s': 0.0,        # seconds spent in those calls

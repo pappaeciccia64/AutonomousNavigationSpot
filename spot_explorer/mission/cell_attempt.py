@@ -1,6 +1,9 @@
-"""One attempt to enter a cell: CellAttempt, the cruise towards a goal in the cell."""
+"""One attempt on a goal point: CellAttempt, the cruise towards it (the goal's cell is only a label
+for waypoints and logs, to go in the next steps of the cells out)."""
+import numpy as np
+
+from spot_explorer import config as P
 from spot_explorer.robot import motion
-from spot_explorer.perception import geometry
 from spot_explorer.robot import connection
 
 from spot_explorer.records import HANDOFF, MISSION_STATS
@@ -25,16 +28,16 @@ MAX_CRUISE_RESTARTS = 3
 
 
 class CellAttempt(ScanSteps, CruiseSteps):
-    """Try to enter cell (target_row, target_col) from the robot's current position, in cruise.
-    True if the robot ends up inside the cell (or accepted just outside), or walking into it
-    after a hand-off.
+    """Go to the goal point goal_xy (in cell target_row, target_col) from the robot's current
+    position, in cruise. True if the robot ends within GOAL_REACHED_TOLERANCE_M of the goal, or
+    the goal is done while walking (hand-off: arrived or nothing left to see there).
 
     mobility_kwargs: optional dict forcing the gait (locomotion_hint, ground_mu_hint,
         swing_height) for the whole attempt (attempt_cruise._cruise_gait). Empty = gait chosen
         by the plans from the terrain ahead.
 
     How it is made. The start is the first cycle of the planning thread (attempt_cruise:
-    _start_in_thread -- seen check, _local_data_into_graph, _goal_and_path, _reset_counters),
+    _start_in_thread -- _local_data_into_graph, _goal_and_path, _reset_counters),
     then the cruise (attempt_cruise._cruise): the planning thread plans, the main thread sends
     the confirmed stretch; goal and cell change while walking. A cruise that ends for an
     exception is followed by a new one from where the robot is (MAX_CRUISE_RESTARTS in a row
@@ -47,7 +50,7 @@ class CellAttempt(ScanSteps, CruiseSteps):
     """
 
     def __init__(self, local_grid, global_grid, robot_state_client, command_client,
-                 env, target_row, target_col, sampler, prm_graph, mission_folder=None,
+                 env, target_row, target_col, goal_xy, sampler, prm_graph, mission_folder=None,
                  iteration=0,
                  recordingInterface=None, verification_tracker=None, mobility_kwargs=None):
         self.local_grid = local_grid
@@ -57,6 +60,7 @@ class CellAttempt(ScanSteps, CruiseSteps):
         self.env = env
         self.target_row = target_row
         self.target_col = target_col
+        self.target_x, self.target_y = (float(v) for v in goal_xy)   # changed by the hand-offs
         self.sampler = sampler
         self.prm_graph = prm_graph
         self.mission_folder = mission_folder
@@ -66,7 +70,7 @@ class CellAttempt(ScanSteps, CruiseSteps):
         self.mobility_kwargs = mobility_kwargs
 
     def run(self):
-        """True if the robot ends up inside the cell (or accepted just outside, see _finish)."""
+        """True if the goal is reached or done while walking (see _finish)."""
         self._handoff = False
         HANDOFF.mark("choice of the next cell")
         HANDOFF.start("attempt start (robot standing) -> first command", restart=False)
@@ -176,13 +180,7 @@ class CellAttempt(ScanSteps, CruiseSteps):
         """Counters and memories of the attempt, before the first command."""
         self.loop_iter = 0
         self.cruise_stalls = 0       # consecutive cruises that did not walk (MAX_CRUISE_STALLS)
-        self.goal_repicks = 0        # how many times the goal point was chosen again
         self.tried_goals = []        # goal points already tried and found unreachable
-
-    def _reachable_from_robot(self):
-        """reachable(x, y) for the goal choice: a path from the robot node (one search, see
-        PRM.reachable_from). To be asked again after the graph changes."""
-        return self.prm_graph.reachable_from(self.robot_node_id, self.global_map, geometry.PRM_EDGE_SAFETY_MARGIN_M)
 
     def _waypoints_from_ids(self, ids):
         """[(node_id, x, y), ...] without the first node (the robot position)."""
@@ -198,7 +196,8 @@ class CellAttempt(ScanSteps, CruiseSteps):
         self.full_path_coords = [self.prm_graph.nodes[nid] for nid in ids]
 
     def _finish(self):
-        """After the loop: True if the robot is in the cell (or the arrival just outside was accepted)."""
+        """After the loop: True after a hand-off (the goal done while walking), or with the robot
+        within GOAL_REACHED_TOLERANCE_M of the goal."""
         if self.verification_tracker is not None:
             self.verification_tracker.clear_path()
 
@@ -206,15 +205,15 @@ class CellAttempt(ScanSteps, CruiseSteps):
         self.robot_x, self.robot_y, _, _ = connection.getPosition(self.robot_state_client)
         if self._handoff:
             return True
-        return self.env.is_point_in_cell(self.robot_x, self.robot_y, self.target_row, self.target_col)
+        return bool(np.hypot(self.robot_x - self.target_x, self.robot_y - self.target_y) <= P.GOAL_REACHED_TOLERANCE_M)
 
 
 def attempt_enter_cell_from_position(local_grid, global_grid, robot_state_client, command_client,
-                                     env, target_row, target_col, sampler, prm_graph, mission_folder=None,
+                                     env, target_row, target_col, goal_xy, sampler, prm_graph, mission_folder=None,
                                      iteration=0,
                                      recordingInterface=None, verification_tracker=None, mobility_kwargs=None):
-    """One attempt to enter cell (target_row, target_col): see CellAttempt."""
+    """One attempt on the goal point goal_xy, in cell (target_row, target_col): see CellAttempt."""
     return CellAttempt(local_grid, global_grid, robot_state_client, command_client,
-                          env, target_row, target_col, sampler, prm_graph, mission_folder,
+                          env, target_row, target_col, goal_xy, sampler, prm_graph, mission_folder,
                           iteration, recordingInterface, verification_tracker,
                           mobility_kwargs).run()

@@ -12,7 +12,7 @@ The evaluation of the edges is in edge_evaluation.py, the veto statistics in edg
 """
 
 import numpy as np
-from typing import List, Tuple, Optional
+from typing import List, Optional
 import heapq
 from spot_explorer import config as P
 from spot_explorer.perception import geometry, slopes

@@ -1,5 +1,5 @@
 """The attempt start, the part of CellAttempt (see cell_attempt.py) that looks at the world:
-the scan into the PRM and the edge update, the robot node, the goal in the cell and the first
+the scan into the PRM and the edge update, the robot node, the goal node and the first
 path (run in the planning thread by attempt_cruise._start_in_thread)."""
 import os
 import time
@@ -12,8 +12,6 @@ from spot_explorer.perception import spot_grid
 from spot_explorer.planning import edge_evaluation
 from spot_explorer.mission import mission_prm
 from spot_explorer.records import HANDOFF, timing_add, visualize_grid_with_candidates
-from spot_explorer.planning import goal
-from spot_explorer.mission.attempt_common import FAILED
 from spot_explorer import missionLog as ML
 
 class ScanSteps:
@@ -86,8 +84,8 @@ class ScanSteps:
         self.prm_graph.clear_penalties_for_attempt()
 
     def _goal_and_path(self, scan):
-        """Robot node, goal point in the cell, starting breadcrumb and first path.
-        FAILED if there is no valid goal point in the cell."""
+        """Robot node, goal node (the attempt's goal point, target_x/target_y), starting
+        breadcrumb and first path."""
         pts, cells_obstacle_dist, valid_values = scan.pts, scan.od, scan.valid
         num_x, num_y, cell_size = scan.num_x, scan.num_y, scan.cell_size
         terrain_real, obstacle_mask = scan.terrain, scan.obstacle_mask
@@ -97,9 +95,7 @@ class ScanSteps:
 
 
         # --- Start and arrival nodes: Existing graph nodes ------------------------------------
-        # add_stop_node attaches the position to the suitable node instead of creating one. The
-        # robot node is needed before the goal choice: the choice is among the points the graph
-        # connects to the robot (see find_best_point_in_cell, criterion 2).
+        # add_stop_node attaches the position to the suitable node instead of creating one.
         self.robot_node_id = self.prm_graph.add_stop_node(
             self.robot_x, self.robot_y, self.global_map, geometry.PRM_EDGE_SAFETY_MARGIN_M,
             label="attempt start")
@@ -107,28 +103,7 @@ class ScanSteps:
         HANDOFF.mark("robot node")
 
 
-        # Search for the target point and planning
-        self.target_x, self.target_y, valid_samples, rejected_samples = goal.find_best_point_in_cell(
-            self.robot_x, self.robot_y, self.env, self.target_row, self.target_col, pts, cells_obstacle_dist, self.sampler,
-            global_map=self.global_map, reachable=self._reachable_from_robot())
-        HANDOFF.mark("goal choice")
-
-        # The goal of this attempt, for the recovery right after a failure
-        # (see RECOVERY_SAME_GOAL_M in the main loop).
-        self.env._last_attempt_goal = (None if self.target_x is None or self.target_y is None
-                                  else (float(self.target_x), float(self.target_y)))
-        if self.target_x is None or self.target_y is None:
-            ML.attempt_scan_fail_valid_goal_cell_current(self)
-            visualize_grid_with_candidates(
-                pts=pts, terrain_real=terrain_real, obstacle_mask=obstacle_mask,
-                robot_x=self.robot_x, robot_y=self.robot_y,
-                candidates={'rejected': rejected_samples, 'valid': valid_samples},
-                chosen_point=(self.target_x, self.target_y), iteration=self.iteration, env=self.env,
-                save_path=save_path, prm_graph=self.prm_graph, chosen_path=None,
-                cells_obstacle_dist=cells_obstacle_dist, valid_values=valid_values,
-                grad_values=grad_values, rough_values=rough_values
-            )
-            return FAILED
+        valid_samples, rejected_samples = [(float(self.target_x), float(self.target_y))], []
 
         # GraphNav breadcrumb at the attempt's starting point: it is the one the robot needs to
         # be able to go back to if the cell turns out to be a dead end. Robot still walking
@@ -139,11 +114,9 @@ class ScanSteps:
         map_recording.graphnav_drop_breadcrumb(self.env, self.recordingInterface, self.robot_state_client, self.robot_node_id,
                                  self.target_row, self.target_col, force=not moving)
         HANDOFF.mark("breadcrumb")
-        # The goal is the centre or a lattice node (find_best_point_in_cell chooses it among
-        # the sampler points).
         self.goal_id = self.prm_graph.add_stop_node(
             self.target_x, self.target_y, self.global_map, geometry.PRM_EDGE_SAFETY_MARGIN_M,
-            label=f"goal of cell ({self.target_row},{self.target_col})", is_robot=False)
+            label="goal of the attempt", is_robot=False)
         self.prm_graph.set_robot_node(self.robot_node_id, 0.0)
         path_ids = self.prm_graph.find_path_dijkstra(self.robot_node_id, self.goal_id)
         HANDOFF.mark("goal node and path")

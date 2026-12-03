@@ -26,9 +26,9 @@ over the 8 m threshold), frontier 6.6 min (13:57).
 - `andrea-branch`: our code goes there (one commit) when the cleanup is done, for Gian to review.
 
 **Next steps of the cells out** (each: fast tests, Isaac serpentine + frontier, commit, push):
-1. *The goal is a point*: a goal object instead of cell + `env._forced_goal`; the attempt goes
-   to a point (success = distance from the goal, not "in the cell"); `goal.find_best_point_in_cell`
-   and `tests/test_goal_selection.py` go; `recovery` without points of the cell.
+1. *The goal is a point*: **done 03-12 (step B, CHANGELOG)**, Isaac to run. Left: the attempt
+   still carries the goal's cell (label for waypoints, logs, photos, `_cells_left_unreachable`);
+   `recovery` takes points of the cell (`sampler.get_point_in_cell`).
 2. *The mission area is a rectangle* (origin, heading, length, width, start position), not a
    grid: serpentine, coverage, frontier use it; `cells.py` shrinks to it; `--rows/--cols/--cell`
    go.
@@ -61,7 +61,7 @@ What was discussed and decided with Andrea up to 30-11, for whoever goes on from
 **How we work now**
 - One branch, `continuous-motion`: `git pull` before working, push when a step is verified. No
   `Co-Authored-By` lines in commits.
-- Tests: only the fast ones after a change (`test_errors`, `test_log`, `test_goal_selection`,
+- Tests: only the fast ones after a change (`test_errors`, `test_log`,
   `test_path_command`, `test_coverage`, `test_frontier`, `test_sim_core`, plus
   `tools/behaviour_snapshot.py check ... --parts perception replay`). The long fake-robot tests
   (`test_mission`, `test_e2e_loop`, `test_cruise`, `test_any_goal`, cruise reference, snapshot

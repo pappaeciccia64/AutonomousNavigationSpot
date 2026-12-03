@@ -8,6 +8,32 @@ Until 29-10-2026 the code was a flat set of Italian-named modules (`easy_walk.py
 
 ---
 
+## 2026-12-03 late afternoon (the cells out, step B: the attempt goes to a point)
+
+Serpentine and frontier always choose a point; the cell carried it (`env._forced_goal`, read
+back by `goal.find_best_point_in_cell`). Now the point goes straight to the attempt.
+
+- `choose()` gives the travel.Choice and writes nothing in `env`; `Mission._attempt(choice)`,
+  `CellAttempt(..., goal_xy)`: target_x/target_y from the start, changed by the hand-offs. After
+  a cruise chain the mission loop takes the last goal from `env._chain_choice`.
+- **Gone**: `planning/goal.py` (`find_best_point_in_cell`, `_refuse_goal`, the per-cell store of
+  refused goals), `tests/test_goal_selection.py`; the re-pick of "another goal in the same
+  cell" (with a forced goal it never found one: dead), kind 'goal' of the switches,
+  `MAX_BLOCK_REPLANS`, `GOAL_REPICK_CANDIDATES`, `TARGET_CLEARANCE_M`, `TARGET_CELL_BORDER_M`,
+  `REFUSED_GOAL_BLOCK_M`, `RECOVERY_SAME_GOAL_M`, `env._last_attempt_goal` (written, never read),
+  the "in the cell" of the hand-off reasons; 6 log functions.
+- **A goal without a path** (`attempt_cruise._on_no_path`): refused for the mission by the goal
+  source (`rules.refuse`, FRONTIER_REFUSED_RADIUS_M 0.6 m; before: a per-cell list, 0.30 m), the
+  next goal chosen with the goals left in this attempt excluded by distance (`choose(exclude=
+  points)`, before: by cell). A goal left because the robot cannot turn: this attempt only, as
+  before.
+- **Success of the attempt**: a hand-off (the goal done while walking), or the robot within
+  GOAL_REACHED_TOLERANCE_M (0.65 m) of the goal. Before: inside the goal's cell. The mission loop
+  already accepted the same distance.
+- Tests: test_frontier's forced-goal check -> the exclude rule; test_mission without the fake
+  "no point in the cell". Fake mission world A: frontier 22 goals, 95% seen; serpentine 13
+  goals, 96% seen, one goal without a path refused and the next prepared in 0.01 s while walking.
+
 ## 2026-12-03 evening (the cells out, step A: the cell mode deleted)
 
 Decided 03-12: the cell mode is deleted, not moved to `varianti/` (git history keeps it:

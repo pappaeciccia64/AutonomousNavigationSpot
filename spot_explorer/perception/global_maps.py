@@ -30,8 +30,8 @@ GLOBAL_OCC_CONFIRM_WALKED = 4
 # =========================================================================
 # Free-space map (see GlobalGrid.update_clearance)
 # For each cell it remembers how much space there was (obstacle_distance), not only "obstacle yes/no".
-# Used by the cell goal choice (goal.find_best_point_in_cell); graph edges and
-# nodes are judged on the binary map. Statistic: mean of the observations taken
+# Used by the node costs of the graph (roadmap); graph edges and nodes are judged on the
+# binary map. Statistic: mean of the observations taken
 # within CLEARANCE_NEAR_M of the robot; where there are none, mean of all.
 # =========================================================================
 CLEARANCE_NEAR_M = 1.0
@@ -467,8 +467,8 @@ class GlobalGrid:
         """
         True if this position has been OBSERVED at least once (free or occupied).
         is_occupied alone does not tell "seen free" from "never seen" (both False): this
-        does, and is used for example to choose a goal seen free rather than unknown
-        (find_best_point_in_cell) and not to create GraphNav shortcuts on terrain never seen.
+        does, and is used for example by the frontier (a node never seen) and not to create
+        GraphNav shortcuts on terrain never seen.
         """
         gx = int(np.floor(x / self.resolution))
         gy = int(np.floor(y / self.resolution))

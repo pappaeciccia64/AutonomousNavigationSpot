@@ -8,7 +8,8 @@ Frontier goals (`run_mission.py --goals frontier`, mission/frontier.py) without 
      with an edge towards a node never seen;
   2. the route of the visit as a cost (PRM.set_route_line): zero on the line, growing with the
      distance, saturated; none without a line (the cells' path search is unchanged);
-  3. the forced goal of goal.find_best_point_in_cell: the point once, then no goal;
+  3. the goal left in an attempt (choose's exclude): the next choice is another node, beyond
+     FRONTIER_REFUSED_RADIUS_M of it;
   4. the whole fake mission of tests/test_mission.py (world A, in cruise) with --goals
      frontier: it ends by itself, sees most of the area, goes from one frontier goal to the
      next while walking, no traceback; the option is in the log.
@@ -24,7 +25,7 @@ sys.path[:0] = [os.path.dirname(HERE), HERE]
 
 import numpy as np                                                   # noqa: E402
 from spot_explorer.mission import frontier, travel       # noqa: E402
-from spot_explorer.planning import goal, roadmap                     # noqa: E402
+from spot_explorer.planning import roadmap                           # noqa: E402
 
 FAILS = []
 
@@ -91,13 +92,17 @@ def units():
     prm.set_route_line(None)
     check(prm._route_cost(ids[(4, 4)]) == 0.0, "line removed: no route cost")
 
-    print("== forced goal ==")
-    class Env(FakeEnv):
-        _forced_goal = (0, 1, 2.3, 0.4)
-    gx, gy, ok, _ = goal.find_best_point_in_cell(0.0, 0.0, Env(), 0, 1, None, None, None)
-    check((gx, gy) == (2.3, 0.4) and ok == [(2.3, 0.4)], f"the forced point is the goal ({gx}, {gy})")
-    gx, _gy, _ok, _ = goal.find_best_point_in_cell(0.0, 0.0, Env(), 0, 1, None, None, None, exclude=[(2.3, 0.4)])
-    check(gx is None, "already tried: no goal (the caller picks another one)")
+    print("== a goal left in the attempt (exclude) ==")
+    prm, ids = lattice()
+    rules = frontier.FrontierRules(FakeEnv(), prm)
+    first = rules.choose((0.0, 0.0), FakeMap(), start_node=ids[(0, 0)])
+    check(first is not None, f"a frontier goal ({first.node_xy if first else None})")
+    if first is not None:
+        again = rules.choose((0.0, 0.0), FakeMap(), start_node=ids[(0, 0)], exclude=[first.node_xy])
+        d = None if again is None else float(np.hypot(again.node_xy[0] - first.node_xy[0],
+                                                      again.node_xy[1] - first.node_xy[1]))
+        check(d is not None and d > frontier.FRONTIER_REFUSED_RADIUS_M,
+              f"with it excluded, another goal {d if d is None else round(d, 2)} m away")
 
 
 def mission():

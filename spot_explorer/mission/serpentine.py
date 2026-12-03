@@ -14,9 +14,9 @@ obstacle moves to the free node beside it); with none the point is left for now 
 at the next choice.
 
 Same interface as the frontier goals (mission/frontier.py, FrontierRules.choose): choose() gives
-a travel.Choice with the goal forced on the node, the mission loop is FrontierMission's, in
+a travel.Choice with the goal on the node, the mission loop is FrontierMission's, in
 cruise the next goal is prepared by the planning thread while the robot walks, and the way to it
-(cruise or GraphNav) is decided by mission/travel.py. The cells are only containers.
+(cruise or GraphNav) is decided by mission/travel.py.
 
 End: no point left with something to see that the robot can reach, or the area seen above
 frontier.FRONTIER_END_SEEN.
@@ -113,11 +113,12 @@ class SerpentineRules:
 
     def choose(self, robot_xy, global_map, sampler=None, waypoints=None, exclude=(), start_node=None):
         """The first point in order with something left to see, as a travel.Choice with the
-        goal forced on its node; None if no point is left that the robot can reach. start_node: the
-        search starts from this node (in cruise, the node the robot walks to)."""
+        goal on its node; None if no point is left that the robot can reach. Not a goal within
+        frontier.FRONTIER_REFUSED_RADIUS_M of a point in exclude (goals left in this attempt).
+        start_node: the search starts from this node (in cruise, the node the robot walks to)."""
         prm, env = self.prm, self.env
         x, y = float(robot_xy[0]), float(robot_xy[1])
-        excl = {tuple(int(v) for v in c) for c in (exclude or ())}
+        excl = [tuple(float(v) for v in p) for p in (exclude or ())]
         start = start_node if start_node is not None else prm.anchor_node(
             x, y, global_map, geometry.PRM_EDGE_SAFETY_MARGIN_M,
             ignore_near_m=roadmap.ANCHOR_IGNORE_NEAR_M, connected_first=True)
@@ -139,10 +140,9 @@ class SerpentineRules:
             if node is None:
                 continue                       # nothing reachable near it now: tried again later
             gx, gy = (float(v) for v in prm.nodes[node])
-            row, col = (int(v) for v in env.get_cell_from_world(gx, gy))
-            if (row, col) in excl:
+            if any(float(np.hypot(gx - ex, gy - ey)) <= frontier.FRONTIER_REFUSED_RADIUS_M for ex, ey in excl):
                 continue
-            env._forced_goal = (row, col, gx, gy)
+            row, col = (int(v) for v in env.get_cell_from_world(gx, gy))
             self.areas[(round(gx, 2), round(gy, 2))] = (float(px), float(py), radius)
             self.last = (node, gx, gy, float(dist[node]), k)
             MISSION_STATS['serpentine_goals'] = MISSION_STATS.get('serpentine_goals', 0) + 1

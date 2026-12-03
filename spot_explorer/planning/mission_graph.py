@@ -345,7 +345,7 @@ class MissionGraph:
         return cached
 
     def as_sampler(self):
-        """The lattice points cell by cell (get_point_in_cell), for find_best_point_in_cell."""
+        """The lattice points cell by cell (get_point_in_cell), for the recovery (recovery.py)."""
         return LatticeSampler(self)
 
     # -- persistence and diagnostics -----------------------------------------------------

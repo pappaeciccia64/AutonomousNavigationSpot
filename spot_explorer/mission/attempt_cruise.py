@@ -25,8 +25,8 @@ reads plans and the robot state. It takes them back after stop_planning().
 Without stopping, while the robot walks on the last stretch confirmed (the command lasts
 PATH_HOLD_S, so the main thread has that long):
   - no way on (goal isolated, plan 'no_path'; or the confirmed stretch ends ahead of the
-    robot: a block at once, _block_goal): the planning thread itself chooses another goal in
-    the cell, or the next cell (_on_no_path); with none the cruise ends;
+    robot: a block at once, _block_goal): the planning thread itself refuses the goal and
+    prepares the next one (_on_no_path); with none the cruise ends;
   - the cell done (seen GOAL_SEEN_FRACTION, or the goal within CRUISE_HANDOFF_M): the planning
     thread prepares the next cell and the same cruise goes on (_prepare_next_cell);
   - the next cell not prepared in cruise (far: GraphNav; none): the hand-off. Inside the
@@ -51,8 +51,6 @@ import numpy as np
 from spot_explorer import config as P
 from spot_explorer.graphnav import map_recording
 from spot_explorer.mission import planning_cycle
-from spot_explorer.mission import mission_prm
-from spot_explorer.planning import goal as goal_choice
 from spot_explorer.mission import attempt_common
 from spot_explorer.mission import travel
 from spot_explorer.mission.attempt_common import CONTINUE, STOP, FAILED, battery_return_due
@@ -252,10 +250,10 @@ class CellSwitch:
         self.waiting_logged = False
         self.report = False           # the first send towards the new goal or cell is still to come
 
-    def ask(self, why, where):
+    def ask(self, why):
         cruise = self.cruise
         self.planner.switch_job = functools.partial(
-            cruise._prepare_next_cell, done=(cruise.target_row, cruise.target_col), why=why, where=where)
+            cruise._prepare_next_cell, done=(cruise.target_row, cruise.target_col), why=why)
         self.pending, self.t0, self.why, self.waiting_logged = True, time.time(), why, False
         HANDOFF.start("next cell prepared in the planning thread -> first command towards it")
 
@@ -306,7 +304,7 @@ class CellSwitch:
         self.pending = False
         if sw.get('next') is None:
             HANDOFF.start("hand-off (end of the cruise -> first command of the next move)")
-            return (f"{sw['where']}{sw['why']}: next cell while walking "
+            return (f"{sw['why']}: next cell while walking "
                     f"(not prepared in cruise: {sw.get('reason')})"), True, False
         cruise._apply_switch(sw)
         self.report = True
@@ -461,7 +459,7 @@ class CruiseSteps:
                     self.env._attempt_left_unreachable = True
                 why = sw.get('reason')
                 break
-            if sw is not None and sw.get('kind') in ('goal', 'cell'):
+            if sw is not None and sw.get('kind') == 'cell':
                 planner.switch_info = None
                 self._apply_switch(sw)
                 asked = None
@@ -541,7 +539,7 @@ class CruiseSteps:
     def _cruise(self, planner):
         """The cruise (see the module docstring), the first command from the first plan of the
         planning thread (_first_plan). Returns STOP (cell seen, arrival, hand-off), FAILED (no
-        goal; no path to any goal of the cell; MAX_CRUISE_STALLS), None (the first plan does not
+        goal; no path to the goal and no next one; MAX_CRUISE_STALLS), None (the first plan does not
         allow to start and no other goal did), CONTINUE (ended for an exception: see
         cruise_end_reason).
 
@@ -629,8 +627,8 @@ class CruiseSteps:
             return
         if plan['status'] == 'no_path':
             if c.planner.no_path_job is not None:
-                return      # the thread is choosing another goal or cell: the robot walks the stretch
-            c.reason, c.no_path_end = "no path in the graph to the goal and no other goal in the cell", True
+                return      # the thread is choosing the next goal: the robot walks the stretch
+            c.reason, c.no_path_end = "no path in the graph to the goal and no next goal", True
             return
         self._cruise_on_plan(c, plan, r)
 
@@ -778,7 +776,7 @@ class CruiseSteps:
         if off > CRUISE_REJOIN_MAX_M:
             MISSION_STATS['cruise_stale_plans'] = MISSION_STATS.get('cruise_stale_plans', 0) + 1
             return
-        why, where = self._handoff_why(plan, rx, ry, ahead)
+        why = self._handoff_why(plan, rx, ry, ahead)
         if why is not None:
             # The last send covers the whole confirmed stretch (dead man of the
             # trajectory time, as a leg): the robot walks it while the next cell is
@@ -788,9 +786,9 @@ class CruiseSteps:
             c.n_sends += 1
             self.env._handoff_t = time.time()
             if self._can_switch():
-                c.switch.ask(why, where)
+                c.switch.ask(why)
                 return
-            c.reason, c.handoff = f"{where}{why}: next cell while walking", True
+            c.reason, c.handoff = f"{why}: next cell while walking", True
             HANDOFF.start("hand-off (end of the cruise -> first command of the next move)")
             return
         if ahead < CRUISE_MIN_AHEAD_M:
@@ -808,9 +806,8 @@ class CruiseSteps:
         self._visit_after_send()
 
     def _handoff_why(self, plan, rx, ry, ahead):
-        """(why, where): why the cell is done and the next one can be prepared while walking,
-        None if not yet; where = "in the cell, " if the robot is inside the target cell.
-        The cell seen enough (GOAL_SEEN_FRACTION of it in the global map; with the serpentine
+        """Why the goal is done and the next one can be prepared while walking, None if not yet.
+        The goal seen enough (GOAL_SEEN_FRACTION of it in the global map; with the serpentine
         the disc of the goal's point, cells.goal_seen_fraction), wherever the robot is; or the goal confirmed and within CRUISE_HANDOFF_M; or the frontier stopping for an
         obstacle (roughness, slope) with the goal within GOAL_REACHED_TOLERANCE_M along the
         path, the arrival accepted with the robot standing too."""
@@ -821,14 +818,11 @@ class CruiseSteps:
         if seen is not None and seen >= attempt_common.GOAL_SEEN_FRACTION:
             MISSION_STATS['cruise_seen_handoffs'] = MISSION_STATS.get('cruise_seen_handoffs', 0) + 1
             return (f"goal surroundings seen {100 * seen:.0f}% (threshold {100 * attempt_common.GOAL_SEEN_FRACTION:.0f}%), "
-                    f"{to_go:.2f} m from the goal"), ""
-        # The arrival is the distance from the goal, inside the target cell or not: a goal on
-        # the cell border with an obstacle just beyond it leaves the robot outside the cell for
-        # good.
-        where = "in the cell, " if self.env.is_point_in_cell(rx, ry, self.target_row, self.target_col) else ""
+                    f"{to_go:.2f} m from the goal")
+        # The arrival is the distance from the goal.
         f = plan['frontier']
         if plan['to_goal'] and to_go <= CRUISE_HANDOFF_M:
-            return f"{to_go:.2f} m from the goal", where
+            return f"{to_go:.2f} m from the goal"
         # The robot on the goal while the path goes round (a goal chosen while walking, close
         # to the node behind the robot: the path from the edge goes to its end node, back and
         # then to the goal): arrived, by the same straight-line tolerance as the frontier
@@ -839,13 +833,13 @@ class CruiseSteps:
         if straight <= P.GOAL_REACHED_TOLERANCE_M < to_go:
             MISSION_STATS['cruise_straight_arrivals'] = MISSION_STATS.get('cruise_straight_arrivals', 0) + 1
             return (f"{straight:.2f} m from the goal in a straight line (the path goes round, "
-                    f"{to_go:.2f} m): within the arrival tolerance of {P.GOAL_REACHED_TOLERANCE_M:.2f} m"), where
+                    f"{to_go:.2f} m): within the arrival tolerance of {P.GOAL_REACHED_TOLERANCE_M:.2f} m")
         if (not plan['to_goal'] and to_go <= P.GOAL_REACHED_TOLERANCE_M
                 and (f['reason'] in ('obstacle', 'roughness', 'slope') or ahead < CRUISE_MIN_AHEAD_M)):
             return (f"{to_go:.2f} m from the goal, the last stretch closed by "
                     + (f"rotation not clear at node {plan['turn_stop']}" if plan['turn_stop'] else f['reason'])
-                    + f": within the arrival tolerance of {P.GOAL_REACHED_TOLERANCE_M:.2f} m"), where
-        return None, where
+                    + f": within the arrival tolerance of {P.GOAL_REACHED_TOLERANCE_M:.2f} m")
+        return None
 
     def _cruise_stretch_ends(self, c, plan, rx, ry, ahead):
         """The confirmed stretch ends just ahead of the robot: arrived if it ends at the goal,
@@ -930,7 +924,7 @@ class CruiseSteps:
     def _block_goal(self, planner, why, xy):
         """No way on towards the goal for the main thread: the planning thread treats the goal
         as one without a path at its next cycle (CruisePlanner.block_request -> _on_no_path:
-        another goal in the cell, or the next cell). False if the thread cannot choose goals, or
+        the goal refused, the next one). False if the thread cannot choose goals, or
         after BLOCK_STILL_MAX blocks with the robot at xy still (blocked on the spot)."""
         if planner.no_path_job is None:
             return False
@@ -961,68 +955,54 @@ class CruiseSteps:
         ML.cruise_plan(f, plan, note, ahead, r)
 
     def _thread_goals(self, planner):
-        """The planner chooses itself the new goal (or cell) when the path is lost
-        (_on_no_path), with the state of the attempt."""
+        """The planner chooses itself the next goal when the path is lost (_on_no_path), with
+        the state of the attempt."""
         planner.target_cell = (self.target_row, self.target_col)
         planner.tried_goals = list(self.tried_goals)
-        planner.repicks = self.goal_repicks
         planner.no_path_job = self._on_no_path
 
     def _can_switch(self):
         """The next cell can be prepared in cruise: the cell rules of the mission at hand."""
         return getattr(self.env, '_cell_rules', None) is not None
 
-    def _goal_with_path(self, row, col, scan, robot, next_id, exclude):
-        """In the planning thread: the goal of cell (row, col) (goal.find_best_point_in_cell,
-        reachable from next_id) and the path to it, up to GOAL_REPICK_CANDIDATES points.
-        (ids, goal_id, x, y), ids None if no goal has a path; the points tried go into exclude."""
-        env, prm, gm = self.env, self.prm_graph, self.global_map
-
-        reachable = prm.reachable_from(next_id, gm, geometry.PRM_EDGE_SAFETY_MARGIN_M)
-        for _k in range(P.GOAL_REPICK_CANDIDATES):
-            tx, ty, _vs, _rs = goal_choice.find_best_point_in_cell(
-                robot[0], robot[1], env, row, col, scan.pts, scan.od, self.sampler,
-                global_map=gm, exclude=exclude, reachable=reachable)
-            if tx is None or ty is None:
-                break
-            gid = prm.add_stop_node(tx, ty, gm, geometry.PRM_EDGE_SAFETY_MARGIN_M,
-                                    label=f"goal of cell ({row},{col}), chosen while walking", is_robot=False)
-            ids = prm.find_path_dijkstra(next_id, gid)
-            if ids is not None:
-                return ids, gid, float(tx), float(ty)
-            exclude.append((float(tx), float(ty)))
-        return None, None, None, None
+    def _goal_with_path(self, goal_xy, next_id):
+        """In the planning thread: the graph node of the goal point goal_xy (chosen by the goal
+        source) and the path to it from next_id. (ids, goal_id, x, y), ids None if no path."""
+        prm, gm = self.prm_graph, self.global_map
+        tx, ty = (float(v) for v in goal_xy)
+        gid = prm.add_stop_node(tx, ty, gm, geometry.PRM_EDGE_SAFETY_MARGIN_M,
+                                label="goal chosen while walking", is_robot=False)
+        ids = prm.find_path_dijkstra(next_id, gid)
+        return (ids, gid, tx, ty) if ids is not None else (None, None, None, None)
 
     @staticmethod
     def _planner_to(planner, prev_id, next_id, ids, gid, cell):
-        """The planner goes on along ids towards goal gid of cell, keeping the edge being walked."""
+        """The planner goes on along ids towards goal gid (in cell), keeping the edge being walked."""
         planner.set_path(([prev_id] if prev_id != next_id else []) + list(ids), gid)
-        if planner.seen_cell is not None:
-            planner.seen_cell = (planner.seen_cell[0], cell[0], cell[1])
         if planner.bundle is not None:
             planner.bundle = dict(planner.bundle, cell=tuple(cell))
         if tuple(cell) != tuple(getattr(planner, 'target_cell', cell)):
-            planner.target_cell, planner.tried_goals, planner.repicks = tuple(cell), [], 0
+            planner.target_cell, planner.tried_goals = tuple(cell), []
 
     def _waypoints(self):
         """Our GraphNav waypoints by position (map_recording.manual_waypoints), [] without them."""
         ri = getattr(self, 'recordingInterface', None)
         return ri.manual_waypoints() if ri is not None and hasattr(ri, 'manual_waypoints') else []
 
-    def _prepare_next_cell(self, planner, scan, robot, done, why, where="", exclude=()):
+    def _prepare_next_cell(self, planner, scan, robot, done, why, exclude=()):
         """
         In the planning thread (CruisePlanner.switch_job, or _on_no_path), on the fresh scan of
-        the cycle: the cell done is marked (done None: the cell is left because unreachable
-        now, not marked), the next one chosen (cell_rules, not in exclude; only if
-        travel.graphnav_waypoint says cruise), its goal and the path; the planner goes on towards it, keeping the edge being
-        walked. Returns the 'switch' of the plan: next = (row, col), goal and the path ids, or
-        next None and the reason.
+        the cycle: the cell of the goal done is marked (done None: the goal is left because
+        unreachable now), the next goal chosen by the goal source (not near the points in
+        exclude; only if travel.graphnav_waypoint says cruise) and the path to it; the planner
+        goes on towards it, keeping the edge being walked. Returns the 'switch' of the plan:
+        next = (row, col) of the goal's cell, goal and the path ids, or next None and the reason.
         """
         t0 = time.perf_counter()
         env, prm, gm = self.env, self.prm_graph, self.global_map
         if done is not None:
             env.mark_cell_visited(*done)
-        info = dict(kind='cell', done=done, why=why, where=where, next=None)
+        info = dict(kind='cell', done=done, why=why, next=None)
         rules = getattr(env, '_cell_rules', None)
         _seg, prev_id, next_id = planner.robot_edge(robot)
         # Point goals (frontier, serpentine): chosen from the node the robot walks to (the end of the edge being
@@ -1036,17 +1016,17 @@ class CruiseSteps:
         choice = (rules.choose((robot[0], robot[1]), gm, self.sampler, exclude=exclude, **kw)
                   if rules is not None else None)
         if choice is None:
-            info['reason'] = "no other candidate cell"
+            info['reason'] = "no other goal"
             return info
         info['choice'] = choice
         wp, how = travel.graphnav_waypoint((robot[0], robot[1]), choice, self._waypoints())
         if wp is not None:
-            info['reason'] = f"next cell ({choice.row},{choice.col}): {how}"
+            info['reason'] = f"next goal ({choice.node_xy[0]:.2f}, {choice.node_xy[1]:.2f}): {how}"
             return info
         prm.clear_penalties_for_attempt()
-        ids, gid, tx, ty = self._goal_with_path(choice.row, choice.col, scan, robot, next_id, [])
+        ids, gid, tx, ty = self._goal_with_path(choice.node_xy, next_id)
         if ids is None:
-            info['reason'] = f"no goal with a path in the next cell ({choice.row},{choice.col})"
+            info['reason'] = f"no path to the next goal ({choice.node_xy[0]:.2f}, {choice.node_xy[1]:.2f})"
             return info
         self._planner_to(planner, prev_id, next_id, ids, gid, (choice.row, choice.col))
         info.update(next=(choice.row, choice.col), goal=(tx, ty), goal_id=gid, ids=list(ids),
@@ -1057,14 +1037,11 @@ class CruiseSteps:
         """
         In the planning thread (CruisePlanner.no_path_job): no path from the node the robot
         walks to towards the goal, or (why) no way on for the main thread (block_request). If
-        from there the graph goes on (the goal is the problem,
-        not the robot): the goal is excluded for the mission and another one chosen in the cell
-        (up to MAX_BLOCK_REPLANS per cell); with none, the cell is unreachable now and the
-        next one is chosen (_prepare_next_cell; the cell is not marked done nor failed).
-        Returns the 'switch' of the plan: kind 'goal' or 'cell' with the new path ids, or kind
-        'end' with the reason (the cruise ends).
+        from there the graph goes on (the goal is the problem, not the robot): the goal is
+        refused for the rest of the mission (the goal source's refuse) and the next goal chosen
+        (_prepare_next_cell; its cell is not marked done). Returns the 'switch' of the plan:
+        kind 'cell' with the new path ids, or kind 'end' with the reason (the cruise ends).
         """
-        t0 = time.perf_counter()
         env, prm = self.env, self.prm_graph
         row, col = planner.target_cell
         prm.set_robot_node(next_id, 0.0)
@@ -1073,49 +1050,37 @@ class CruiseSteps:
             planner.no_path_job = None
             return dict(kind='end', reason=(f"no path from node {next_id}, and from there the graph reaches only "
                                             f"{n_free} nodes: the robot is shut in, not the goal"))
-        gx, gy = prm.nodes[planner.goal_id]
+        gx, gy = (float(v) for v in prm.nodes[planner.goal_id])
+        rules = getattr(env, '_cell_rules', None)
         if why is not None and "rotation not clear" in why:
             # The robot cannot turn where it is: a fact of this place, not of the goal. The goal is
-            # left for this attempt only (tried_goals), not excluded for the mission.
+            # left for this attempt only (tried_goals), not refused for the mission.
             ML.cruise_goal_left_rotation_not_clear(gx, gy, row, col)
-        else:
-            goal_choice._refuse_goal(env, row, col, gx, gy, why or "no path in the updated graph")
-        planner.tried_goals.append((float(gx), float(gy)))
+        elif rules is not None:
+            rules.refuse(gx, gy)
+            MISSION_STATS['goals_refused'] = MISSION_STATS.get('goals_refused', 0) + 1
+            ML.goal_target_goal_cell_excluded_rest(gx, gy, row, col, why or "no path in the updated graph")
+        planner.tried_goals.append((gx, gy))
         MISSION_STATS['replan_fail_repicks'] = MISSION_STATS.get('replan_fail_repicks', 0) + 1
-        if planner.repicks < P.MAX_BLOCK_REPLANS:
-            planner.repicks += 1
-            ids, gid, tx, ty = self._goal_with_path(row, col, scan, robot, next_id, planner.tried_goals)
-            if ids is not None:
-                self._planner_to(planner, prev_id, next_id, ids, gid, (row, col))
-                return dict(kind='goal', cell=(row, col), goal=(tx, ty), goal_id=gid, ids=list(ids),
-                            n_nodes=len(ids), prep_s=time.perf_counter() - t0)
-        if self._can_switch():
-            info = self._prepare_next_cell(planner, scan, robot, done=None,
-                                           why=f"no goal with a path in cell ({row},{col})",
-                                           exclude={(row, col)})
-            info['left'] = (row, col)
-            if info.get('next') is not None:
-                return info
+        left = f"no path to the goal ({gx:.2f}, {gy:.2f})"
+        if not self._can_switch():
             planner.no_path_job = None
-            return dict(kind='end', left=(row, col),
-                        reason=f"no goal with a path in cell ({row},{col}) and {info.get('reason')}")
+            return dict(kind='end', left=(row, col), reason=left)
+        info = self._prepare_next_cell(planner, scan, robot, done=None, why=left, exclude=planner.tried_goals)
+        info['left'] = (row, col)
+        if info.get('next') is not None:
+            return info
         planner.no_path_job = None
-        return dict(kind='end', left=(row, col), reason=f"no goal with a path in cell ({row},{col})")
+        return dict(kind='end', left=(row, col), reason=f"{left} and {info.get('reason')}")
 
     def _apply_switch(self, sw):
         """Main thread, a plan with what the planning thread prepared (see _prepare_next_cell,
-        _on_no_path): kind 'goal' -- a new goal in the same cell; kind 'cell' -- the next cell
-        (with done: the GraphNav waypoint of the cell done, exploration env._on_chained_visit;
-        with left: the cell left because unreachable now, recorded for the mission in
-        env._cells_left_unreachable). The attempt now on the new goal / cell, the log."""
+        _on_no_path): the next goal (with done: the GraphNav waypoint of the cell of the goal
+        done, exploration env._on_chained_visit; with left: the goal left because unreachable
+        now, its cell recorded for the mission in env._cells_left_unreachable). The attempt now
+        on the new goal, the log."""
         self.target_x, self.target_y = sw['goal']
         self.goal_id = sw['goal_id']
-        self.env._last_attempt_goal = sw['goal']
-        if sw['kind'] == 'goal':
-            self.goal_repicks += 1
-            MISSION_STATS['cruise_goal_repicks'] = MISSION_STATS.get('cruise_goal_repicks', 0) + 1
-            ML.cruise_new_goal_while_walking(sw)
-            return
         done, nxt = sw.get('done'), sw['next']
         if done is not None:
             # The GraphNav waypoint of the cell done (a call to the robot, ~0.8 s) is made after
@@ -1130,7 +1095,7 @@ class CruiseSteps:
             self.env._cells_left_unreachable = getattr(self.env, '_cells_left_unreachable', []) + [left]
             what = f"Cell ({left[0]},{left[1]}) left while walking ({sw['why']}: not failed, unreachable now)"
         self.target_row, self.target_col = nxt
-        self.tried_goals, self.goal_repicks = [], 0
+        self.tried_goals = []
         self.env._chain_choice = sw['choice']
         MISSION_STATS['cruise_switches'] = MISSION_STATS.get('cruise_switches', 0) + 1
         HANDOFF.mark("next cell prepared")

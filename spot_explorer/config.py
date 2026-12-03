@@ -72,15 +72,12 @@ PRM_CONNECTION_RADIUS_M = 3.0
 
 
 # ==================================================================
-# Goal of a cell attempt (the cruise, mission/attempt_cruise.py).
-#   MAX_BLOCK_REPLANS        -- goals of the same cell tried again after a block in one attempt;
-#                               then the cell is left for later.
+# Goal of an attempt (the cruise, mission/attempt_cruise.py).
 #   GOAL_REACHED_TOLERANCE_M -- the robot has arrived within this distance of the goal: the
 #                               frontier stops the robot's centre FRONTIER_BODY_HALF_LENGTH_M +
 #                               FRONTIER_MARGIN_M (0.65 m) before the first point that is not
 #                               free, and the arrival tolerance is the same distance.
 # ==================================================================
-MAX_BLOCK_REPLANS = 3
 GOAL_REACHED_TOLERANCE_M = geometry.FRONTIER_BODY_HALF_LENGTH_M + geometry.FRONTIER_MARGIN_M
 
 # --- GraphNav trail -------------------------------------------------------------------------
@@ -113,35 +110,14 @@ GRAPHNAV_SHORTCUT_MARGIN_M = 0.30
 GRAPHNAV_SDK_LOOP_MAX_M = 2.0
 # A PRM node with less free space than this cannot be reached by the frontier: discarded.
 PRM_NODE_MIN_CLEARANCE_M = geometry.FRONTIER_CLEARANCE_M   # 0.30
-# Within this distance a recovery goal is "the same" as the one that just failed.
-RECOVERY_SAME_GOAL_M = 0.30
 
-# --- Choice of the cell goal (see find_best_point_in_cell) -----------------------------------
-# Preferred free space around the goal, on the global map and on the live scan: 0.08 above the
-# frontier threshold. A goal chosen at the minimum would sit on the threshold and its hysteresis
-# (0.04 m), and be refused live as soon as the data move a little.
-TARGET_CLEARANCE_M = geometry.FRONTIER_CLEARANCE_M + 0.08
-# The goal is chosen at least this far from the cell border when possible: a goal on the border
-# leaves the robot, stopped within the arrival tolerance, outside the cell.
-TARGET_CELL_BORDER_M = 0.30
-# Arrival by tolerance with the robot just outside the cell counts if the centre is outside by at
-# most ARRIVAL_OUTSIDE_CELL_M (the nose, 0.55 m ahead, is inside anyway). It is the arrival
-# tolerance minus the border margin: with a goal TARGET_CELL_BORDER_M inside the cell and the
-# robot GOAL_REACHED_TOLERANCE_M from it, the arrival always counts.
-ARRIVAL_OUTSIDE_CELL_M = GOAL_REACHED_TOLERANCE_M - TARGET_CELL_BORDER_M      # = 0.35
-# A goal refused by the frontier (live free space below the threshold, or a block confirmed
-# within this distance of it) stays excluded for its cell until the end of the mission (see
-# _refuse_goal). This already applies at the first frontier stop: if the frontier stops for an
-# obstacle within this distance of the goal, or beyond the end of the path (in the half body in
-# front of the nose), the goal is the problem, not the way, and another one is chosen at once
-# (CellAttempt._repick_goal).
-REFUSED_GOAL_BLOCK_M = 0.35
-# Candidates tried when another goal in the cell is chosen, before giving up if none has a path
-# in the graph (CellAttempt._repick_goal).
-GOAL_REPICK_CANDIDATES = 3
+# The robot ends a goal near the edge of its cell: the GraphNav waypoint of the cell is still
+# made if the robot is outside the cell by at most ARRIVAL_OUTSIDE_CELL_M
+# (exploration.Mission._on_visited; goes with the waypoints by cell).
+ARRIVAL_OUTSIDE_CELL_M = 0.35
 # Failed replan (the updated graph has no path to the goal): if from the robot the graph still
 # reaches at least REPLAN_FAIL_ROBOT_FREE_NODES nodes, the goal is isolated, not the robot, and
-# another goal with a path is chosen at once (CellAttempt._repick_goal).
+# it is refused and the next goal is chosen at once (attempt_cruise._on_no_path).
 REPLAN_FAIL_ROBOT_FREE_NODES = 6
 
 # ==================================================================

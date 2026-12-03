@@ -64,11 +64,11 @@ class Mission:
 
     # --- Shared pieces -----------------------------------------------------------------------
 
-    def _attempt(self, row, col):
-        """One attempt to enter cell (row, col) from the current position."""
+    def _attempt(self, choice):
+        """One attempt on the goal of choice (travel.Choice) from the current position."""
         check = cell_attempt.attempt_enter_cell_from_position(
             self.local_grid, self.global_grid, self.robot_state_client, self.command_client,
-            self.env, row, col, self.sampler, self.prm, self.mission_folder,
+            self.env, choice.row, choice.col, choice.node_xy, self.sampler, self.prm, self.mission_folder,
             self.visualization_counter, self.recordingInterface, self.verification_tracker,
             mobility_kwargs=self.mobility_kwargs)
         HANDOFF.mark("end of the attempt")
@@ -105,7 +105,7 @@ class Mission:
         wp, how = travel.graphnav_waypoint((x, y), choice, self.recordingInterface.manual_waypoints())
         ML.travel_decision(choice.row, choice.col, how)
         if wp is None:
-            return self._attempt(choice.row, choice.col)
+            return self._attempt(choice)
         MISSION_STATS['graphnav_trips'] = MISSION_STATS.get('graphnav_trips', 0) + 1
         attempt_cruise.stop_if_moving(self.env, "far goal: GraphNav")
         return self._travel_to_choice(choice, wp)
@@ -119,7 +119,7 @@ class Mission:
             return 'fall' if res == 'fall' else None
         if attempt_common.battery_return_due("after the GraphNav move"):
             return None
-        return self._attempt(choice.row, choice.col)
+        return self._attempt(choice)
 
     def _graphnav_to(self, wp, label, face_xy):
         """GraphNav trip to the waypoint wp (data of map_recording), with our shortcuts first:

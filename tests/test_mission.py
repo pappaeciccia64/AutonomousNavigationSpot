@@ -62,13 +62,11 @@ from spot_explorer.planning import safe_frontier
 from spot_explorer.perception import low_obstacles   # noqa: E402
 from spot_explorer.perception import slopes   # noqa: E402
 from spot_explorer.mission import mission_prm   # noqa: E402
-from spot_explorer.planning import goal as goal_choice   # noqa: E402
 from spot_explorer.mission import cell_attempt as _cell_attempt   # noqa: E402
 from spot_explorer.mission import attempt_common   # noqa: E402
 from spot_explorer.robot import battery
 from spot_explorer.mission import attempt_cruise, cell_attempt, exploration
 from spot_explorer.mission import run as mission_run
-from spot_explorer.planning import goal
 from spot_explorer.robot import motion
 from spot_explorer.graphnav import map_recording
 from spot_explorer import config
@@ -341,10 +339,9 @@ class _NoTilt(T._NoTilt):
 @contextlib.contextmanager
 def _with_failures():
     """Forced failures, always the same: the 1st, 4th, 7th... attempt and the 2nd fail
-    without moving the robot, one goal choice in 5 finds no points, the first GraphNav
-    move ends with a fall (fake: the robot is already standing)."""
+    without moving the robot, the first GraphNav move ends with a fall (fake: the robot is
+    already standing)."""
     real_attempt = cell_attempt.attempt_enter_cell_from_position
-    real_best = goal.find_best_point_in_cell
     real_fall = motion.check_and_recover_fall
     n = {'attempts': 0, 'goals': 0, 'trips': 0}
 
@@ -355,13 +352,6 @@ def _with_failures():
             return False
         return real_attempt(*a, **k)
 
-    def best(*a, **k):
-        n['goals'] += 1
-        if n['goals'] % 5 == 3:
-            print(f"[FAKE] no goal point ({n['goals']})")
-            return None, None, None, None
-        return real_best(*a, **k)
-
     def fall(rsc, cc, gm, why, *a, **k):
         if why == "during the move with GraphNav":
             n['trips'] += 1
@@ -371,13 +361,11 @@ def _with_failures():
         return real_fall(rsc, cc, gm, why, *a, **k)
 
     cell_attempt.attempt_enter_cell_from_position = attempt
-    goal.find_best_point_in_cell = best
     motion.check_and_recover_fall = fall
     try:
         yield n
     finally:
         cell_attempt.attempt_enter_cell_from_position = real_attempt
-        goal.find_best_point_in_cell = real_best
         motion.check_and_recover_fall = real_fall
 
 

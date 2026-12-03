@@ -1,5 +1,5 @@
 """
-Frontier goals: the mission option `--goals frontier` (the default is `--goals cells`).
+Frontier goals: the mission option `--goals frontier` (the default is `--goals serpentine`).
 
 The goal does not come from the next cell of the visit: one Dijkstra search from the robot
 stops at the first frontier node it settles, i.e. the frontier node that is cheapest to
@@ -10,14 +10,10 @@ area, seen free in the global map, with a valid edge towards a node never seen. 
 its distance to the obstacles is known: the cheapest frontier node is not one squeezed
 against a box.
 
-The attempt is the one of the cells (cell_attempt -> cruise) towards the cell that contains
-the node, with the goal forced on the node (env._forced_goal, read by
-goal.find_best_point_in_cell). FrontierRules has the choose() of cell_rules.CellRules: in
-cruise the next goal is prepared by the planning thread as the next cell is, and the robot
-goes from one frontier goal to the next without stopping. The cells are only containers:
-the rules made for them (a cell done when seen, paths limited to the explored cells) do not
-apply (env.goal_mode == 'frontier', read by cells.cell_seen_fraction and
-mission_prm.planning_cells).
+The attempt (cell_attempt -> cruise) goes to the node: FrontierRules.choose gives it as a
+travel.Choice. In cruise the planning thread prepares the next goal with the same choose(),
+and the robot goes from one frontier goal to the next without stopping. A goal with no path
+is refused for the rest of the mission (refuse, from attempt_cruise._on_no_path too).
 
 End: no frontier node reachable, or the mission area seen above FRONTIER_END_SEEN.
 With Spot's local grids (~4 m) the frontier is ~2 m ahead: short goals. With a wider window
@@ -87,25 +83,23 @@ class FrontierRules:
         self.refused.append((float(x), float(y)))
 
     def choose(self, robot_xy, global_map, sampler=None, waypoints=None, exclude=(), start_node=None):
-        """The cell of the first frontier node a Dijkstra search from the robot settles, as a
-        travel.Choice, its goal forced on the node; None if none. start_node: the search
-        starts from this node instead (in cruise, the node the robot walks to, where the path
-        to the new goal starts: attempt_cruise._prepare_next_cell), FRONTIER_MIN_DIST_M measured
-        from it."""
+        """The first frontier node a Dijkstra search from the robot settles, as a travel.Choice;
+        None if none. Not within FRONTIER_REFUSED_RADIUS_M of a refused goal or of a point in
+        exclude (goals left in this attempt). start_node: the search starts from this node
+        instead (in cruise, the node the robot walks to, where the path to the new goal starts:
+        attempt_cruise._prepare_next_cell), FRONTIER_MIN_DIST_M measured from it."""
         prm, env = self.prm, self.env
         if start_node is not None and start_node in prm.nodes:
             x, y = (float(v) for v in prm.nodes[start_node])
         else:
             start_node = None
             x, y = float(robot_xy[0]), float(robot_xy[1])
-        excl = {tuple(int(v) for v in c) for c in (exclude or ())}
+        avoid = list(self.refused) + [tuple(float(v) for v in p) for p in (exclude or ())]
 
         def usable(i):
             nx, ny = prm.nodes[i]
-            if tuple(int(v) for v in env.get_cell_from_world(nx, ny)) in excl:
-                return False
             return (float(np.hypot(nx - x, ny - y)) >= FRONTIER_MIN_DIST_M
-                    and all(float(np.hypot(nx - rx, ny - ry)) > FRONTIER_REFUSED_RADIUS_M for rx, ry in self.refused))
+                    and all(float(np.hypot(nx - rx, ny - ry)) > FRONTIER_REFUSED_RADIUS_M for rx, ry in avoid))
         front = {i for i in frontier_nodes(prm, global_map, env) if usable(i)}
         if not front:
             return None
@@ -123,7 +117,6 @@ class FrontierRules:
             end = beyond
         gx, gy = (float(v) for v in prm.nodes[end])
         row, col = (int(v) for v in env.get_cell_from_world(gx, gy))
-        env._forced_goal = (row, col, gx, gy)
         self.last = (end, gx, gy, float(dist[frontier_node]), len(front))
         MISSION_STATS['frontier_goals'] = MISSION_STATS.get('frontier_goals', 0) + 1
         fx, fy = (float(v) for v in prm.nodes[frontier_node])
@@ -190,10 +183,7 @@ class FrontierMission(exploration.Mission):
     def explore(self):
         self.env.goal_mode = self.GOAL_MODE
         ML.goal_source_intro(self.TAG, self.intro())
-        try:
-            self._explore_frontier()
-        finally:
-            self.env._forced_goal = None
+        self._explore_frontier()
 
     def _explore_frontier(self):
         rules = self.rules = self.make_rules()
@@ -221,10 +211,9 @@ class FrontierMission(exploration.Mission):
             self.env._attempt_left_unreachable = False
             self.env._attempt_fail_why = None
             ok = self._go(choice)
-            # In cruise the robot may have gone on through other frontier goals: the last one.
-            last = getattr(self.env, '_forced_goal', None) or (choice.row, choice.col) + choice.node_xy
-            self.env._forced_goal = None
-            row, col, gx, gy = last
+            # In cruise the robot may have gone on through other goals: the last one.
+            last = getattr(self.env, '_chain_choice', None) or choice
+            row, col, (gx, gy) = last.row, last.col, last.node_xy
             x, y, _, _ = connection.getPosition(self.robot_state_client)
             if ok or float(np.hypot(x - gx, y - gy)) <= P.GOAL_REACHED_TOLERANCE_M:
                 failures = 0
@@ -243,17 +232,13 @@ class FrontierMission(exploration.Mission):
         self._log_progress(final=True)
 
     def _first_scan(self):
-        """No global map or no edge yet (start of the mission): one attempt on the cell the robot
-        is in, with the goal on the robot itself -- the first scan, the global maps and the edges
-        are made by the attempt as with the cells, then it ends at once (arrived)."""
+        """No global map or no edge yet (start of the mission): one attempt with the goal on the
+        robot itself -- the first scan, the global maps and the edges are made by the attempt,
+        then it ends at once (arrived)."""
         if self.global_grid.global_occupancy_map is not None and any(self.prm.edges.values()):
             return
         x, y, _, _ = connection.getPosition(self.robot_state_client)
         row, col = (int(v) for v in self.env.get_cell_from_world(x, y))
         ML.frontier_first_scan(self.TAG, row, col)
-        self.env._forced_goal = (row, col, float(x), float(y))
-        try:
-            self._attempt(row, col)
-        finally:
-            self.env._forced_goal = None
+        self._attempt(travel.Choice(row, col, 0, 0.0, None, None, None, (float(x), float(y))))
 

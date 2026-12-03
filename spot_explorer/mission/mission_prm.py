@@ -5,7 +5,6 @@ from spot_explorer import config as P
 from spot_explorer.perception import geometry
 from spot_explorer.planning import roadmap
 from spot_explorer.planning.mission_graph import build_mission_graph
-from spot_explorer import missionLog as ML
 
 
 # =========================================================================================

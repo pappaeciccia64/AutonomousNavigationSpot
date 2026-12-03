@@ -189,13 +189,8 @@ def print_configuration():
           f"({P.BATTERY_RETURN_CONFIRM} readings in a row; 0 = off), reading at most every "
           f"{P.BATTERY_SAMPLE_S:.0f} s, data in battery.csv")
     print(f"[CONFIG] GOAL: arrival tolerance {P.GOAL_REACHED_TOLERANCE_M:.2f} m "
-          f"(= half body + frontier margin), point chosen again up to "
-          f"{P.MAX_BLOCK_REPLANS} times if it turns out unreachable")
-    print(f"[CONFIG] GOAL CHOICE: only points reachable from the robot in the graph (if there "
-          f"are any), preferred free space {P.TARGET_CLEARANCE_M:.2f} m (minimum "
-          f"{geometry.PLAN_CLEARANCE_M:.2f}), at least {P.TARGET_CELL_BORDER_M:.2f} m from the border "
-          f"of the cell, goals refused by the frontier excluded for the mission; arrival "
-          f"valid even with the robot outside the cell up to {P.ARRIVAL_OUTSIDE_CELL_M:.2f} m")
+          f"(= half body + frontier margin); a goal without a path is refused for the mission and "
+          f"the goal source gives the next one")
 
 
 def grid_env_invalid(env_grid, rows, cols, cell):
@@ -1021,13 +1016,6 @@ def cruise_goal_left_rotation_not_clear(gx, gy, row, col):
               f"(not excluded for the mission: the rotation is not clear where the robot is).")
 
 
-def cruise_new_goal_while_walking(sw):
-    if enabled('CRUISE'):
-        print(f"[CRUISE] New goal ({sw['goal'][0]:.2f}, {sw['goal'][1]:.2f}) in cell ({sw['cell'][0]},"
-              f"{sw['cell'][1]}) chosen while walking (the previous one has no path any more): "
-              f"{sw['n_nodes']} nodes, prepared in the planning thread in {sw['prep_s']:.2f} s.")
-
-
 def cruise_next_cell_prepared(what, nxt, sw):
     if enabled('CRUISE'):
         print(f"[CRUISE] {what}: next cell ({nxt[0]},{nxt[1]}), goal ({sw['goal'][0]:.2f}, {sw['goal'][1]:.2f}), "
@@ -1089,11 +1077,6 @@ def attempt_scan_edges_edges_discarded_once_live(self):
         print(f"[EDGES] {self.prm_graph.live_veto_last} edges discarded at once by the live "
               f"scan (they pass less than {edge_evaluation.LIVE_PREFILTER_OD_M:.2f} m from an "
               f"obstacle just seen), before the slope.")
-
-
-def attempt_scan_fail_valid_goal_cell_current(self):
-    if enabled('FAIL'):
-        print(f"[FAIL] No valid goal in cell ({self.target_row},{self.target_col}) from the current position")
 
 
 def attempt_scan_graph_disconnected_robot_start_coordinates(self):
@@ -1542,8 +1525,8 @@ def summary_cruises_and_cells():
               + (f"; on the way {g('cells_on_the_way')}" if g('cells_on_the_way') else ""))
         print(f"Attempt starts from the planning thread: {g('thread_first_turns', 0)}, no start in cruise "
               f"{g('thread_first_turn_fallbacks', 0)}, failed {len(g('start_failures', []))}; cell failures "
-              f"{g('cell_failures', 0)}, cruises that did not walk {g('cruise_stalls', 0)}; goals chosen again "
-              f"while walking {g('cruise_goal_repicks', 0)}")
+              f"{g('cell_failures', 0)}, cruises that did not walk {g('cruise_stalls', 0)}; goals refused "
+              f"{g('goals_refused', 0)}")
         exits = g('cruise_exits') or {}
         if exits:
             print("Ends of the cruises: " + ", ".join(f"{k} {v}" for k, v in sorted(exits.items(), key=lambda kv: -kv[1])))
@@ -1800,28 +1783,6 @@ def goal_target_goal_cell_excluded_rest(x, y, row, col, why):
     if enabled('TARGET'):
         print(f"[TARGET] Goal ({x:.2f}, {y:.2f}) of cell ({row},{col}) excluded for the "
               f"rest of the mission: {why}.")
-
-
-def goal_target_cell_centre_discarded_point(cell_row, cell_col, min_clear, center_reason):
-    if enabled('TARGET'):
-        print(f"[TARGET] Cell ({cell_row},{cell_col}): centre {center_reason or 'discarded'} and "
-              f"no point of the cell at least {min_clear:.2f} m from obstacles. "
-              f"No valid goal.")
-
-
-def goal_target_cell_using_geometric_centre(cell_row, cell_col, bx, by, state, flag_txt, reach_note):
-    if enabled('TARGET'):
-        print(f"[TARGET] Cell ({cell_row},{cell_col}): using the geometric centre "
-              f"({bx:.2f}, {by:.2f}), {state}{flag_txt}{reach_note}.")
-
-
-def goal_target_cell_centre_using_seen(cell_row, cell_col, center_reason, bx, by, flag_txt, reach_note, n_seen, chosen, blocked, rows):
-    if enabled('TARGET'):
-        print(f"[TARGET] Cell ({cell_row},{cell_col}): centre {center_reason}, using the "
-              f"{'free' if chosen['seen'] else 'unknown'} point ({bx:.2f}, {by:.2f}), {chosen['dc']:.2f} m "
-              f"from the centre{flag_txt}{reach_note}  [free={n_seen} unknown={len(rows) - n_seen} "
-              f"discarded={len(blocked)} tight={sum(r['tight'] for r in rows)} "
-              f"on_border={sum(r['edge'] for r in rows)} refused={sum(r['refused'] for r in rows)}]")
 
 
 # =========================================================================================
@@ -2225,10 +2186,3 @@ def cruise_wait_next_cell_at_goal(dt, wait_s):
     if enabled('CRUISE'):
         print(f"[CRUISE] At the goal of the cell done, {dt:.1f} s after asking the next "
               f"cell: standing until it is prepared (at most {wait_s:.0f} s).")
-
-
-def cruise_new_goal_while_walking(sw):
-    if enabled('CRUISE'):
-        print(f"[CRUISE] New goal ({sw['goal'][0]:.2f}, {sw['goal'][1]:.2f}) in cell ({sw['cell'][0]},"
-              f"{sw['cell'][1]}) chosen while walking (the previous one has no path any more): "
-              f"{sw['n_nodes']} nodes, prepared in the planning thread in {sw['prep_s']:.2f} s.")
