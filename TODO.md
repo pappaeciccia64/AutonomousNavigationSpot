@@ -6,6 +6,54 @@ with the reason: progress is read there, here only what is missing.
 
 ---
 
+## Hand-off 03-12 (office PC, afternoon): where the cleanup stands
+
+Decided 03-12 with the user: **clean the code first, then new work.** Done today (CHANGELOG
+03-12): one test for "goal already seen" (serpentine 8.7 -> 7.0 min); Gian's `missionLog.py`
+brought here (gian-branch d6a2eca, applied as a diff: the two repositories share no history;
+what it broke fixed); one log switch (`missionLog.LOG_ENABLED`); **the cell mode deleted** (step A
+below), serpentine the default goal source, frontier kept.
+
+**Validated in Isaac 03-12** (boscaglia, `--length 14 --width 14 --seed 177747119 --density 5`):
+after step A serpentine 7.5 min (13:47; a GraphNav at the end of the first row, way 8.1 m just
+over the 8 m threshold), frontier 6.6 min (13:57).
+
+**How we work now (added 03-12)**
+- Pushes only from PyCharm by the user (account pappaeciccia64): on the office PC terminal git
+  goes through `gh`, logged in as Gian. Claude commits locally only.
+- Gian's repository is the local remote `gian` (GennaiG00/AutonomousNavigationSim): his
+  `gian-branch` is merged here; after this, he starts again from `continuous-motion`.
+- `andrea-branch`: our code goes there (one commit) when the cleanup is done, for Gian to review.
+
+**Next steps of the cells out** (each: fast tests, Isaac serpentine + frontier, commit, push):
+1. *The goal is a point*: a goal object instead of cell + `env._forced_goal`; the attempt goes
+   to a point (success = distance from the goal, not "in the cell"); `goal.find_best_point_in_cell`
+   and `tests/test_goal_selection.py` go; `recovery` without points of the cell.
+2. *The mission area is a rectangle* (origin, heading, length, width, start position), not a
+   grid: serpentine, coverage, frontier use it; `cells.py` shrinks to it; `--rows/--cols/--cell`
+   go.
+3. *Waypoints by position only* (`create_default_waypoint` without the cell,
+   `get_all_manual_waypoints_with_cells`).
+4. *Viewers, summary, mission_report, messages* without cells (the summary still prints "Cells:
+   chosen near 0 / far 0"); progress and end in area seen.
+5. *Long tests* (`test_mission`, `test_e2e_loop`, `test_cruise`, `test_any_goal`, `test_replay`):
+   built on the cell mode, broken since step A; to adapt to the serpentine (the general
+   mechanics: cruise, rotations, blocks) or drop the parts about cell rules.
+
+**Found 03-12, to discuss after the cleanup**
+- GraphNav threshold: on a 14 m area the change of row falls at 8-9 m, right at
+  `GRAPHNAV_MIN_WAY_M`; with zero drift in the simulator it is only a stop. Also the way is
+  measured from two starts (planning thread from the node ahead, mission loop from the robot):
+  12:40:17 one said GraphNav, the other cruise.
+- Return to wp_0 after the frontier (13:57): 218 s, GraphNav path 68.5 -> 48.5 m with 25
+  shortcuts of at most 3 m, for a robot 11.6 m from wp_0. Longer shortcuts, or a cruise back on
+  the global map then GraphNav for the last stretch.
+- Frontier: fast to 75% seen, then pockets left behind (two GraphNav trips at 11:38).
+- Turning after a GraphNav arrival (`toward_goal` faces the goal of that trip, then 90-110 deg
+  to the next one).
+
+---
+
 ## Hand-off 30-11 (from the home PC to the office PC)
 
 What was discussed and decided with Andrea up to 30-11, for whoever goes on from here.
@@ -35,7 +83,8 @@ What was discussed and decided with Andrea up to 30-11, for whoever goes on from
   phase. To try in Isaac, then on the CORE (where the cycle was ~0.4 s, at the limit of the
   0.4 s period): period 1.0 s with the edge options on, compared with today.
 
-**Point 4: the mission cells out of the main code** -- agreed, to do, in steps (fast tests +
+**Point 4: the mission cells out of the main code** -- (03-12: steps 1, 2 and the cell mode done;
+the rest in "Hand-off 03-12" above) agreed, to do, in steps (fast tests +
 simulator missions after each, then push):
 1. Mission area in metres: `--width`/`--length` instead of `--rows`/`--cols`; same frame (origin
    and heading of the robot at power-on) and same start positions (corners, centre, mid sides).
