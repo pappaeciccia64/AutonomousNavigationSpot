@@ -62,6 +62,7 @@ import pickle
 import sys
 
 import threading
+import time
 import numpy as np
 
 PNG_MODE = "--png" in sys.argv
@@ -84,6 +85,8 @@ from spot_explorer.perception import global_maps
 from spot_explorer.perception import slopes
 from spot_explorer.perception import spot_grid
 from spot_explorer.legacy import modern
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # the tools folder
+import serpentine_ref                                 # noqa: E402
 
 SLOPE_THRESHOLD = slopes.SLOPE_THRESHOLD    # only used to colour the edges
 
@@ -716,6 +719,11 @@ class MissionContext:
             self.scans = scans = [it[2] for it in items]
             self.scan_files = scan_files = [it[3] for it in items]
         self.traj = self._load_trajectory(folder)
+        # Serpentine missions: the goal source and the points taken as goals (serpentine_ref).
+        name = os.path.basename(os.path.normpath(folder))
+        self.goals, self.serp_chosen = serpentine_ref.read_log(os.path.join(
+            os.path.dirname(os.path.dirname(os.path.normpath(folder))), "MissionLogs", name, "mission_log.txt"))
+        self._serp = {}                  # PRM view name -> serpentine points
         occ = self._load_pkl_cells(folder, "global_occupancy_map.pkl", 'grid')
         ter = self._load_pkl_cells(folder, "global_terrain_map.pkl", 'height_count')
         self.final_map = self.final_terrain = None
@@ -1542,6 +1550,15 @@ def draw_global(ax, ctx, i, final=False, raw=False, bg='obstacles', navgraph=Fal
         _draw_cells(ax, vd)
     except Exception as e:
         print(f"[viewer] cells not drawn: {e}")
+    if ctx.goals == 'serpentine' and vis:
+        try:
+            if vis[0] not in ctx._serp:
+                ctx._serp[vis[0]] = serpentine_ref.points_from_view(vd)
+            now = None if final or t_now is None else time.strftime('%H:%M:%S', time.localtime(t_now))
+            chosen = [k for hms, k in ctx.serp_chosen if now is None or hms <= now]
+            serpentine_ref.draw(ax, ctx._serp[vis[0]], chosen, None if final or not chosen else chosen[-1], zorder=3)
+        except Exception as e:
+            print(f"[viewer] serpentine not drawn: {e}")
     if vd is not None:
         xy = {int(k): tuple(p) for k, p in zip(_arr(vd, 'prm_node_ids', ()), _arr(vd, 'prm_node_xy', (2,)))}
         # This panel draws ALL the graph edges (up to ~90 000), as a cached image

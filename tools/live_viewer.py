@@ -25,7 +25,9 @@ In the figure (a single layer with everything on top):
   cells       green visited, red blocked, hatched to explore, blue border = goal
   PRM graph   light grey
   blue        path taken (dashed = GraphNav)
-  orange      path planned now; star = goal in the cell
+  orange      path planned now; star = goal
+  violet      serpentine missions: the wanted serpentine, points numbered in order (filled =
+              taken as goal, ringed = the current one)
   X           where the safe frontier stops (red obstacle, purple end of data, green end
               of path); thick green line = allowed advance
   arrow       the robot
@@ -49,6 +51,7 @@ import matplotlib.patches as patches
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # project folder
 sys.path.insert(0, HERE)                                     # the spot_explorer package
 from spot_explorer.legacy import modern, modern_log_line     # noqa: E402
+import serpentine_ref                                        # noqa: E402
 MOSAIC_RES = 0.10           # side of the mosaic cells, m
 REFRESH_S = 1.0             # how often to re-read, live
 LOG_TAGS = ('[PROGRESS]', '[COVERAGE]', '[TARGET]', '[ATTEMPT]', '[VISITED]', '[BLOCKED]', '[BLOCK]',
@@ -209,6 +212,13 @@ class LiveState:
         m = re.match(r'\[TARGET\] Cell \((\d+),(\d+)\)', text)
         if m:
             s['target_cell'] = (int(m.group(1)), int(m.group(2)))
+        # The goal source and the serpentine points taken as goals (serpentine_ref).
+        m = serpentine_ref.GOALS_RE.search(text)
+        if m:
+            s['goals'] = m.group(1)
+        m = serpentine_ref.POINT_RE.search(text)
+        if m:
+            s.setdefault('serp_chosen', []).append(int(m.group(1)) - 1)
         if text.startswith('[PROGRESS]'):
             s['progress'] = text[len('[PROGRESS] '):]
         elif text.startswith('[COVERAGE]'):
@@ -369,6 +379,13 @@ def draw(fig, ax_map, ax_txt, st, follow, until=None):
     cell = st.log_state.get('target_cell', cell)  # FIX 26-11: goal cell from the log, it changes while walking
     _draw_cells(ax_map, st.vis, cell, st.log_state.get('cell_status'))  # FIX 26-11: cell status from the log
     _draw_graph(ax_map, st.vis, d)  # FIX 26-11: graph of the latest scan (prm_live_*)
+    serp = st.log_state.get('goals') == 'serpentine'
+    if serp:
+        # The wanted serpentine (serpentine_ref), rebuilt once per PRM view.
+        if getattr(st, 'serp_from', None) != st.vis_path:
+            st.serp_from, st.serp_pts = st.vis_path, serpentine_ref.points_from_view(st.vis)
+        chosen = st.log_state.get('serp_chosen', [])
+        serpentine_ref.draw(ax_map, st.serp_pts, chosen, chosen[-1] if chosen else None, zorder=4)
     # The global frontier nodes of that cycle (frontier.frontier_nodes, saved with the scan).
     if d is not None and 'prm_frontier_xy' in d and len(np.asarray(d['prm_frontier_xy']).ravel()):
         fr = np.asarray(d['prm_frontier_xy'], float).reshape(-1, 2)
@@ -458,7 +475,10 @@ def draw(fig, ax_map, ax_txt, st, follow, until=None):
            Line2D([], [], color='gold', marker='*', mec='k', ms=11, ls='', label='goal'),
            Line2D([], [], color='k', marker='x', ms=8, mew=2, ls='', label='end of the frontier'),
            Line2D([], [], color='black', marker='^', mfc='white', ms=8, ls='', label='start')]
-    ax_map.legend(handles=leg, loc='upper center', bbox_to_anchor=(0.5, -0.035), ncol=4, fontsize=7.5,
+    if serp:
+        leg += [Line2D([], [], color=serpentine_ref.COLOR, ls='--', marker='o', mfc='white', ms=5,
+                       label='wanted serpentine (filled: taken as goal)')]
+    ax_map.legend(handles=leg, loc='upper center', bbox_to_anchor=(0.5, -0.035), ncol=5, fontsize=7.5,
                   frameon=False)
     name = os.path.basename(st.mm).replace('Mission_', '')
     when = time.strftime('%H:%M:%S', time.localtime(until if until is not None else time.time()))

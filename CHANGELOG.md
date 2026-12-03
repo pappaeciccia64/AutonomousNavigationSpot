@@ -8,6 +8,15 @@ Until 29-10-2026 the code was a flat set of Italian-named modules (`easy_walk.py
 
 ---
 
+## 2026-12-03 (viewers: the wanted serpentine)
+
+`tools/serpentine_ref.py`: for the missions whose log says `[CONFIG] Goals: serpentine`,
+live_viewer and mission_viewer draw the serpentine the mission wants (violet dashed line, points
+numbered in visiting order), rebuilt from the PRM view (`*_vis.npz`: grid, start cell, heading)
+with the mission's own `serpentine.serpentine_points`. Filled = taken as goal
+(`[SERPENTINE] Goal: point k of n` in the log, up to the time shown), ringed = the current one,
+empty = skipped because already seen or not reached yet. Works on the past serpentine missions too.
+
 ## 2026-12-03 late afternoon (the cells out, step B: the attempt goes to a point)
 
 Serpentine and frontier always choose a point; the cell carried it (`env._forced_goal`, read
