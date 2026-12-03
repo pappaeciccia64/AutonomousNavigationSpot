@@ -131,7 +131,7 @@ def replay_end(job):
             if found is None:
                 break
             rem = list(found[1:])
-            poly = [robot[:2]] + [prm.get_node_position(n) for n in rem]
+            poly = [robot[:2]] + [prm.nodes[n] for n in rem]
             fr = safe_frontier.compute_safe_frontier(poly, snap, allow_escape=False)
             e = PC.closed_edge(poly, [tmp] + rem, fr)
             if e is None or e in dropped or len(dropped) >= MAX_DROPS:
@@ -145,7 +145,7 @@ def replay_end(job):
         return head + " | NO PATH from the robot"
     adv = PC.walk_advance(poly, fr)
     adv, turn_stop, back, _turns = PC.CruisePlanner._turns_within(poly, rem, adv, snap, robot[2])
-    nx, ny = prm.get_node_position(rem[0])
+    nx, ny = prm.nodes[rem[0]]
     brg = (math.degrees(math.atan2(ny - robot[1], nx - robot[0]) - robot[2]) + 180.0) % 360.0 - 180.0
     where = 'ahead' if abs(brg) < 45 else 'behind' if abs(brg) > 135 else 'side'
     same = 'same' if rem[:1] == old_ids[:1] else 'old path' if rem[0] in old_ids else 'new'

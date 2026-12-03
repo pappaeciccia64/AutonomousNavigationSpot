@@ -9,6 +9,7 @@ from spot_explorer.planning import safe_frontier
 
 from spot_explorer import config as P
 from spot_explorer.records import TrajectoryLog
+from spot_explorer import missionLog as ML
 
 
 
@@ -47,14 +48,13 @@ def retreat_along_traveled_path(env, robot_state_client, command_client,
     mobility_kwargs = mobility_kwargs or {}
     traveled = getattr(env, '_traveled_arcs', None)
     if not traveled:
-        print("[RETREAT] No travelled leg recorded: I do not know where I came from, "
-              "I do not back up.")
+        ML.recovery_retreat_travelled_leg_recorded_do()
         return 0, 0.0
 
     done, total = 0, 0.0
     for _ in range(max_segments):
         if not traveled:
-            print("[RETREAT] Recorded travelled legs exhausted.")
+            ML.recovery_retreat_recorded_travelled_legs_exhausted()
             break
 
         from_x, from_y, to_x, to_y = traveled[-1]
@@ -63,13 +63,11 @@ def retreat_along_traveled_path(env, robot_state_client, command_client,
 
         gap = float(np.hypot(to_x - robot_x, to_y - robot_y))
         if gap > P.RETREAT_CONTINUITY_M:
-            print(f"[RETREAT] I am not where the last recorded leg ended (distance {gap:.2f} m, "
-                  f"e.g. after a move with GraphNav): I do not back up blind.")
+            ML.recovery_retreat_am_where_last_recorded(gap)
             del traveled[:]
             break
         if seg_len > P.RETREAT_MAX_SEGMENT_M:
-            print(f"[RETREAT] The way-back leg is {seg_len:.2f} m long (beyond "
-                  f"{P.RETREAT_MAX_SEGMENT_M:.1f} m): I do not retrace it backwards.")
+            ML.recovery_retreat_way_back_leg_long(seg_len)
             break
 
         if seg_len < P.RETREAT_MIN_SEGMENT_M:
@@ -82,12 +80,10 @@ def retreat_along_traveled_path(env, robot_state_client, command_client,
                 status = safe_frontier.verify_arc_safety(robot_x, robot_y, from_x, from_y,
                                                            pts, obstacle_mask)
                 if status == 'blocked':
-                    print(f"[RETREAT] The way-back leg towards ({from_x:.2f}, {from_y:.2f}) "
-                          f"is obstructed in the current scan. I stop here.")
+                    ML.recovery_retreat_way_back_leg_towards(from_x, from_y)
                     break
 
-        print(f"[RETREAT] Leg {done + 1}/{max_segments}: going back towards "
-              f"({from_x:.2f}, {from_y:.2f}), {seg_len:.2f} m backwards.")
+        ML.recovery_retreat_leg_going_back_towards(max_segments, from_x, from_y, seg_len, done)
         with TrajectoryLog(robot_state_client, 'retreat', (from_x, from_y)):
             success, dist = motion.move_to_world_point_without_turning(
                 from_x, from_y, "vision", command_client, robot_state_client, **mobility_kwargs)
@@ -95,15 +91,14 @@ def retreat_along_traveled_path(env, robot_state_client, command_client,
         traveled.pop()
 
         if not success:
-            print(f"[RETREAT] The way back stopped after {dist:.2f} m. "
-                  f"Interrupting the retreat.")
+            ML.recovery_retreat_way_back_stopped_after(dist)
             break
         done += 1
 
     if done:
-        print(f"[RETREAT] Completed: {done} legs, {total:.2f} m travelled backwards.")
+        ML.recovery_retreat_completed_legs_travelled_backwards(done, total)
     else:
-        print("[RETREAT] No leg travelled.")
+        ML.recovery_retreat_leg_travelled()
     return done, total
 
 

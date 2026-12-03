@@ -18,6 +18,7 @@ from spot_explorer.records import HANDOFF, MISSION_STATS, append_csv, visualize_
 from spot_explorer.mission import attempt_common, cell_attempt
 from spot_explorer.mission import cell_rules
 from spot_explorer.mission import travel
+from spot_explorer import missionLog as ML
 
 
 # =========================================================================
@@ -56,10 +57,7 @@ class Mission:
         self.mission_folder = mission_folder
         self.mobility_kwargs = mobility_kwargs
         self.path = env.generate_visit_path(P.MISSION_VISIT_ORDER, start_cell=env.start_cell)
-        print(f"[CONFIG] Visiting order: {env.visit_order_name(P.MISSION_VISIT_ORDER)} "
-              f"(from {P.MISSION_VISIT_ORDER}), first cells "
-              + " ".join(f"({r},{c})" for r, c in self.path[:8])
-              + (" ..." if len(self.path) > 8 else ""))
+        ML.exploration_visiting_order(env, self)
         self.visualization_counter = 0   # running number of the saved images
         # Progress (see _log_progress): start instant, closed cells at the start and
         # at the last printed line, points of the mission rectangle for the seen area.
@@ -95,8 +93,7 @@ class Mission:
             self.env.update_position(x, y)
             self.recordingInterface.create_default_waypoint(cell_row=row, cell_col=col)
         else:
-            print(f"[VISITED] Cell ({row},{col}) seen from {-border:.1f} m outside: no GraphNav "
-                  f"waypoint of its own.")
+            ML.exploration_visited_seen_from_outside(row, col, border)
         HANDOFF.mark("waypoint of the visited cell")
         self.env.mark_cell_visited(row, col)
         # Cells done while walking: the coverage line without waiting for the end of the
@@ -127,7 +124,7 @@ class Mission:
                 left = [(r, c) for r in range(self.env.rows) for c in range(self.env.cols)
                         if self.env.map[r][c] == 0]
                 MISSION_STATS['battery_return_cells_left'] = len(left)
-                print(f"[BATTERY] End of exploration for low battery: {len(left)} cells not done.")
+                ML.exploration_battery_end_exploration_low_battery(left)
                 break
             x, y, _, _ = connection.getPosition(self.robot_state_client)
             robot_cell = tuple(int(v) for v in self.env.get_cell_from_world(x, y))
@@ -138,7 +135,7 @@ class Mission:
                                   waypoints=self.recordingInterface.get_all_manual_waypoints_with_cells())
             if choice is None:
                 break
-            print(f"[CELL RULES] Next: {choice.describe()}.")
+            ML.exploration_cell_rules_next(choice)
             MISSION_STATS['cell_choices_near' if choice.near else 'cell_choices_far'] = \
                 MISSION_STATS.get('cell_choices_near' if choice.near else 'cell_choices_far', 0) + 1
             self.env._chain_choice = None
@@ -162,8 +159,7 @@ class Mission:
             elif getattr(self.env, '_attempt_left_unreachable', False):
                 # No goal of the cell has a path any more (rule 3): not failed, skipped once.
                 rules.skip_once.add((choice.row, choice.col))
-                print(f"[CELL RULES] Cell ({choice.row},{choice.col}) unreachable now (no goal with a "
-                      f"path): not a failure, skipped at the next choice.")
+                ML.exploration_cell_unreachable_now(choice)
             else:
                 default = "attempt failed" if (choice.near or ok is not None) else "GraphNav did not get there"
                 rules.record_failure(choice, getattr(self.env, '_attempt_fail_why', None) or default)
@@ -177,7 +173,7 @@ class Mission:
         decision of travel.graphnav_waypoint (the same as the next goal prepared in cruise)."""
         x, y, _, _ = connection.getPosition(self.robot_state_client)
         wp, how = travel.graphnav_waypoint((x, y), choice, self.recordingInterface.manual_waypoints())
-        print(f"[TRAVEL] Cell ({choice.row},{choice.col}): {how}.")
+        ML.travel_decision(choice.row, choice.col, how)
         if wp is None:
             return self._attempt(choice.row, choice.col)
         MISSION_STATS['graphnav_trips'] = MISSION_STATS.get('graphnav_trips', 0) + 1
@@ -215,7 +211,7 @@ class Mission:
                                              "during the move with GraphNav") is not None
         recordingInterface.start_recording()
         if fell:
-            print("[FALL] Got up after the move with GraphNav.")
+            ML.exploration_fall_got_up_after_move()
             return 'fall'
         return 'ok' if ok else 'fail'
 
@@ -246,11 +242,7 @@ class Mission:
                 here = border is not None and -border <= P.ARRIVAL_OUTSIDE_CELL_M
                 center = self.env.get_world_position_from_cell(r, c)
                 dist = float(np.hypot(center[0] - x, center[1] - y))
-                print(f"[SEEN] Cell ({r},{c}): {100 * frac:.0f}% of it already in the global map "
-                      f"(threshold {100 * attempt_common.CELL_SEEN_FRACTION:.0f}%) before moving there: "
-                      f"explored without going, "
-                      + ("the robot is in it: its GraphNav waypoint here." if here else
-                         f"centre {dist:.1f} m from the robot: no GraphNav waypoint of its own."))
+                ML.exploration_cell_already_seen(r, c, frac, here, dist)
                 if here:
                     self._on_visited(r, c, x, y)
                 else:
@@ -311,8 +303,7 @@ class Mission:
             eta = (COVERAGE_TARGET - area) / rate
             parts.append(f"~{eta:.1f} min to {100 * COVERAGE_TARGET:.0f}%" if eta < 10
                          else f"~{eta:.0f} min to {100 * COVERAGE_TARGET:.0f}%")
-        print(f"[COVERAGE] {'End: ' if final else ''}area seen {100 * area:.0f}%"
-              + (f" ({'; '.join(parts)})" if parts else ""))
+        ML.exploration_coverage(final, area, parts)
         closed, _v, _b, total = self._cell_counts()
         append_csv("coverage.csv", ['time', 'minutes', 'seen_pct', 'closed_cells', 'total_cells'],
                    [(time.time(), minutes, 100 * area, closed, total)])
@@ -349,9 +340,7 @@ class Mission:
             time_txt = (f"{minutes:.1f} min elapsed"
                      + (f", ~{(total - closed) * per_cell:.0f} min to the end ({per_cell:.2f} min per cell)"
                         if per_cell else ""))
-        print(f"[PROGRESS] {'End of exploration: ' if final else ''}{closed}/{total} cells closed "
-              f"({pct:.0f}%): {visited} visited, {blocked} blocked, {total - closed} to do | "
-              f"{area_txt}\n            {time_txt} | {bat_txt}")
+        ML.exploration_progress_end_exploration_cells_closed(closed, total, pct, visited, blocked, area_txt, time_txt, bat_txt, final)
         MISSION_STATS['progress'] = {
             'closed_cells': closed, 'total_cells': total, 'percent': round(pct, 1),
             'visited': visited, 'blocked': blocked,
@@ -362,13 +351,13 @@ class Mission:
 
     def final_scan(self):
         """The area around the last position, before going back: it goes into the global maps."""
-        print("[FINAL SCAN] Last scan around the robot before going back to the start...")
+        ML.exploration_final_scan_last_scan_around_robot()
         x_final, y_final, z_final, quat_final = connection.getPosition(self.robot_state_client)
         final_yaw = connection.yaw_of(quat_final)
 
         scan = self.local_grid.fetch_scan(self.robot_state_client)
         if scan is None:
-            print("[FINAL SCAN] CAREFUL: local grid not received, carrying on without the final scan.")
+            ML.exploration_final_scan_careful_local_grid_received()
             return
         # A mission that ended before any attempt has no global maps yet.
         global_maps.ensure_global_maps(self.global_grid, scan.cell_size)
@@ -394,4 +383,4 @@ class Mission:
             grad_values=scan.grad, rough_values=scan.rough
         )
         self.visualization_counter += 1
-        print("[FINAL SCAN] Done: the last scan is in the global maps.")
+        ML.exploration_final_scan_done_last_scan_global()

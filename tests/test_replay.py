@@ -103,6 +103,17 @@ FAST_FULL_CHECKS = 3               # --fast: comparisons with the full build
 MISSION_TZ = ZoneInfo('Europe/Rome') if ZoneInfo is not None else None
 
 
+
+def _block_edge_forever(prm, a, b):
+    """The confirmed block of the old missions: the edge out for the rest of the mission
+    (tracker_blocked_edges, never put back by a refresh)."""
+    key = (min(a, b), max(a, b))
+    prm.edge_validity[key] = False
+    prm.tracker_blocked_edges.add(key)
+    prm.traversed_edges.discard(key)
+    for u, v in ((a, b), (b, a)):
+        prm.edges[u] = [(n, w) for n, w in prm.edges.get(u, []) if n != v]
+
 def _quiet():
     return contextlib.redirect_stdout(io.StringIO())
 
@@ -276,7 +287,7 @@ def replay_mission(job):
             nxt = [int(n) for n in np.ravel(d['path_node_ids'])] if 'path_node_ids' in d.files else []
             if not foreign and str(d['decision_kind']) == 'blocked' and nxt and \
                     (min(robot_node, nxt[0]), max(robot_node, nxt[0])) in lattice_pairs:
-                prm.mark_edge_invalid(robot_node, nxt[0])
+                _block_edge_forever(prm, robot_node, nxt[0])
             if it != prev_it:
                 # --- start of an attempt: graph update as in the mission ----
                 do_full = (not fast) or it in fast_pick

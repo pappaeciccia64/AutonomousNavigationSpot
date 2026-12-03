@@ -19,6 +19,7 @@ from spot_explorer.graphnav.localization import graphnav_log_localization
 from spot_explorer.robot.errors import ROBOT_ERRORS, describe
 from bosdyn.api.graph_nav import map_processing_pb2
 from datetime import datetime
+from spot_explorer import missionLog as ML
 
 class LoopClosureUploadError(Exception):
     """Spot computed the loop-closure edges but uploading them failed."""
@@ -61,8 +62,8 @@ class RecordingInterface(object):
         Corrects the odometric drift and makes the navgraph metrically consistent,
         without using external floor plans.
         """
-        print(f"\n[{'=' * 40}]")
-        print(f"[ANCHORING] Starting global anchoring optimization...")
+        ML.map_recording_line()
+        ML.map_recording_anchoring_starting_global_anchoring_optimizati()
 
         try:
 
@@ -77,18 +78,17 @@ class RecordingInterface(object):
                 stream_intermediate_results=False
             )
 
-            print(f"[ANCHORING] ✓ Optimization completed!")
-            print(
-                f"[ANCHORING] Status: {response.status}, Iterations: {response.iteration}, Final cost: {response.cost:.4f}")
-            print(f"[{'=' * 40}]\n")
+            ML.map_recording_anchoring_optimization_completed()
+            ML.map_recording_anchoring_status_iterations_final_cost(response)
+            ML.map_recording_anchoring_line()
 
             # Invalidate the cache to force the download of the updated map
             self.invalidate_graph_cache()
             return True
 
         except ROBOT_ERRORS as e:
-            print(f"[ANCHORING] ✗ Optimization failed: {describe(e)}")
-            print(f"[{'=' * 40}]\n")
+            ML.map_recording_anchoring_optimization_failed(e)
+            ML.map_recording_anchoring_line()
             return False
 
     def auto_close_loops(self, close_fiducial_loops, close_odometry_loops, *args):
@@ -98,7 +98,7 @@ class RecordingInterface(object):
                 do_fiducial_loop_closure=wrappers.BoolValue(value=close_fiducial_loops),
                 do_odometry_loop_closure=wrappers.BoolValue(value=close_odometry_loops)),
             modify_map_on_server=True)
-        print(f'[LOOPS] Created {len(response.new_subgraph.edges)} new edges.')
+        ML.map_recording_loops_created_new_edges(response)
 
 
     def close_loops_checked(self, max_edge_length_m=2.0, robot_radius_m=0.35,
@@ -191,7 +191,7 @@ class RecordingInterface(object):
         self._base_download_filepath = filepath
         self._download_filepath = filepath
         os.makedirs(filepath, exist_ok=True)
-        print(f"[INFO] Folder to download the graph to: {filepath}")
+        ML.map_recording_info_folder_download_graph(filepath)
 
     def _generate_unique_map_folder(self, base_name='Graph'):
         """
@@ -210,7 +210,7 @@ class RecordingInterface(object):
             full_path = f"{original_path}_{counter}"
             counter += 1
 
-        print(f"[MAP DOWNLOAD] The new map will go to: {unique_folder}")
+        ML.map_recording_map_download_new_map_will_go(unique_folder)
         return full_path
 
     def initialize_with_fiducial(self, robot_state_client, fiducial_id=None):
@@ -222,22 +222,22 @@ class RecordingInterface(object):
         wp_0 with the tag in view, so it is in its snapshot (see find_fiducials).
         """
 
-        print(f"\n[{'=' * 40}]")
-        print(f"[FIDUCIAL INIT] Initialization with the FIDUCIAL...")
+        ML.map_recording_line()
+        ML.map_recording_fiducial_init_initialization_fiducial()
 
         try:
             robot_state = robot_state_client.get_robot_state()
             current_odom_tform_body = get_odom_tform_body(
                 robot_state.kinematic_state.transforms_snapshot).to_proto()
         except ROBOT_ERRORS as e:
-            print(f"[FIDUCIAL INIT] ✗ Robot state not readable: {describe(e)}")
+            ML.map_recording_fiducial_init_robot_state_readable(e)
             return False
 
         if fiducial_id is not None:
-            print(f"[FIDUCIAL INIT] Fiducial searched: ID {fiducial_id}")
+            ML.map_recording_fiducial_init_fiducial_searched_id(fiducial_id)
             init_type = graph_nav_pb2.SetLocalizationRequest.FIDUCIAL_INIT_SPECIFIC
         else:
-            print(f"[FIDUCIAL INIT] Fiducial searched: the nearest (any ID)")
+            ML.map_recording_fiducial_init_fiducial_searched_nearest_any()
             init_type = graph_nav_pb2.SetLocalizationRequest.FIDUCIAL_INIT_NEAREST
 
         localization = nav_pb2.Localization()
@@ -256,19 +256,19 @@ class RecordingInterface(object):
 
             # A moment for GraphNav to apply the localization
             time.sleep(0.5)
-            print(f"[FIDUCIAL INIT] ✓ SUCCEEDED: robot localized on the fiducial, which stays in the map.")
-            print(f"[{'=' * 40}]\n")
+            ML.map_recording_fiducial_init_succeeded_robot_localized_fiduci()
+            ML.map_recording_anchoring_line()
             return True
 
         except ROBOT_ERRORS as e:
-            print(f"[FIDUCIAL INIT] ✗ FAILED: {describe(e)}")
-            print(f"[FIDUCIAL INIT] Possible causes:")
-            print(f"  1. Fiducial {fiducial_id if fiducial_id else '(any)'} is not visible")
-            print(f"  2. The robot is too far from the fiducial (better within 1-2 m)")
-            print(f"  3. The fiducial is not in the snapshot of wp_0 (it was not in view when it was created)")
-            print(f"  4. Not enough light")
-            print(f"[FIDUCIAL INIT] Carrying on without localization on the fiducial.")
-            print(f"[{'=' * 40}]\n")
+            ML.map_recording_fiducial_init_failed(e)
+            ML.map_recording_fiducial_init_possible_causes()
+            ML.map_recording_fiducial_init_fiducial_any_visible(fiducial_id)
+            ML.map_recording_fiducial_init_robot_too_far_fiducial()
+            ML.map_recording_fiducial_init_fiducial_snapshot_wp_was()
+            ML.map_recording_fiducial_init_enough_light()
+            ML.map_recording_fiducial_init_carrying_without_localization_fi()
+            ML.map_recording_anchoring_line()
             return False
 
     def _get_transform(self, from_wp, to_wp):
@@ -335,21 +335,21 @@ class RecordingInterface(object):
             }
 
             if is_localized:
-                print(f"\n[LOCALIZATION STATE] ✓ Robot LOCALIZED")
-                print(f"  Waypoint ID: {waypoint_id}")
-                print(f"  Waypoint name: {waypoint_name}")
+                ML.map_recording_localization_state_robot_localized()
+                ML.map_recording_localization_state_waypoint_id(waypoint_id)
+                ML.map_recording_localization_state_waypoint_name(waypoint_name)
 
                 if localization_state.localization.waypoint_tform_body:
                     pos = localization_state.localization.waypoint_tform_body.position
-                    print(f"  Position relative to the waypoint: ({pos.x:.3f}, {pos.y:.3f}, {pos.z:.3f})")
+                    ML.map_recording_localization_state_position_relative_waypoint(pos)
             else:
-                print(f"\n[LOCALIZATION STATE] ✗ Robot NOT LOCALIZED")
-                print(f"  No waypoint_id in the localization state")
+                ML.map_recording_localization_state_robot_localized_2()
+                ML.map_recording_localization_state_waypoint_id_localization_st()
 
             return result
 
         except ROBOT_ERRORS as e:
-            print(f"\n[LOCALIZATION STATE] ✗ Localization state not readable: {describe(e)}")
+            ML.map_recording_localization_state_localization_state_readable(e)
             return None
 
     def create_default_waypoint(self, cell_row=None, cell_col=None):
@@ -410,9 +410,7 @@ class RecordingInterface(object):
                 'cell_col': cell_col
             }
 
-            print(f"[WAYPOINT] {new_name} created at ({x:.2f}, {y:.2f}), yaw {np.degrees(yaw):.0f} deg"
-                  + (f", cell ({cell_row},{cell_col})" if cell_row is not None and cell_col is not None else "")
-                  + ".")
+            ML.map_recording_waypoint_created_yaw_deg_cell(new_name, x, y, yaw, cell_row, cell_col)
 
             # Name and id of the last waypoint, from the robot's answer: whoever wants them does not
             # have to go through get_localization_state, which would download again the graph just
@@ -423,7 +421,7 @@ class RecordingInterface(object):
 
             return resp
         else:
-            print(f"[WAYPOINT] {new_name} NOT created (status {resp.status}).")
+            ML.map_recording_waypoint_created_status(new_name, resp)
             return False
 
     def clear_map(self, *args):
@@ -432,34 +430,30 @@ class RecordingInterface(object):
     def start_recording(self, *args):
         should_start_recording = self.should_we_start_recording()
         if not should_start_recording:
-            print(
-                'GraphNav is not in the right state to record: '
-                'clear the map (clear_map) or localize the robot on the map '
-                '(for example with graph_nav_command_line).'
-            )
+            ML.map_recording_graphnav_right_state_record()
             return
         try:
             status = self._recording_client.start_recording(recording_environment=self._recording_environment)
             self.invalidate_graph_cache()  # the recording will add waypoints
-            print('[RECORDING] Map recording started.')
+            ML.map_recording_recording_map_recording_started()
         except ROBOT_ERRORS as err:
-            print(f'[RECORDING] Starting the recording failed: {describe(err)}')
+            ML.map_recording_recording_starting_recording_failed(err)
 
     def stop_recording(self, *args):
         first_iter = True
         while True:
             try:
                 status = self._recording_client.stop_recording()
-                print('[RECORDING] Map recording stopped.')
+                ML.map_recording_recording_map_recording_stopped()
                 break
             except bosdyn.client.recording.NotReadyYetError as err:
                 if first_iter:
-                    print('[RECORDING] Waiting for the map to finish processing...')
+                    ML.map_recording_recording_waiting_map_finish_processing()
                 first_iter = False
                 time.sleep(0.5)
                 continue
             except ROBOT_ERRORS as err:
-                print(f'[RECORDING] Stopping the recording failed: {describe(err)}')
+                ML.map_recording_recording_stopping_recording_failed(err)
                 break
 
 
@@ -470,7 +464,7 @@ class RecordingInterface(object):
         """
         graph = self._get_graph(force_refresh=True)
         if graph is None:
-            print('[MAP DOWNLOAD] ✗ Graph not downloaded.')
+            ML.map_recording_map_download_graph_downloaded()
             return None
 
         unique_path = self._generate_unique_map_folder()
@@ -480,16 +474,16 @@ class RecordingInterface(object):
         self._download_filepath = unique_path
 
         try:
-            print(f'\n[MAP DOWNLOAD] Downloading...')
-            print(f'[MAP DOWNLOAD] Destination: {os.path.basename(unique_path)}')
+            ML.map_recording_map_download_downloading()
+            ML.map_recording_map_download_destination(unique_path)
 
             self._write_full_graph(graph)
-            print(f'[MAP DOWNLOAD] Graph downloaded: {len(graph.waypoints)} waypoints and {len(graph.edges)} edges')
+            ML.map_recording_map_download_graph_downloaded_waypoints_edges(graph)
 
             self._download_and_write_waypoint_snapshots(graph.waypoints)
             self._download_and_write_edge_snapshots(graph.edges)
 
-            print(f'[MAP DOWNLOAD] ✓ Map saved in: {unique_path}')
+            ML.map_recording_map_download_map_saved(unique_path)
             return unique_path
 
         finally:
@@ -507,7 +501,7 @@ class RecordingInterface(object):
             try:
                 waypoint_snapshot = self._graph_nav_client.download_waypoint_snapshot(waypoint.snapshot_id)
             except ROBOT_ERRORS:
-                print(f'[MAP DOWNLOAD] Waypoint snapshot not downloaded: {waypoint.snapshot_id}')
+                ML.map_recording_map_download_waypoint_snapshot_downloaded(waypoint)
                 continue
             self._write_bytes(
                 os.path.join(self._download_filepath, 'waypoint_snapshots'),
@@ -515,7 +509,7 @@ class RecordingInterface(object):
                 waypoint_snapshot.SerializeToString(),
             )
             num_waypoint_snapshots_downloaded += 1
-        print(f'[MAP DOWNLOAD] Waypoint snapshots: {num_waypoint_snapshots_downloaded} of {len(waypoints)}.')
+        ML.map_recording_map_download_waypoint_snapshots(num_waypoint_snapshots_downloaded, waypoints)
 
     def _download_and_write_edge_snapshots(self, edges):
         num_edge_snapshots_downloaded = 0
@@ -527,7 +521,7 @@ class RecordingInterface(object):
             try:
                 edge_snapshot = self._graph_nav_client.download_edge_snapshot(edge.snapshot_id)
             except ROBOT_ERRORS:
-                print(f'[MAP DOWNLOAD] Edge snapshot not downloaded: {edge.snapshot_id}')
+                ML.map_recording_map_download_edge_snapshot_downloaded(edge)
                 continue
             self._write_bytes(
                 os.path.join(self._download_filepath, 'edge_snapshots'),
@@ -535,7 +529,7 @@ class RecordingInterface(object):
                 edge_snapshot.SerializeToString(),
             )
             num_edge_snapshots_downloaded += 1
-        print(f'[MAP DOWNLOAD] Edge snapshots: {num_edge_snapshots_downloaded} of {num_to_download}.')
+        ML.map_recording_map_download_edge_snapshots(num_edge_snapshots_downloaded, num_to_download)
 
     def _write_bytes(self, filepath, filename, data):
         os.makedirs(filepath, exist_ok=True)
@@ -581,7 +575,7 @@ class RecordingInterface(object):
                     'cell_col': wp_data['cell_col']
                 }
 
-        print(f"[WAYPOINTS] {len(waypoints_by_cell)} manual waypoints with their cell")
+        ML.map_recording_waypoints_manual_waypoints_their_cell(waypoints_by_cell)
         return waypoints_by_cell
 
     def create_edge_between_waypoint_objs(self, from_wp, to_wp):
@@ -630,7 +624,7 @@ def graphnav_drop_breadcrumb(env, recordingInterface, robot_state_client, prm_no
     try:
         x, y, _, _ = connection.getPosition(robot_state_client)
     except ROBOT_ERRORS as e:
-        print(f"[BREADCRUMB] Position not readable: {describe(e)}")
+        ML.map_recording_breadcrumb_position_readable(e)
         return None
     if not force and trail:
         last = trail[-1]
@@ -649,17 +643,15 @@ def graphnav_drop_breadcrumb(env, recordingInterface, robot_state_client, prm_no
             wp_id = loc.get('waypoint_id') if isinstance(loc, dict) else None
             wp_name = loc.get('waypoint_name') if isinstance(loc, dict) else None
     except ROBOT_ERRORS as e:
-        print(f"[BREADCRUMB] Waypoint not created: {describe(e)}")
+        ML.map_recording_breadcrumb_waypoint_created(e)
         return None
     if not wp_id:
-        print("[BREADCRUMB] Waypoint created but not localized: I do not put it in the trail "
-              "(a waypoint without an id cannot be reached).")
+        ML.map_recording_breadcrumb_waypoint_created_but_localized()
         return None
     crumb = {'wp_id': wp_id, 'wp_name': wp_name, 'x': float(x), 'y': float(y),
              'prm_node': prm_node_id, 'cell': (cell_row, cell_col)}
     trail.append(crumb)
-    print(f"[BREADCRUMB] Waypoint {wp_name} at ({x:.2f}, {y:.2f}), PRM node {prm_node_id} "
-          f"(trail: {len(trail)} waypoints).")
+    ML.map_recording_breadcrumb_waypoint_prm_node_trail(wp_name, x, y, prm_node_id, trail)
     # GraphNav localizer state, printed only when it changes.
     graphnav_log_localization(env, recordingInterface, robot_state_client, f"breadcrumb {wp_name}")
     return crumb

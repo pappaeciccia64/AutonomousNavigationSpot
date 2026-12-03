@@ -9,6 +9,7 @@ from spot_explorer.graphnav.localization import wp_name_by_id
 import heapq
 from spot_explorer.graphnav.map_recording import LoopClosureUploadError
 from spot_explorer.robot.errors import ROBOT_ERRORS, describe
+from spot_explorer import missionLog as ML
 
 
 def segment_seen_free(global_map, x1, y1, x2, y2, margin_m, step_m=0.05):
@@ -149,15 +150,11 @@ def graphnav_add_shortcuts(recordingInterface, label="", map_edges=True, loop_cl
                         recordingInterface.create_edge_between_waypoint_objs(by_id[a], by_id[b])
                         added += 1
                     except ROBOT_ERRORS as e:
-                        print(f"[GRAPHNAV] Shortcut {wp_name_by_id(recordingInterface, a)}-"
-                              f"{wp_name_by_id(recordingInterface, b)} rejected ({describe(e)}).")
+                        ML.map_shortcuts_graphnav_shortcut_rejected(e, recordingInterface, a, b)
                 if before is not None and after is not None:
-                    print(f"[GRAPHNAV] {label}: path to {wp_name_by_id(recordingInterface, target_wp_id)} "
-                          f"{before:.1f} m -> {after:.1f} m with {len(used)} shortcuts "
-                          f"(up to {P.GRAPHNAV_SHORTCUT_MAX_M:.1f} m, seen free with "
-                          f"{P.GRAPHNAV_SHORTCUT_MARGIN_M:.2f} m of margin).")
+                    ML.map_shortcuts_graphnav_path_shortcuts_up_seen(label, before, after, recordingInterface, target_wp_id, used)
         except Exception as e:      # a refinement with a safe fallback: any error, logged
-            print(f"[GRAPHNAV] Shortcuts from the map not added ({describe(e)}).")
+            ML.map_shortcuts_graphnav_shortcuts_map_added(e)
         finally:
             if added:
                 recordingInterface.invalidate_graph_cache()
@@ -184,10 +181,7 @@ def graphnav_add_shortcuts(recordingInterface, label="", map_edges=True, loop_cl
                 # Edge upload rejected: on the second attempt Spot writes them itself
                 # (never tried on the robot with edges to upload: series 3 found 0).
                 write_on_spot = 'LoopClosureUpload' in type(e).__name__
-                print(f"[GRAPHNAV] Spot loop closure ({what}): attempt {attempt} failed "
-                      f"after {dt:.1f} s ({type(e).__name__}: {e})"
-                      + (("; retrying with Spot writing them itself." if write_on_spot else "; retrying.")
-                         if retry else "; carrying on without."))
+                ML.map_shortcuts_graphnav_spot_loop_closure_attempt(retry, what, attempt, dt, e, write_on_spot)
                 if retry:
                     time.sleep(1.0)
                     continue
@@ -198,13 +192,9 @@ def graphnav_add_shortcuts(recordingInterface, label="", map_edges=True, loop_cl
             MISSION_STATS['sdk_loop_s'] += dt_all
             MISSION_STATS['sdk_loop_edges'] += n_sdk
             MISSION_STATS['sdk_loop_partial'] += int(timed_out)
-            print(f"[GRAPHNAV] Spot loop closure ({what}): {n_sdk} edges in {dt_all:.1f} s "
-                  f"(limit {budget:.0f} s, "
-                  f"{'TIMED OUT: partial result' if timed_out else 'finished'}"
-                  + (f", {attempt} attempts" if attempt > 1 else "") + ").")
+            ML.map_shortcuts_graphnav_spot_loop_closure_edges(what, n_sdk, dt_all, budget, attempt, timed_out)
             break
     if added or n_sdk:
         MISSION_STATS['graphnav_shortcuts'] = MISSION_STATS.get('graphnav_shortcuts', 0) + added + n_sdk
-        print(f"[GRAPHNAV] {label}: {added} shortcuts from the global map + {n_sdk} from Spot "
-              f"(loop closures with collision check).")
+        ML.map_shortcuts_graphnav_shortcuts_global_map_spot(label, added, n_sdk)
     return added + n_sdk

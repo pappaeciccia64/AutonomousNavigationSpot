@@ -39,6 +39,7 @@ from spot_explorer.planning.graph_nodes import (GRAPH_SAMPLINGS, RANDOM_DISTRIBU
                                                 lattice_pairs, lattice_points, measured_covering,
                                                 mission_extent, node_density, radius_pairs,
                                                 random_points, suggested_spacing)
+from spot_explorer import missionLog as ML
 
 
 # The mission (rows, columns, side, spacing, node method, edges) is chosen in
@@ -220,14 +221,11 @@ class MissionGraph:
         prm.built = True
         prm.flush_slope_log("build")
         if verbose and dirty is not None:
-            print(f"[GRAPH] Local update: re-evaluated {len(todo)} pairs out of {len(todo_all)} "
-                  f"(near the areas with new data), {added} allowed; the others stay as they were.")
+            ML.mission_graph_graph_local_update_re_evaluated(added, todo, todo_all)
         elif verbose:
             where = (f"random nodes {self.distribution}" if self.is_random
                      else f"spacing {self.spacing_m:.4f} m")
-            print(f"[GRAPH] {added} edges allowed out of {self.n_edges} pairs of the "
-                  f"{'graph' if self.is_random else 'lattice'} ({self.n_nodes} nodes, {where}); "
-                  f"{n_fast} in an area without data, with the geometric cost only")
+            ML.mission_graph_graph_edges_allowed_out_pairs(added, where, n_fast, self)
         return added
 
     @staticmethod
@@ -609,9 +607,7 @@ def _build_lattice_graph(rows, cols, cell_size_m, start_cell, origin_xy, origin_
     requested = float(spacing_m)
     spacing_m, n_div = align_spacing(requested, cell_size_m)
     if abs(spacing_m - requested) > 1e-12 and verbose:
-        print(f"[GRAPH] Spacing aligned to the cell side: {requested:.3f} -> {spacing_m:.4f} m "
-              f"(= {cell_size_m:.1f}/{n_div}); it is the condition for every cell centre "
-              f"to be a lattice node.")
+        ML.mission_graph_graph_spacing_aligned_cell_side(requested, spacing_m, cell_size_m, n_div)
     if rings is not None:
         rings = int(rings)
     reach_m = _lattice_reach(spacing_m, rings, prm_reach, min_edge_length, verbose)
@@ -626,8 +622,7 @@ def _build_lattice_graph(rows, cols, cell_size_m, start_cell, origin_xy, origin_
     cell_center_ids = _lattice_cell_centres(ij, xy_local, rows, cols, cell_size_m, start_cell,
                                             spacing_m, n_div)
     if verbose and len(cell_center_ids) < rows * cols:
-        print(f"[GRAPH] {rows * cols - len(cell_center_ids)} cell centres outside the lattice "
-              f"(border margin {border_margin_m:.2f} m): those cells have no goal.")
+        ML.mission_graph_graph_cell_centres_outside_lattice(border_margin_m, rows, cols, cell_center_ids)
 
     # Node at the origin: it is there by construction (the lattice is anchored there, and the origin is
     # also the centre of the starting cell), but we look for it instead of assuming it.
@@ -640,7 +635,7 @@ def _build_lattice_graph(rows, cols, cell_size_m, start_cell, origin_xy, origin_
                       ij, xy_local, pairs, lengths, node_cell, cell_center_ids,
                       origin_node_id, min_edge_length, reach_m, rings, n_short)
     if verbose:
-        print(mg.report())
+        ML.mission_graph_graph_line(mg)
     return mg
 
 
@@ -653,8 +648,7 @@ def _lattice_reach(spacing_m, rings, prm_reach, min_edge_length, verbose):
         raise ValueError("rings must be at least 1")
     ring_reach = rings * spacing_m * math.sqrt(2.0)      # diagonal of ring k
     if ring_reach > prm_reach + 1e-9 and verbose:
-        print(f"[GRAPH] {rings} rings would reach {ring_reach:.2f} m, beyond the "
-              f"PRM reach {prm_reach:.2f} m: I stop there.")
+        ML.mission_graph_graph_rings_would_reach_beyond(rings, ring_reach, prm_reach)
     # Relative tolerance (1e-6): the lattice distances are irrational multiples of the
     # spacing, and without tolerance the ring diagonal could fall outside by one ulp.
     reach_m = min(ring_reach, prm_reach) * (1.0 + 1e-6)
@@ -737,8 +731,7 @@ def _build_random_graph(rows, cols, cell_size_m, start_cell, origin_xy, origin_y
     xy_local = np.vstack((centers, rand_xy))
     cell_center_ids = {key: k for k, key in enumerate(keys)}
     if verbose and len(cell_center_ids) < rows * cols:
-        print(f"[GRAPH] {rows * cols - len(cell_center_ids)} cell centres outside the area "
-              f"(border margin {border_margin_m:.2f} m): those cells have no goal.")
+        ML.mission_graph_graph_cell_centres_outside_area(border_margin_m, rows, cols, cell_center_ids)
     d0 = np.hypot(xy_local[:, 0], xy_local[:, 1])
     origin_node_id = int(np.argmin(d0)) if len(d0) and d0.min() < 1e-9 else None
 
@@ -752,7 +745,7 @@ def _build_random_graph(rows, cols, cell_size_m, start_cell, origin_xy, origin_y
                       density_per_m2=float(density_per_m2), seed=seed,
                       covering=measured_covering(xy_local, box), sampling_note=note)
     if verbose:
-        print(mg.report())
+        ML.mission_graph_graph_line(mg)
     return mg
 
 

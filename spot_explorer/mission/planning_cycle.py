@@ -30,6 +30,7 @@ from spot_explorer.records import MISSION_STATS, mission_z0
 from spot_explorer.robot import motion
 from spot_explorer.robot import connection
 from spot_explorer.robot.errors import ROBOT_ERRORS, optional
+from spot_explorer import missionLog as ML
 
 PLAN_PERIOD_S = 0.4            # one cycle every 0.4 s at most (2.5 Hz)
 
@@ -212,16 +213,12 @@ def refresh_graph(prm, snap, global_map, robot_xyyaw, refresh, quiet=False):
             settled = getattr(prm, 'settled_last', 0)
             if settled:
                 MISSION_STATS['refresh_edges_settled'] = MISSION_STATS.get('refresh_edges_settled', 0) + settled
-            print(f"[REFRESH] Incremental: slopes recomputed on {n_new} edges (new or better "
-                  f"seen), profile kept on {n_reused}, {n_untouched} edges untouched"
-                  + (f", {settled} settled (not checked)." if settled else "."))
+            ML.planning_cycle_refresh_incremental(n_new, n_reused, n_untouched, settled)
         n_live = getattr(prm, 'live_veto_last', 0) + getattr(prm, 'live_prune_last', 0)
         stats['live_arc_vetoes'] = stats.get('live_arc_vetoes', 0) + n_live
         prm.cycle_counts = (n_new, n_reused, n_untouched, n_live, 0)
         if n_live and not quiet:
-            print(f"[EDGES] {n_live} edges out of the graph because of the live scan "
-                  f"({prm.live_veto_last} re-evaluated, {prm.live_prune_last} "
-                  f"beyond the refresh radius), before the slope.")
+            ML.attempt_scan_edges_edges_out_graph_because(n_live, prm)
     else:
         # No new data under the edges: the weights of the previous turn are kept and
         # there is no replan.
@@ -235,9 +232,7 @@ def refresh_graph(prm, snap, global_map, robot_xyyaw, refresh, quiet=False):
         prm.cycle_counts = getattr(prm, 'cycle_counts', (0, 0, 0, 0, 0))[:4] + (len(pruned_nodes),)
     elif pruned_nodes:
         MISSION_STATS['nodes_pruned'] += len(pruned_nodes)
-        print(f"[NODES] {len(pruned_nodes)} nodes discarded: less than "
-              f"{P.PRM_NODE_MIN_CLEARANCE_M:.2f} m of free space where we see them "
-              f"(first: {pruned_nodes[:8]}).")
+        ML.attempt_scan_nodes_nodes_discarded_less_than(pruned_nodes)
     return touched_nodes
 
 
@@ -468,12 +463,11 @@ class CruisePlanner:
             self._seg = 0
         self.replans += 1
         MISSION_STATS['replan_count'] += 1
-        nx, ny = self.prm.get_node_position(new_ids[0])
+        nx, ny = self.prm.nodes[new_ids[0]]
         if not from_robot:
-            print(f"[CRUISE] Replan from node {next_id}: {len(new_ids)} nodes to the goal (cycle {self.cycles}).")
+            ML.planning_cycle_replan_from_node(next_id, new_ids, self)
             return status, list(new_ids), True, False
-        print(f"[CRUISE] Replan from the robot at ({robot[0]:.2f}, {robot[1]:.2f}) via node {new_ids[0]} "
-              f"({nx:.2f}, {ny:.2f}): {len(new_ids)} nodes to the goal (cycle {self.cycles}).")
+        ML.planning_cycle_replan_from_robot(robot, new_ids, nx, ny, self)
         return status, list(new_ids), True, False
 
     def pose_now(self, fallback):
@@ -490,7 +484,7 @@ class CruisePlanner:
         """(seg, prev, next): the edge of the path the robot (x, y, ...) is walking, by the rule of
         the command sent too (motion.path_progress: in order, an edge is left once its end node is
         reached)."""
-        coords = [self.prm.get_node_position(n) for n in self.path_ids]
+        coords = [self.prm.nodes[n] for n in self.path_ids]
         _, seg = motion.path_progress(coords, robot[0], robot[1], from_seg=self._seg)
         k = min(seg, len(self.path_ids) - 2) if len(self.path_ids) > 1 else 0
         nxt = self.path_ids[k + 1] if len(self.path_ids) > 1 else self.path_ids[0]
@@ -563,7 +557,7 @@ class CruisePlanner:
                 switched = self._path(scan, robot, prev_id, next_id, k, status, remainder, from_robot)
                 status, remainder, replanned = switched[0], switched[1], replanned or switched[2]
                 switch = self.switch_info
-                polyline = [(robot[0], robot[1])] + [self.prm.get_node_position(n) for n in remainder]
+                polyline = [(robot[0], robot[1])] + [self.prm.nodes[n] for n in remainder]
                 frontier = safe_frontier.compute_safe_frontier(polyline, snap, allow_escape=False)
                 first = tmp if from_robot else prev_id
                 edge = closed_edge(polyline, [first] + remainder, frontier)
@@ -573,8 +567,7 @@ class CruisePlanner:
                     # The edge being walked is closed: the way on from where the robot is.
                     from_robot = True
                     MISSION_STATS['cruise_from_robot'] = MISSION_STATS.get('cruise_from_robot', 0) + 1
-                    print(f"[CRUISE] Edge being walked {edge[0]}->{edge[1]} closed by {frontier['reason']}: "
-                          f"path from the robot (cycle {self.cycles}).")
+                    ML.planning_cycle_edge_walked_closed(edge, frontier, self)
                     continue
                 dropped.append(edge)
                 if tmp in edge:
@@ -586,9 +579,7 @@ class CruisePlanner:
                     roadmap.mark_edge_blocked_soft(self.prm, *edge)
                     self.prm.edge_penalty_persistent[(min(edge), max(edge))] = self.prm._ATTEMPT_MARK
                 MISSION_STATS['cruise_edge_drops'] = MISSION_STATS.get('cruise_edge_drops', 0) + 1
-                print(f"[CRUISE] Path closed by {frontier['reason']} on edge "
-                      f"{'robot' if edge[0] == tmp else edge[0]}->{edge[1]}: "
-                      f"another way (cycle {self.cycles}).")
+                ML.planning_cycle_path_closed(frontier, edge, tmp, self)
         finally:
             self.prm.remove_point()
 
@@ -623,7 +614,7 @@ class CruisePlanner:
         self._save_bundle(scan, snap, robot, polyline, remainder, next_id, frontier, advance, confirmed)
         terrain = self._terrain(confirmed, remainder)
         cell_seen = (cells.goal_seen_fraction(self.seen_cell[0], self.global_map, *self.seen_cell[1:],
-                                              goal_xy=self.prm.get_node_position(self.goal_id))
+                                              goal_xy=self.prm.nodes.get(self.goal_id))
                      if self.seen_cell is not None and self.global_map is not None else None)
         ph['other'] = time.perf_counter() - t
         for k, v in ph.items():
@@ -673,12 +664,7 @@ class CruisePlanner:
             flip = last is not None and abs(wrap(d - last)) > np.pi / 2
             now = time.time()
             if (abs(gap) > self.DIAG_HEADING_DEG and now - getattr(self, '_diag_t', 0.0) >= self.DIAG_EVERY_S) or flip:
-                print(f"[CRUISE-DIAG] cycle {self.cycles}: path asks heading {np.degrees(wrap(d)):.0f} deg, robot "
-                      f"{np.degrees(robot[2]):.0f} deg (gap {gap:+.0f})"
-                      + (f", FLIPPED from {np.degrees(last):.0f} deg of the previous plan" if flip else "")
-                      + f" | robot ({robot[0]:.2f}, {robot[1]:.2f}) on edge {prev_id}->{next_id}, path "
-                      f"{'from the robot' if from_robot else 'from the edge'}, nodes {list(ids)[:5]}, first points "
-                      f"{[(round(float(p[0]), 2), round(float(p[1]), 2)) for p in confirmed[:3]]}, backward {list(backward)[:3]}")
+                ML.planning_cycle_cruise_diag_heading(self, wrap, d, robot, gap, last, flip, prev_id, next_id, from_robot, ids, confirmed, backward)
                 self._diag_t = now
                 self._diag_force_bundle = True     # the next _save_bundle writes this scan
             self._diag_last = d
@@ -705,7 +691,7 @@ class CruisePlanner:
         with optional("[CRUISE] scan bundle"):
             b = self.bundle
             tf = get_a_tform_b(scan.proto.local_grid.transforms_snapshot, VISION_FRAME_NAME, BODY_FRAME_NAME)
-            goal = self.prm.get_node_position(self.goal_id)
+            goal = self.prm.nodes[self.goal_id]
             # Written by the saver thread, with the layers saved only (SAVE_EXTRA_LAYERS:
             # intensity, no_step) asked to Spot there: the planner does not wait for either.
             BUNDLE_SAVER.put(
@@ -786,7 +772,7 @@ class CruisePlanner:
             if v == edge_evaluation.TEMP_NODE or not np.isfinite(prm.effective_weight(node, v, w)):
                 continue
             exits += 1
-            vx, vy = prm.get_node_position(v)
+            vx, vy = prm.nodes[v]
             d = float(np.arctan2(vy - py, vx - px))
             if self._turn(snap, px, py, h, d, limit) is None:
                 closed.append(v)
@@ -798,11 +784,10 @@ class CruisePlanner:
                                   f"from it)" if turn_stop == 'start' else "")
         new_ids = prm.find_path_dijkstra(node if turn_stop == 'start' else remainder[0], self.goal_id)
         if new_ids is None or (turn_stop == 'start' and len(new_ids) < 2):
-            print(f"[CRUISE] Rotation not clear at {where}: {len(closed)} exits out of {exits} closed, "
-                  f"no other way from there (cycle {self.cycles}).")
+            ML.planning_cycle_rotation_not_clear_no_way(where, closed, exits, self)
             return None
         ids = list(new_ids[1:]) if turn_stop == 'start' else list(new_ids)
-        polyline = [(robot[0], robot[1])] + [prm.get_node_position(n) for n in ids]
+        polyline = [(robot[0], robot[1])] + [prm.nodes[n] for n in ids]
         frontier = safe_frontier.compute_safe_frontier(polyline, snap, allow_escape=False)
         advance, stop, back, turns = self._turns_within(polyline, ids, walk_advance(polyline, frontier), snap, robot[2])
         self.path_ids = self.path_ids[:first] + list(new_ids)
@@ -810,9 +795,7 @@ class CruisePlanner:
         self.replans += 1
         MISSION_STATS['replan_count'] += 1
         via = ids[ids.index(node) + 1] if node in ids[:-1] else ids[0]
-        print(f"[CRUISE] Rotation not clear at {where}: {len(closed)} exits out of {exits} closed, "
-              f"new path through node {via}, {len(ids)} nodes to the goal, {advance:.2f} m confirmed"
-              + (f", rotation not clear at node {stop}" if stop is not None else "") + f" (cycle {self.cycles}).")
+        ML.planning_cycle_rotation_not_clear_new_path(where, closed, exits, via, ids, advance, stop, self)
         return polyline, ids, frontier, advance, stop, back, turns
 
     @staticmethod

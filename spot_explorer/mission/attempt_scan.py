@@ -14,6 +14,7 @@ from spot_explorer.mission import mission_prm
 from spot_explorer.records import HANDOFF, timing_add, visualize_grid_with_candidates
 from spot_explorer.planning import goal
 from spot_explorer.mission.attempt_common import FAILED
+from spot_explorer import missionLog as ML
 
 class ScanSteps:
     """Mixin of CellAttempt: the state is CellAttempt's, see its docstring for the map of the phases."""
@@ -76,12 +77,9 @@ class ScanSteps:
         HANDOFF.mark("graph update")
         timing_add('graph construction', time.perf_counter() - t_build)
         _upd = getattr(getattr(self.prm_graph, 'mission_graph', None), 'last_update', None)
-        print(f"[TIMING] {'local update' if _upd and _upd[2] else 'full build'} "
-              f"of the graph: {time.perf_counter() - t_build:.2f} s")
+        ML.attempt_scan_timing_local_update_full_build(t_build, _upd)
         if getattr(self.prm_graph, 'live_veto_last', 0):
-            print(f"[EDGES] {self.prm_graph.live_veto_last} edges discarded at once by the live "
-                  f"scan (they pass less than {edge_evaluation.LIVE_PREFILTER_OD_M:.2f} m from an "
-                  f"obstacle just seen), before the slope.")
+            ML.attempt_scan_edges_edges_discarded_once_live(self)
         # A new attempt: the edges taken out for the previous attempt (_ATTEMPT_MARK) no longer
         # apply. The penalties are a layer separate from the edges, so they survive the
         # rebuilds WITHIN the attempt.
@@ -124,7 +122,7 @@ class ScanSteps:
         self.env._last_attempt_goal = (None if self.target_x is None or self.target_y is None
                                   else (float(self.target_x), float(self.target_y)))
         if self.target_x is None or self.target_y is None:
-            print(f"[FAIL] No valid goal in cell ({self.target_row},{self.target_col}) from the current position")
+            ML.attempt_scan_fail_valid_goal_cell_current(self)
             visualize_grid_with_candidates(
                 pts=pts, terrain_real=terrain_real, obstacle_mask=obstacle_mask,
                 robot_x=self.robot_x, robot_y=self.robot_y,
@@ -155,18 +153,16 @@ class ScanSteps:
         HANDOFF.mark("goal node and path")
 
         if path_ids is None:
-            print(
-                f"[NO PATH] No path in the graph from node {self.robot_node_id} to the goal node "
-                f"{self.goal_id}: {self.prm_graph.why_no_path(self.robot_node_id, self.goal_id)}.")
-            print(f" -> Robot start coordinates: ({self.robot_x:.2f}, {self.robot_y:.2f})")
-            print(f" -> Cell target coordinates: ({self.target_x:.2f}, {self.target_y:.2f})")
+            ML.attempt_scan_no_path_to_goal(self)
+            ML.attempt_scan_graph_disconnected_robot_start_coordinates(self)
+            ML.attempt_scan_graph_disconnected_cell_target_coordinates(self)
 
 
         self.full_path_coords = None
         self.path_waypoints = []
 
         if path_ids is not None:
-            self.full_path_coords = [self.prm_graph.get_node_position(nid) for nid in path_ids]
+            self.full_path_coords = [self.prm_graph.nodes[nid] for nid in path_ids]
             self.path_waypoints = self._waypoints_from_ids(path_ids)
         else:
             self.path_waypoints = None

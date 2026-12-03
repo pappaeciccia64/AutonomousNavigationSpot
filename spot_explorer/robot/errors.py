@@ -11,7 +11,7 @@ The two rules for errors, used everywhere in the package.
        try:
            state = robot_state_client.get_robot_state()
        except ROBOT_ERRORS as e:
-           print(f"[BATTERY] Reading failed: {describe(e)}")
+           ML.battery_battery_reading_failed(e)
 
 2. A part that the mission can do without (photos, files, statistics, figures): wrap it in
    optional(). Any error there, bug included, is printed in one clear line with its type and
@@ -29,6 +29,7 @@ from bosdyn.client.exceptions import Error as _SdkError
 from bosdyn.client.frame_helpers import Error as _FrameError
 
 from spot_explorer.sim.link import SimLinkError as _SimLinkError
+from spot_explorer import missionLog as ML
 
 # The SDK's own errors, a frame tree from the robot that cannot be read, and the link to the
 # simulator lost (run_mission.py --sim: the simulated robot not answering).
@@ -46,4 +47,4 @@ def optional(what):
     try:
         yield
     except Exception as e:                  # optional part: on purpose, any error
-        print(f"{what}: skipped after an error ({describe(e)}).")
+        ML.optional_part_skipped(what, e)

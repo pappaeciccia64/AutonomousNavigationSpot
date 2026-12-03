@@ -8,6 +8,7 @@ from spot_explorer.mission import cells
 from spot_explorer import config as P
 from spot_explorer.records import MISSION_STATS
 from scipy.spatial import cKDTree
+from spot_explorer import missionLog as ML
 
 
 
@@ -35,8 +36,7 @@ def _refuse_goal(env, row, col, x, y, why):
         return
     lst.append((float(x), float(y)))
     MISSION_STATS['goals_refused'] = MISSION_STATS.get('goals_refused', 0) + 1
-    print(f"[TARGET] Goal ({x:.2f}, {y:.2f}) of cell ({row},{col}) excluded for the "
-          f"rest of the mission: {why}.")
+    ML.goal_target_goal_cell_excluded_rest(x, y, row, col, why)
 
 
 def find_best_point_in_cell(robot_x, robot_y, env, cell_row, cell_col, pts, cells_obstacle_dist,
@@ -164,9 +164,7 @@ def find_best_point_in_cell(robot_x, robot_y, env, cell_row, cell_col, pts, cell
     if not rows:
         if quiet:
             return None, None, [], blocked
-        print(f"[TARGET] Cell ({cell_row},{cell_col}): centre {center_reason or 'discarded'} and "
-              f"no point of the cell at least {min_clear:.2f} m from obstacles. "
-              f"No valid goal.")
+        ML.goal_target_cell_centre_discarded_point(cell_row, cell_col, min_clear, center_reason)
         return None, None, [], blocked
 
     step = 0.25
@@ -206,8 +204,7 @@ def find_best_point_in_cell(robot_x, robot_y, env, cell_row, cell_col, pts, cell
         return bx, by, valid, blocked
     if chosen['center']:
         state = "free" if chosen['seen'] else "unknown"
-        print(f"[TARGET] Cell ({cell_row},{cell_col}): using the geometric centre "
-              f"({bx:.2f}, {by:.2f}), {state}{flag_txt}{reach_note}.")
+        ML.goal_target_cell_using_geometric_centre(cell_row, cell_col, bx, by, state, flag_txt, reach_note)
         return bx, by, valid, blocked
 
     if center_reason is None:
@@ -222,9 +219,5 @@ def find_best_point_in_cell(robot_x, robot_y, env, cell_row, cell_col, pts, cell
         else:
             center_reason = "not reachable from the robot in the graph"
     n_seen = sum(1 for r in rows if r['seen'])
-    print(f"[TARGET] Cell ({cell_row},{cell_col}): centre {center_reason}, using the "
-          f"{'free' if chosen['seen'] else 'unknown'} point ({bx:.2f}, {by:.2f}), {chosen['dc']:.2f} m "
-          f"from the centre{flag_txt}{reach_note}  [free={n_seen} unknown={len(rows) - n_seen} "
-          f"discarded={len(blocked)} tight={sum(r['tight'] for r in rows)} "
-          f"on_border={sum(r['edge'] for r in rows)} refused={sum(r['refused'] for r in rows)}]")
+    ML.goal_target_cell_centre_using_seen(cell_row, cell_col, center_reason, bx, by, flag_txt, reach_note, n_seen, chosen, blocked, rows)
     return bx, by, valid, blocked

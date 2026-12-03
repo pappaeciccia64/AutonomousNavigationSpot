@@ -20,6 +20,7 @@ from spot_explorer.planning import safe_frontier
 from spot_explorer.planning.edge_evaluation import (OCCUPANCY_SAMPLES_MIN, OCCUPANCY_SAMPLES_PER_M,
                                                     EdgeEvaluation)
 from spot_explorer.planning.edge_stats import EdgeStats
+from spot_explorer import missionLog as ML
 
 
 # --- Attaching the robot position to the graph ---------------------------------------------
@@ -100,8 +101,8 @@ class PRM(EdgeEvaluation, EdgeStats):
         self.edge_validity = {}  # {(idx1, idx2): bool} - caches edge validity
         self.built = False
 
-        # Edges blocked by a confirmed block or a physical failure: excluded forever
-        # (see mark_edge_invalid).
+        # Edges excluded forever. The mission no longer fills it (only tests/test_replay, for
+        # the old missions that blocked edges this way); every check still honours it.
         self.tracker_blocked_edges = set()
         # Edges actually travelled by the robot (free by construction).
         self.traversed_edges = set()
@@ -171,7 +172,7 @@ class PRM(EdgeEvaluation, EdgeStats):
         return w
 
     def block_turns(self, node, neighbours, keep_m=None):
-        """Close the exits node -> neighbour (directed) for the path search: the robot arriving at
+        """Close the exits node -> neighbour (directed) for the fpath search: the robot arriving at
         node cannot turn on the spot towards them, forward nor backward (CruisePlanner._close_turns).
         They stay closed while the robot is within keep_m of the node (default TURN_BLOCK_KEEP_M;
         prune_turn_blocks): arriving from elsewhere, other turns are needed."""
@@ -241,12 +242,6 @@ class PRM(EdgeEvaluation, EdgeStats):
         """
         self.allowed_nodes = None if node_ids is None else set(node_ids)
 
-    def path_length(self, path_ids) -> float:
-        """Geometric length of a path, in metres."""
-        if not path_ids or len(path_ids) < 2:
-            return 0.0
-        xy = np.array([self.nodes[i] for i in path_ids], dtype=np.float64)
-        return float(np.sum(np.hypot(np.diff(xy[:, 0]), np.diff(xy[:, 1]))))
 
     def anchor_node(self, x: float, y: float, global_map=None, edge_safety_margin: float = 0.0,
                     ignore_near_m: float = 0.0, connected_first: bool = False) -> Optional[int]:
@@ -319,27 +314,11 @@ class PRM(EdgeEvaluation, EdgeStats):
         if is_robot:
             self.set_robot_node(nid)
         nx, ny = self.nodes[nid]
-        print(f"[NODE] {label}: attached to node {nid} at ({nx:.2f}, {ny:.2f}), "
-              f"{float(np.hypot(nx - x, ny - y)):.2f} m from ({x:.2f}, {y:.2f}) -- no new node")
+        ML.roadmap_node_attached_node_new_node(label, nid, nx, ny, x, y)
         return nid
 
-    def mark_edge_invalid(self, idx1: int, idx2: int):
-        """
-        Mark an edge as blocked for the rest of the mission: no evaluation puts it back.
-        Called by the main loop after a block confirmed up close by the safe frontier or a
-        physical failure of the move.
-        """
-        key = (min(idx1, idx2), max(idx1, idx2))
-        self.edge_validity[key] = False
-        self.tracker_blocked_edges.add(key)   # forever: no refresh puts it back
-        self.traversed_edges.discard(key)     # travelled in the past does not mean travelable now
 
-        if idx2 in [n[0] for n in self.edges.get(idx1, [])]:
-            self.edges[idx1] = [(n, w) for n, w in self.edges[idx1] if n != idx2]
-        if idx1 in [n[0] for n in self.edges.get(idx2, [])]:
-            self.edges[idx2] = [(n, w) for n, w in self.edges[idx2] if n != idx1]
-
-    def compute_path_cost(self, path_ids, allow_direct_first_hop: bool = False):
+    def compute_path_cost(self, path_ids):
         """
         Sum of the weights (with the penalties) along a sequence of nodes.
 
@@ -359,7 +338,7 @@ class PRM(EdgeEvaluation, EdgeStats):
                     weight = w
                     break
             key = (min(a, b), max(a, b))
-            if (weight is None and i == 0 and allow_direct_first_hop and a in self.nodes and b in self.nodes
+            if (weight is None and i == 0 and a in self.nodes and b in self.nodes
                     and key not in self.tracker_blocked_edges and self.edge_validity.get(key) is not False):
                 # Only for a stretch that has never been discarded: an edge just removed from the
                 # graph (occupancy, slope, hazard, block) must trigger a replan.
@@ -389,7 +368,15 @@ class PRM(EdgeEvaluation, EdgeStats):
         """
         if start_idx not in self.nodes or goal_idx not in self.nodes:
             return None
-        new_path = self._dijkstra(start_idx, goal_idx, ignore_penalties)
+        allowed = self.allowed_nodes
+        _ , parents, end = self.costs_from(
+            start_idx, allowed=None if allowed is None else (lambda v: v in allowed or v == goal_idx),
+            stop=lambda u: u == goal_idx, ignore_penalties=ignore_penalties,
+            heuristic=None, route=True)
+        if end is None:
+            new_path = None
+        else:
+            new_path = self.path_to(parents,end)
         if current_path_ids is None or margin <= 0.0:
             return new_path
         return self._stable_plan(current_path_ids, new_path, margin)
@@ -450,14 +437,16 @@ class PRM(EdgeEvaluation, EdgeStats):
         if self.allowed_nodes is not None:
             allowed, self.allowed_nodes = self.allowed_nodes, None
             try:
-                free = self._dijkstra(start_idx, goal_idx)
+                free = self.find_path_dijkstra(start_idx, goal_idx)
             finally:
                 self.allowed_nodes = allowed
             if free is not None:
-                return (f"a path exists only through cells not explored ({len(free) - 1} edges, "
-                        f"{self.path_length(free):.1f} m)")
+                xy = np.array([self.nodes[i] for i in free], dtype=np.float64)
+                length = float(np.sum(np.hypot(np.diff(xy[:, 0]), np.diff(xy[:, 1]))))
+                return f"a path exists only through cells not explored ({len(free) - 1} edges, {length:.1f} m)"
         return ("the graph is split between the two: every connecting edge is out (occupancy, slope, "
                 "live scan or blocked)")
+
 
     def reachable_from(self, start_idx, global_map=None, edge_safety_margin=0.0):
         """
@@ -483,25 +472,12 @@ class PRM(EdgeEvaluation, EdgeStats):
             return nid in parents
         return reachable
 
-    def _dijkstra(self, start_idx, goal_idx, ignore_penalties=False):
-        """Minimum-cost path start -> goal (list of ids), None if there is none. Inside
-        allowed_nodes (see set_allowed_nodes); the goal is always allowed."""
-        allowed = self.allowed_nodes
-        _dist, parents, end = self.costs_from(
-            start_idx, allowed=None if allowed is None else (lambda v: v in allowed or v == goal_idx),
-            stop=lambda u: u == goal_idx, ignore_penalties=ignore_penalties,
-            heuristic=self._path_heuristic(goal_idx), route=True)
-        return None if end is None else self.path_to(parents, end)
 
-    def _path_heuristic(self, goal_idx):
-        """Lower bound of the cost from a node to goal_idx for the path search; None = none
-        (Dijkstra)."""
-        return None
 
     def _stable_plan(self, current_path_ids, new_path, margin):
         """Stability check: the new path only if it costs at least `margin` less than the plan
         being followed, or if that plan is broken (an edge got invalidated)."""
-        current_cost = self.compute_path_cost(current_path_ids, allow_direct_first_hop=True)
+        current_cost = self.compute_path_cost(current_path_ids)
         if new_path is None:
             return current_path_ids if current_cost != float('inf') else None
         if current_cost == float('inf'):
@@ -527,9 +503,6 @@ class PRM(EdgeEvaluation, EdgeStats):
         self.costs_from(start_idx, allowed=None if allowed is None else (lambda v: v in allowed), stop=enough)
         return min(settled[0], limit)
 
-    def get_node_position(self, node_idx: int) -> Optional[Tuple[float, float]]:
-        """Node position (x, y), None if it does not exist."""
-        return self.nodes.get(node_idx)
 
 
 # =========================================================================================
@@ -539,10 +512,9 @@ def mark_edge_blocked_soft(prm, idx1, idx2):
     """
     Remove an edge from the graph now, without condemning it forever.
 
-    PRM.mark_edge_invalid() also puts it in `tracker_blocked_edges`, which is never
-    recreated -- neither by the refresh nor by the edge rebuild. Right for a block
-    confirmed by three still scans; wrong for [EARLY], which discards after one
-    scan: a marginal obstacle seen once would isolate a node for the whole mission.
+    An edge in `tracker_blocked_edges` is never recreated -- neither by the refresh nor by
+    the edge rebuild: wrong for [EARLY], which discards after one scan: a marginal obstacle
+    seen once would isolate a node for the whole mission.
 
     Here only the edge and its validity are removed: at the next re-evaluation, if the fresh
     data says it is free, the edge comes back -- which is exactly the return behaviour

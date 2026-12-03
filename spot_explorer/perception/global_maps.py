@@ -9,6 +9,7 @@ from spot_explorer.perception import slopes
 from spot_explorer.perception.slopes import MIN_ARC_SAMPLE_FRACTION
 from spot_explorer.perception.spot_grid import slope_usable_mask
 from spot_explorer.records import MISSION_CTX, timing_add
+from spot_explorer import missionLog as ML
 
 # =========================================================================
 # Global obstacle map (see GlobalGrid.update)
@@ -804,7 +805,7 @@ def save_global_maps(global_grid, folder, force=False):
     _maps_saved_at[0] = now
     timing_add('maps on disk', time.perf_counter() - t0)
     if force:
-        print(f"[MAP] Global maps saved in {time.perf_counter() - t0:.2f} s.")
+        ML.global_maps_saved(t0)
 
 
 def ensure_global_maps(global_grid, resolution=0.03):
@@ -812,10 +813,10 @@ def ensure_global_maps(global_grid, resolution=0.03):
     empty at the resolution of the local grid if missing. Returns (occupancy, terrain)."""
     if global_grid.global_occupancy_map is None:
         global_grid.global_occupancy_map = GlobalGrid(resolution=resolution)
-        print("[MAP] Initialized new persistent global occupancy map.")
+        ML.attempt_scan_map_initialized_new_persistent_global()
     if global_grid.global_terrain_map is None:
         global_grid.global_terrain_map = GlobalTerrainGrid(resolution=resolution)
-        print("[MAP] Initialized new persistent global terrain map (height).")
+        ML.attempt_scan_map_initialized_new_persistent_global_2()
     return global_grid.global_occupancy_map, global_grid.global_terrain_map
 
 

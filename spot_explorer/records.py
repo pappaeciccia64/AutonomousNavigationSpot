@@ -26,6 +26,7 @@ from bosdyn.client.frame_helpers import BODY_FRAME_NAME, GROUND_PLANE_FRAME_NAME
 
 from spot_explorer.robot import connection
 from spot_explorer.robot.errors import ROBOT_ERRORS, describe, optional
+from spot_explorer import missionLog as ML
 
 # A helper thread to save data to disk without stopping the navigation loop.
 VIS_EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix="vis_worker")
@@ -141,8 +142,7 @@ class StepTimer:
             a = acc.setdefault(step, [0.0, 0])
             a[0] += s
             a[1] += 1
-        print(f"[TIMING] {self.label}: {total:.2f} s | "
-              + " | ".join(f"{step} {s:.2f}" for step, s in self.steps))
+        ML.records_step_timer_report(self, total)
         self.t0 = None
 
 
@@ -175,19 +175,13 @@ def set_mission_z0(robot_state_client, z_body):
         snap = robot_state_client.get_robot_state().kinematic_state.transforms_snapshot
         z0 = float(get_a_tform_b(snap, VISION_FRAME_NAME, GROUND_PLANE_FRAME_NAME).position.z)
     except ROBOT_ERRORS as e:
-        print(f"[HEIGHTS] Ground plane not available ({describe(e)}): using the body height.")
+        ML.records_heights_ground_plane_available_using(e)
     except AttributeError:      # get_a_tform_b gives None: no 'gpe' frame in the snapshot
-        print("[HEIGHTS] Ground plane not available (no 'gpe' frame): using the body height.")
+        ML.records_heights_ground_plane_no_gpe_frame()
     if z0 is None or not np.isfinite(z0):
         z0, source = float(z_body) - 0.5, "body height - 0.5 m"
     MISSION_CTX['mission_z0'] = z0
-    note = ""
-    if abs(z0) > 1.0:
-        note = (" -- the robot was powered on at another height (stairs?). Navigation is not "
-                "affected; the value is saved as mission_z0 in every file and mission_viewer "
-                "shows the heights relative to the mission start")
-    print(f"[HEIGHTS] Height reference = ground at mission start: z={z0:.3f} m in the VISION frame "
-          f"({source}), i.e. {z0:+.2f} m relative to power-on{note}.")
+    ML.records_heights_height_reference_ground_mission(z0, source)
     return z0
 
 
@@ -302,7 +296,7 @@ def install_stdout_tee(file_path):
     with optional("[LOG] copy of the output to file"):
         if not isinstance(sys.stdout, _TeeStream):
             sys.stdout = _TeeStream(sys.stdout, file_path)
-            print(f"[LOG] Full copy of the output to file: {file_path}")
+            ML.records_log_full_copy_output_file(file_path)
 
 
 def remove_stdout_tee():

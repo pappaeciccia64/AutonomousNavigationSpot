@@ -9,6 +9,7 @@ from spot_explorer import config as P
 from spot_explorer.records import MISSION_STATS, TrajectoryLog, timing_add
 from spot_explorer.graphnav.localization import (_distance_from_waypoint, graphnav_is_lost, graphnav_log_drift, graphnav_log_localization, graphnav_relocalize)
 from spot_explorer.robot.errors import ROBOT_ERRORS, describe
+from spot_explorer import missionLog as ML
 
 
 # =========================================================================================
@@ -65,11 +66,10 @@ def graphnav_arrival_heading(recordingInterface, waypoint_id, face_xy, label):
             return None
         want = float(np.arctan2(dy, dx))
         rel = float((want - wp['yaw'] + np.pi) % (2.0 * np.pi) - np.pi)
-        print(f"[GRAPHNAV] {label}: arrival facing ({face_xy[0]:.2f}, {face_xy[1]:.2f}), "
-              f"yaw {np.degrees(want):.0f} deg ({np.degrees(rel):+.0f} relative to the waypoint).")
+        ML.navigation_graphnav_arrival_facing_yaw_deg(label, face_xy, want, rel)
         return geometry_pb2.SE2Pose(position=geometry_pb2.Vec2(x=0.0, y=0.0), angle=rel)
     except Exception as e:      # a refinement with a safe fallback: any error, logged
-        print(f"[GRAPHNAV] {label}: arrival heading not computed ({describe(e)}): using the waypoint's.")
+        ML.navigation_graphnav_arrival_heading_computed_using(label, e)
         return None
 
 
@@ -121,7 +121,7 @@ def _graphnav_navigate_to_inner(recordingInterface, waypoint_id, robot_state_cli
     goal_pose = graphnav_arrival_heading(recordingInterface, waypoint_id, face_xy, label)
     if face_xy is not None and P.GRAPHNAV_ARRIVAL_HEADING == 'free' and hasattr(tp, 'ignore_final_yaw'):
         tp.ignore_final_yaw = True
-    print(f"[GRAPHNAV] {label}: start (at most {timeout_s:.0f} s, {P.GRAPHNAV_MAX_LINEAR_VEL_MPS:.1f} m/s).")
+    ML.navigation_graphnav_start_most(label, timeout_s)
     # Before leaving, check the localizer state; if it is lost, re-anchor
     # right away, instead of having the command rejected.
     relocs = 0
@@ -140,14 +140,13 @@ def _graphnav_navigate_to_inner(recordingInterface, waypoint_id, robot_state_cli
         except ROBOT_ERRORS as e:
             if 'RobotLost' in type(e).__name__ and relocs < P.GRAPHNAV_MAX_RELOCALIZATIONS:
                 relocs += 1
-                print(f"[GRAPHNAV] {label}: GraphNav says the robot is lost: re-anchoring "
-                      f"({relocs}/{P.GRAPHNAV_MAX_RELOCALIZATIONS}).")
+                ML.navigation_graphnav_graphnav_says_robot_lost(label, relocs)
                 graphnav_relocalize(recordingInterface, robot_state_client, f"during '{label}'")
                 cmd_id = None
                 time.sleep(0.5)
                 continue
             nav_errors += 1
-            print(f"[GRAPHNAV] {label}: command rejected ({nav_errors}/3): {e}")
+            ML.navigation_graphnav_command_rejected(label, nav_errors, e)
             # A transient RPC error does not abandon the move: give up at the third.
             if nav_errors >= 3:
                 _stop_graphnav(command_client, reason="GraphNav: command rejected")
@@ -163,7 +162,7 @@ def _graphnav_navigate_to_inner(recordingInterface, waypoint_id, robot_state_cli
             fb_errors = 0
         except ROBOT_ERRORS as e:
             fb_errors += 1
-            print(f"[GRAPHNAV] {label}: feedback error ({fb_errors}/3): {describe(e)}")
+            ML.navigation_graphnav_feedback_error(label, fb_errors, e)
             if fb_errors >= 3:
                 _stop_graphnav(command_client, reason="GraphNav: feedback not available")
                 MISSION_STATS['graphnav_fail'] += 1
@@ -174,11 +173,10 @@ def _graphnav_navigate_to_inner(recordingInterface, waypoint_id, robot_state_cli
         details = _feedback_details(fb)
         if last_details is not None and details[:2] != last_details[:2]:
             # Only changes, not every 0.5 s: e.g. RETURNING_TO_ROUTE or ROUTE_BLOCKED_TEMPORARILY before a STUCK.
-            print(f"[GRAPHNAV] {label}: route {details[0]}, blockage {details[1]} "
-                  f"after {time.time() - t0:.0f} s, {getattr(fb, 'remaining_route_length', 0.0):.1f} m to go.")
+            ML.navigation_graphnav_route_blocked(label, details, t0, fb)
         last_details = details
         if status == _GN.STATUS_REACHED_GOAL:
-            print(f"[GRAPHNAV] {label}: arrived in {time.time() - t0:.0f} s.")
+            ML.navigation_graphnav_arrived(label, t0)
             MISSION_STATS['graphnav_ok'] += 1
             graphnav_log_drift(recordingInterface, robot_state_client, label)
             return True
@@ -186,8 +184,7 @@ def _graphnav_navigate_to_inner(recordingInterface, waypoint_id, robot_state_cli
             # Re-anchor on the nearest waypoint (Not on the destination, and without declaring
             # arrival: the command is resent and navigation continues).
             relocs += 1
-            print(f"[GRAPHNAV] {label}: GraphNav lost the localization on the way: "
-                  f"re-anchoring ({relocs}/{P.GRAPHNAV_MAX_RELOCALIZATIONS}).")
+            ML.navigation_graphnav_graphnav_lost_localization_way(label, relocs)
             graphnav_log_localization(None, recordingInterface, robot_state_client,
                                       f"lost during '{label}'", force=True)
             graphnav_relocalize(recordingInterface, robot_state_client, f"during '{label}'")
@@ -195,7 +192,7 @@ def _graphnav_navigate_to_inner(recordingInterface, waypoint_id, robot_state_cli
             continue
         if status == _GN.STATUS_LOST:
             # Localization is not forced on the destination (see above): failure.
-            print(f"[GRAPHNAV] {label}: GraphNav lost the localization. Stopping the robot.")
+            ML.navigation_graphnav_graphnav_lost_localization_stopping(label)
             _stop_graphnav(command_client, reason="GraphNav: robot lost")
             MISSION_STATS['graphnav_fail'] += 1
             return False
@@ -203,14 +200,12 @@ def _graphnav_navigate_to_inner(recordingInterface, waypoint_id, robot_state_cli
             cmd_id = None          # command expired: send a new one
             continue
         if status in _GRAPHNAV_FAIL_STATUSES:
-            print(f"[GRAPHNAV] {label}: interrupted -- {_GRAPHNAV_FAIL_STATUSES[status]} "
-                  f"(reason {details[2]}, route {details[0]}, blockage {details[1]}, "
-                  f"{getattr(fb, 'remaining_route_length', 0.0):.1f} m to go).")
+            ML.navigation_graphnav_interrupted(label, status, details, fb)
             _stop_graphnav(command_client, reason=f"GraphNav: {_GRAPHNAV_FAIL_STATUSES[status]}")
             photos.capture(f"graphnav_{time.strftime('%H-%M-%S')}_{_GN.Status.Name(status)}_{label}")
             MISSION_STATS['graphnav_fail'] += 1
             return False
-    print(f"[GRAPHNAV] {label}: time limit of {timeout_s:.0f} s exceeded. Stopping the robot.")
+    ML.navigation_graphnav_time_limit_exceeded_stopping(label, timeout_s)
     _stop_graphnav(command_client, reason="GraphNav: time limit exceeded")
     MISSION_STATS['graphnav_fail'] += 1
     return False
@@ -231,10 +226,10 @@ def graphnav_return_to_start(recordingInterface, robot_state_client, command_cli
         graph = recordingInterface._get_graph(force_refresh=True)
         wp0 = next((w for w in graph.waypoints if w.annotations.name == "wp_0"), None)
     except ROBOT_ERRORS as e:
-        print(f"[GRAPHNAV] Return to wp_0: graph not available ({describe(e)}).")
+        ML.navigation_graphnav_return_wp_graph_available(e)
         return 'not_arrived'
     if wp0 is None:
-        print("[GRAPHNAV] Return to wp_0: waypoint wp_0 not found in the graph.")
+        ML.navigation_graphnav_return_wp_waypoint_wp()
         return 'not_arrived'
     if graphnav_navigate_to(recordingInterface, wp0.id, robot_state_client, command_client,
                             "return to wp_0", timeout_s=2 * P.GRAPHNAV_TIMEOUT_S):
@@ -246,13 +241,10 @@ def graphnav_return_to_start(recordingInterface, robot_state_client, command_cli
     MISSION_STATS['wp0_return_dist_m'] = None if d is None else round(d, 2)
     if d is not None and d <= P.GRAPHNAV_RETURN_NEAR_M:
         MISSION_STATS['wp0_return'] = 'near'
-        print(f"[GRAPHNAV] Return to wp_0 NOT successful but near: stopped {d:.2f} m from wp_0 "
-              f"(reason: {why}; distance {how}). Measuring fiducial and drift anyway.")
+        ML.navigation_graphnav_return_wp_successful_but(d, why, how)
         graphnav_log_drift(recordingInterface, robot_state_client, "return to wp_0 (stopped nearby)")
         return 'near'
-    print(f"[GRAPHNAV] Return to wp_0 NOT successful: stopped "
-          + (f"{d:.2f} m from wp_0" if d is not None else "at an unknown distance from wp_0")
-          + f" (reason: {why}).")
+    ML.navigation_graphnav_return_wp_successful_stopped(why, d)
     return 'not_arrived'
 
 

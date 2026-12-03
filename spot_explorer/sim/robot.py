@@ -48,6 +48,7 @@ from spot_explorer.sim import controller as ctl
 from spot_explorer.sim import graph as simgraph
 from spot_explorer.sim.link import SimLink, SimLinkError, parse_address
 from spot_explorer.sim.world import World
+from spot_explorer import missionLog as ML
 
 IDENTITY = (0.0, 0.0, 0.0, (1.0, 0.0, 0.0, 0.0))
 # Speed limits when a command carries none (Spot would use its own maximum).
@@ -757,5 +758,5 @@ def connect(address=''):
     """SimRobot connected to the simulator at 'host:port' (default 127.0.0.1:8765)."""
     host, port = parse_address(address)
     robot = SimRobot(host, port)
-    print("[SIM] SIMULATED ROBOT: " + robot.describe() + ".")  # FIX 26-11: was missionLog (not in continuous-motion)
+    ML.robot_sim_simulated_robot(robot)
     return robot

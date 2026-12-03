@@ -14,6 +14,7 @@ from spot_explorer.perception import spot_grid
 from spot_explorer import config as P
 from spot_explorer.records import MISSION_STATS, MISSION_CTX
 from spot_explorer.robot.errors import optional
+from spot_explorer import missionLog as ML
 
 
 
@@ -59,78 +60,40 @@ def _emit_mission_summary_once():
         return
     MISSION_CTX['summary_done'] = True
     if not planning_cycle.BUNDLE_SAVER.drain():
-        print("[DATA SAVE] Scan bundles still being written after 30 s: the summary goes on.")
+        ML.summary_bundles_still_being_written()
     with optional("[LOG] mission summary"):
         prm = MISSION_CTX['prm']
         prm.print_mission_summary()
         total_gait = sum(MISSION_STATS['gait_tier_counts'].values())
-        print("================ [MISSION STATS] ================")
-        print(f"Gait tier distribution (total {total_gait} steps):")
+        ML.summary_mission_stats()
+        ML.summary_gait_tier_distribution_total(total_gait)
         for tier, count in MISSION_STATS['gait_tier_counts'].items():
             pct = (100.0 * count / total_gait) if total_gait > 0 else 0.0
-            print(f"  {tier:10s}: {count:6d}  ({pct:5.1f}%)")
-        print(f"Total replans: {MISSION_STATS['replan_count']}")
+            ML.summary_line(tier, count, pct)
+        ML.summary_total_replans_replan_count()
         # --- The continuous motion and the cells ---
-        g = MISSION_STATS.get
-        print(f"Cruises: {g('cruises', 0)}, {g('cruise_m', 0.0):.1f} m in {g('cruise_s', 0.0):.0f} s"
-              + (f" ({g('cruise_m', 0.0) / g('cruise_s', 1.0):.2f} m/s)" if g('cruise_s') else "")
-              + f", {g('cruise_plans', 0)} plans, {g('cruise_replans', 0)} path changes while walking, "
-              f"at most {g('cruise_max_dev_cm', 0.0):.0f} cm from the line, "
-              f"path from the robot (edge walked closed) {g('cruise_from_robot', 0)}, "
-              f"edges closed by the frontier {g('cruise_edge_drops', 0)}, "
-              f"plans skipped (more than 20 cm from the robot) {g('cruise_stale_plans', 0)}")
-        print(f"Cells: chosen near {g('cell_choices_near', 0)} / far (GraphNav) {g('cell_choices_far', 0)}; "
-              f"done while walking with the next one prepared in the planning thread {g('cruise_switches', 0)} "
-              f"(waits at the goal {g('cruise_switch_waits_at_goal', 0)}, next cell late beyond the wait "
-              f"{g('cruise_switch_timeouts', 0)}), hand-offs to the next attempt {g('cruise_handoffs', 0)}; "
-              f"closed because seen: in cruise {g('cruise_seen_handoffs', 0)}, at the attempt start "
-              f"{g('cells_seen_only', 0)}, before moving {g('cells_seen_before_moving', 0)}"
-              + (f"; on the way {g('cells_on_the_way')}" if g('cells_on_the_way') else ""))
-        print(f"Attempt starts from the planning thread: {g('thread_first_turns', 0)}, no start in cruise "
-              f"{g('thread_first_turn_fallbacks', 0)}, failed {len(g('start_failures', []))}; cell failures "
-              f"{g('cell_failures', 0)}, cruises that did not walk {g('cruise_stalls', 0)}; goals chosen again "
-              f"while walking {g('cruise_goal_repicks', 0)}")
-        exits = g('cruise_exits') or {}
-        if exits:
-            print("Ends of the cruises: " + ", ".join(f"{k} {v}" for k, v in sorted(exits.items(), key=lambda kv: -kv[1])))
-        for f in g('start_failures', []):
-            print(f"Attempt start failed on cell ({f['cell'][0]},{f['cell'][1]}): {f['reason']}")
-        print(f"PRM nodes discarded as inside obstacles: {MISSION_STATS['nodes_pruned']}; scan bundles "
-              f"{MISSION_STATS.get('scan_bundles', 0)}, dropped because the saver was behind "
-              f"{MISSION_STATS.get('bundle_drops', 0)}")
-        print(f"Goals excluded for the mission: {MISSION_STATS['goals_refused']}, choices without "
-              f"reachable points: {MISSION_STATS['goals_unreachable']}")
+        ML.summary_cruises_and_cells()
+        ML.summary_goals_excluded_mission_goals()
         tot_r = MISSION_STATS['prm_refresh'] + MISSION_STATS['prm_refresh_skipped']
-        print(f"PRM edge refreshes: {MISSION_STATS['prm_refresh']} done, "
-              f"{MISSION_STATS['prm_refresh_skipped']} skipped because without events"
-              + (f" ({100.0 * MISSION_STATS['prm_refresh_skipped'] / tot_r:.0f}% of turns saved)"
-                 if tot_r else ""))
-        print(f"Falls: {MISSION_STATS['falls']}, got up by itself: {MISSION_STATS['self_rights']}")
-        print(f"GraphNav moves successful: {MISSION_STATS['graphnav_ok']}, failed: {MISSION_STATS['graphnav_fail']}")
-        print(f"Odometry drift: {MISSION_STATS['drift_samples']} measurements at GraphNav arrivals, "
-              f"maximum {MISSION_STATS['drift_max_m']:.2f} m, last {MISSION_STATS['drift_last_m']:.2f} m "
-              f"(details in drift.csv)")
-        print(f"Spot loop closure: {MISSION_STATS['sdk_loop_calls']} calls, "
-              f"{MISSION_STATS['sdk_loop_s']:.0f} s, {MISSION_STATS['sdk_loop_edges']} edges, "
-              f"{MISSION_STATS['sdk_loop_partial']} ended at the time limit, "
-              f"{MISSION_STATS['sdk_loop_failures']} failed attempts")
-        print(f"GraphNav re-anchorings (robot lost): {MISSION_STATS.get('graphnav_relocalizations', 0)} successful, "
-              f"{MISSION_STATS.get('graphnav_relocalization_fail', 0)} failed | "
-              f"edges removed by the live scan in the refreshes: {MISSION_STATS.get('live_arc_vetoes', 0)}")
+        ML.summary_prm_edge_refreshes_prm(tot_r)
+        ML.summary_falls_falls_got_up()
+        ML.summary_graphnav_moves_successful_graphnav()
+        ML.summary_odometry_drift_drift_samples()
+        ML.summary_spot_loop_closure_sdk()
+        ML.summary_graphnav_re_anchorings_robot()
         lg_main = MISSION_CTX.get('local_grid')
         lg_trk = getattr(MISSION_CTX.get('tracker'), '_local_grid', None)
-        print(f"Scans discarded (layers missing or misaligned): main loop "
-              f"{getattr(lg_main, 'rejected_scans', 0)}, check while moving {getattr(lg_trk, 'rejected_scans', 0)}")
-        print(f"Scan bundles saved: {MISSION_STATS['scan_bundles']}")
+        ML.summary_scans_discarded_layers_missing(lg_main, lg_trk)
+        ML.summary_scan_bundles_saved_scan()
         if MISSION_CTX.get('battery') is not None:
-            print(MISSION_CTX['battery'].summary())
+            ML.summary_battery()
         times = MISSION_STATS['time_s']
         if times:
             tot = sum(times.values())
-            print(f"[TIMING] Breakdown of the measured time ({tot:.0f} s):")
+            ML.summary_timing_breakdown_measured_time(tot)
             for phase, sec in sorted(times.items(), key=lambda kv: -kv[1]):
-                print(f"  {phase:22s} {sec:8.1f} s  ({100.0 * sec / tot:5.1f}%)")
-        print("===================================================\n")
+                ML.summary_timing_line(phase, sec, tot)
+        ML.summary_timing_line_2()
 
         folder = MISSION_CTX.get('log_folder')
         if folder:

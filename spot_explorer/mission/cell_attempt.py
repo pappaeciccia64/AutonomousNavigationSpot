@@ -11,6 +11,7 @@ from spot_explorer.mission.attempt_common import CONTINUE, STOP, FAILED, battery
 from spot_explorer.mission.attempt_scan import ScanSteps
 from spot_explorer.mission import attempt_cruise
 from spot_explorer.mission.attempt_cruise import CruiseSteps
+from spot_explorer import missionLog as ML
 
 # A cruise that ends for an exception (no new plan, a command that ends badly) is followed by a
 # new one from where the robot is; this many in a row without progress towards the goal
@@ -75,7 +76,7 @@ class CellAttempt(ScanSteps, CruiseSteps):
             if not self._can_start_in_thread():
                 self.env._attempt_fail_why = ("no planning thread (the frontier tracker has no planning mode): "
                                               "the cruise cannot run")
-                print(f"[ATTEMPT] Cell ({self.target_row},{self.target_col}): {self.env._attempt_fail_why}.")
+                ML.cell_attempt_failed(self)
                 return False
             # The attempt start is the first cycle of the planning thread: the main thread
             # only gets up if fallen and starts the planner (attempt_cruise._start_in_thread).
@@ -86,8 +87,7 @@ class CellAttempt(ScanSteps, CruiseSteps):
                 started = self._cruise_from_start()
                 if started is not None or self.path_waypoints:
                     break
-                print(f"[ATTEMPT] No path from the planning thread within {attempt_cruise.START_PLAN_WAIT_S:.0f} s "
-                      f"(try {k + 1} of {attempt_cruise.START_TRIES}).")
+                ML.cell_attempt_no_path_from_thread(k)
             # A cruise that ended for an exception (not arrived, no hand-off, no block that
             # leaves the cell): the attempt goes on with a new cruise from where the robot is,
             # the start in the planning thread again. A fall (the robot gets up and backs
@@ -109,18 +109,15 @@ class CellAttempt(ScanSteps, CruiseSteps):
                     # Every goal needs a way the robot cannot take from where it stands: a new
                     # cruise from here would find the same.
                     self.env._attempt_fail_why = f"cruise ended {why}"
-                    print(f"[ATTEMPT] Cell ({self.target_row},{self.target_col}): "
-                          f"{self.env._attempt_fail_why}: a failure of the cell, retried later.")
+                    ML.cell_attempt_failed_cell_retried_later(self)
                     return False
                 if why.startswith(attempt_cruise.NO_PROGRESS):
                     # The cruise replanned all along: a new one from here would do the same.
                     self.env._attempt_fail_why = f"cruise ended: {why}"
-                    print(f"[ATTEMPT] Cell ({self.target_row},{self.target_col}): "
-                          f"{self.env._attempt_fail_why}: a failure of the goal.")
+                    ML.cell_attempt_failed_goal(self)
                     return False
                 if battery_return_due():
-                    print(f"[BATTERY] Interrupting the attempt on cell ({self.target_row},"
-                          f"{self.target_col}) for the low-battery return.")
+                    ML.cell_attempt_battery_interrupting_attempt_cell_low(self)
                     return False
                 # Counted in a row without progress: a cruise that got closer to its goal,
                 # arrived or handed off starts the count again.
@@ -128,12 +125,10 @@ class CellAttempt(ScanSteps, CruiseSteps):
                 if restarts > MAX_CRUISE_RESTARTS:
                     self.env._attempt_fail_why = (f"{MAX_CRUISE_RESTARTS} cruises in a row ended early "
                                                   f"without progress (the last: {why})")
-                    print(f"[ATTEMPT] Cell ({self.target_row},{self.target_col}): "
-                          f"{self.env._attempt_fail_why}: a failure of the cell, retried later.")
+                    ML.cell_attempt_failed_cell_retried_later(self)
                     return False
                 MISSION_STATS['cruise_restarts'] = MISSION_STATS.get('cruise_restarts', 0) + 1
-                print(f"[ATTEMPT] The cruise ended ({why}): a new cruise from here "
-                      f"({restarts} of {MAX_CRUISE_RESTARTS}).")
+                ML.cell_attempt_cruise_ended_new_cruise(why, restarts, MAX_CRUISE_RESTARTS)
                 self._prepare_for_thread()
                 self.loop_iter = 1
                 started = self._cruise_from_start()
@@ -150,15 +145,14 @@ class CellAttempt(ScanSteps, CruiseSteps):
                 self.env._attempt_fail_why = f"start in the planning thread failed: {why}"
                 MISSION_STATS.setdefault('start_failures', []).append(
                     dict(cell=[self.target_row, self.target_col], reason=why))
-                print(f"[ATTEMPT] Cell ({self.target_row},{self.target_col}): no start from the planning thread "
-                      f"after {attempt_cruise.START_TRIES} tries ({why}): a failure of the cell, retried later.")
+                ML.cell_attempt_no_start_from_thread(self, why)
                 return False
             if started is None:
                 # The first plan did not allow to start, and no other goal did in time
                 # (attempt_cruise._first_plan: a block at once): the cell left for later.
                 self.env._attempt_fail_why = (f"no start in cruise: "
                                               f"{getattr(self, 'start_failure_reason', None) or 'no plan'}")
-                print(f"[ATTEMPT] Cell ({self.target_row},{self.target_col}): {self.env._attempt_fail_why}.")
+                ML.cell_attempt_failed(self)
                 return False
             return self._finish()
         finally:
@@ -172,8 +166,7 @@ class CellAttempt(ScanSteps, CruiseSteps):
         """Attempt start in the planning thread: what stays in the main thread before the planner starts -- get up if
         fallen (and leave the spot of the fall), global maps created if this is the first attempt."""
         self.mobility_kwargs = self.mobility_kwargs or {}
-        print(f"\n[ATTEMPT] Trying to enter cell ({self.target_row},{self.target_col}) from the current position "
-              f"(start in the planning thread)...")
+        ML.cell_attempt_attempt_trying_enter_cell_current(self)
         if motion.check_and_recover_fall(self.robot_state_client, self.command_client,
                                          self.global_grid.global_occupancy_map, "at the start of the attempt") is not None:
             recovery.retreat_along_traveled_path(self.env, self.robot_state_client, self.command_client,
@@ -196,8 +189,7 @@ class CellAttempt(ScanSteps, CruiseSteps):
         frac = cells.cell_seen_fraction(self.env, self.global_map, self.target_row, self.target_col)
         if frac is None or frac < attempt_common.CELL_SEEN_FRACTION:
             return False
-        print(f"[SEEN] Cell ({self.target_row},{self.target_col}): {100 * frac:.0f}% of it already in the "
-              f"global map (threshold {100 * attempt_common.CELL_SEEN_FRACTION:.0f}%): explored without entering it.")
+        ML.cell_attempt_cell_already_seen(self, frac)
         MISSION_STATS['cells_seen_only'] = MISSION_STATS.get('cells_seen_only', 0) + 1
         self._seen_only = True
         return True
@@ -218,14 +210,14 @@ class CellAttempt(ScanSteps, CruiseSteps):
         """[(node_id, x, y), ...] without the first node (the robot position)."""
         out = []
         for nid in ids[1:]:
-            nx, ny = self.prm_graph.get_node_position(nid)
+            nx, ny = self.prm_graph.nodes[nid]
             out.append((nid, nx, ny))
         return out
 
     def _use_path(self, ids):
         """The path becomes ids (from the robot node on)."""
         self.path_waypoints = self._waypoints_from_ids(ids)
-        self.full_path_coords = [self.prm_graph.get_node_position(nid) for nid in ids]
+        self.full_path_coords = [self.prm_graph.nodes[nid] for nid in ids]
 
     def _finish(self):
         """After the loop: True if the robot is in the cell (or the arrival just outside was accepted)."""

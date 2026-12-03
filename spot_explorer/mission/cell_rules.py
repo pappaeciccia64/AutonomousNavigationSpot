@@ -38,6 +38,7 @@ from spot_explorer.perception import geometry
 from spot_explorer.planning import goal as goal_choice
 from spot_explorer.planning import roadmap
 from spot_explorer.records import MISSION_STATS
+from spot_explorer import missionLog as ML
 
 MAX_FAILURES = 2           # real failures (the robot went and stopped) before setting aside
 
@@ -193,8 +194,7 @@ class CellRules:
                     ok, _f, _u, _o = recovery.cell_has_reachable_target(env, sampler, global_map, r, c)
                     if not ok:
                         env.mark_cell_blocked(r, c)
-                        print(f"[CELL RULES] Cell ({r},{c}) blocked: every candidate point is inside "
-                              f"an obstacle seen in the global map.")
+                        ML.cell_rules_cell_blocked_candidates_inside(r, c)
                         continue
                 self.status[(r, c)] = "unreachable: no way in the graph of now"
                 continue
@@ -245,9 +245,7 @@ class CellRules:
         self.failures.setdefault(key, []).append(choice.entry)
         n = len(self.failures[key])
         MISSION_STATS['cell_failures'] = MISSION_STATS.get('cell_failures', 0) + 1
-        print(f"[CELL RULES] Cell ({choice.row},{choice.col}) failed ({why}), {choice.describe_entry()}"
-              + f": {n} failure{'s' if n > 1 else ''}"
-              + (f", set aside until a way enters it elsewhere." if n >= MAX_FAILURES else "."))
+        ML.cell_rules_cell_failed(choice, why, n, MAX_FAILURES)
 
     def explain_end(self, attempts):
         """[END] lines: why the cells left are not done."""
@@ -257,13 +255,10 @@ class CellRules:
         if not left:
             return
         if visited <= 1:
-            print(f"[END] No cell reachable from the start: {attempts} attempts on the neighbouring "
-                  f"cells, no way in the graph (obstacles all around: see the [CELL RULES] lines). "
-                  f"Move the robot onto free terrain and try again.")
+            ML.exploration_end_cell_reachable_start_attempts(attempts)
         groups = {}
         for rc in left:
             why = self.status.get(rc, "never next to a visited cell")
             groups.setdefault(why.split(':')[0], []).append(rc)
-        print(f"[END] Exploration finished with {len(left)} cells not done: "
-              + "; ".join(f"{k} {', '.join(f'({r},{c})' for r, c in v)}" for k, v in groups.items()) + ".")
+        ML.exploration_end_exploration_finished_cells_closed(left, groups)
         MISSION_STATS['cells_left'] = {k: [list(rc) for rc in v] for k, v in groups.items()}

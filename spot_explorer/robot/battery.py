@@ -28,6 +28,7 @@ from spot_explorer import config as P
 from spot_explorer.robot import connection
 from spot_explorer.robot.errors import ROBOT_ERRORS, describe
 from spot_explorer.records import MISSION_STATS, append_csv
+from spot_explorer import missionLog as ML
 
 _BATTERY_COLUMNS = ['t_s', 'wall_time', 'charge_pct', 'spot_runtime_min', 'voltage_v',
                     'current_a', 'temp_max_c', 'dist_m', 'x', 'y', 'where', 'pct_per_min',
@@ -137,13 +138,12 @@ class BatteryMonitor:
                 self._failed_reads += 1
                 MISSION_STATS['battery_reads_failed'] = self._failed_reads
                 if self._failed_reads == 1:
-                    print("[BATTERY] Charge not available in the robot state: no "
-                          "low-battery return until it can be read.")
+                    ML.battery_battery_charge_available_robot_state()
                 return self.return_due
             self._record(now, b, x, y, where or 'loop')
             return self.return_due
         except Exception as e:      # the monitor never stops the mission (module docstring)
-            print(f"[BATTERY] Reading failed ({describe(e)}).")
+            ML.battery_battery_reading_failed(e)
             return self.return_due
 
     def _record(self, now, b, x, y, where):
@@ -174,7 +174,7 @@ class BatteryMonitor:
         pct_int = int(np.floor(c))
         if where != 'loop' or self._printed_pct is None or pct_int < self._printed_pct:
             self._printed_pct = pct_int
-            print(f"[BATTERY] {where}: {self.describe(b)}")
+            ML.battery_reading(where, self, b)
 
         if below and not self.return_due and self._below_count >= self.confirmations:
             self.return_due = True
@@ -183,9 +183,7 @@ class BatteryMonitor:
             MISSION_STATS['battery_return'] = True
             MISSION_STATS['battery_return_pct'] = c
             MISSION_STATS['battery_return_min'] = round(t_s / 60.0, 1)
-            print(f"[BATTERY] RETURN: {self.reason_txt}. I stop exploring and close the mission "
-                  f"as at the end of exploration: final scan, saving, return to wp_0 with "
-                  f"GraphNav.")
+            ML.battery_battery_return_stop_exploring_close(self)
 
     def describe(self, b=None):
         """One readable line: charge, consumption, runtime estimated by Spot, minutes to the threshold."""

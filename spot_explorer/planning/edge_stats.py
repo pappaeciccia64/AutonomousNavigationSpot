@@ -2,6 +2,7 @@
 and the end-of-mission summary. Only diagnostics: they never decide."""
 
 from spot_explorer.perception import slopes
+from spot_explorer import missionLog as ML
 
 
 class EdgeStats:
@@ -67,10 +68,7 @@ class EdgeStats:
         """
         p = self._slope_pending()
         if p['long'] or p['lat'] or p['flip']:
-            print(f"[SLOPES] {where}: edges vetoed for slope -- longitudinal {p['long']} "
-                  f"(max {p['max_long']:.2f}), lateral {p['lat']} (max {p['max_lat']:.2f}), "
-                  f"{p['new']} never vetoed before; {p['flip']} verdict changes near the threshold "
-                  f"(threshold {slopes.SLOPE_THRESHOLD:.2f}).")
+            ML.edge_stats_slopes_edges_vetoed_slope_longitudinal(where, p)
         self._slope_log_pending = None
 
     def _record_occupancy_veto(self, key):
@@ -111,21 +109,15 @@ class EdgeStats:
         Purely diagnostic, it does not affect the robot's behaviour.
         """
         total_sources = sum(self.slope_source_counts.values())
-        print("\n================ [PRM MISSION SUMMARY] ================")
-        print(f"Slope source used in the edge cost (total {total_sources} queries):")
+        ML.edge_stats_prm_mission_summary()
+        ML.edge_stats_slope_source_used_edge(total_sources)
         for src, count in self.slope_source_counts.items():
             pct = (100.0 * count / total_sources) if total_sources > 0 else 0.0
-            print(f"  {src:15s}: {count:6d}  ({pct:5.1f}%)")
-        print("Vetoes -- DISTINCT edges (and, in brackets, total evaluations, which count the same edge "
-              "at every refresh):")
-        print(f"  longitudinal: {len(self.vetoed_arcs_longitudinal)} ({self.veto_count_longitudinal})  "
-              f"lateral: {len(self.vetoed_arcs_lateral)} ({self.veto_count_lateral})  "
-              f"occupancy: {len(self.vetoed_arcs_occupancy)} ({self.veto_count_occupancy})")
-        print(f"Maximum slope measured on an edge -- longitudinal: {self.max_slope_seen['long']:.3f}, "
-              f"lateral: {self.max_slope_seen['lat']:.3f} (veto threshold {slopes.SLOPE_THRESHOLD:.3f})")
-        print(f"Edge profile geometry -- base {slopes.SLOPE_BASELINE_M:.2f} m, "
-              f"lateral slice +/-{slopes.LATERAL_SLICE_HALF_WIDTH_M:.2f} m")
-        print(f"Cost weights -- alpha={self.alpha}, beta(long)={self.beta}, "
-              f"beta_lateral={self.beta_lateral}, gamma={self.gamma}")
-        print(f"Slope veto flips near the threshold (possible oscillation): {self.slope_flip_count}")
-        print("=========================================================\n")
+            ML.edge_stats_line(src, count, pct)
+        ML.edge_stats_vetoes_distinct_edges_brackets()
+        ML.edge_stats_longitudinal_lateral_occupancy(self)
+        ML.edge_stats_maximum_slope_measured_edge(self)
+        ML.edge_stats_edge_profile_geometry_base()
+        ML.edge_stats_cost_weights_alpha_beta(self)
+        ML.edge_stats_slope_veto_flips_near(self)
+        ML.edge_stats_line_2()

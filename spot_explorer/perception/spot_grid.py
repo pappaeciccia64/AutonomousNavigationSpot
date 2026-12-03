@@ -2,6 +2,7 @@
 import numpy as np
 from scipy.ndimage import uniform_filter, distance_transform_edt
 import time
+from spot_explorer import missionLog as ML
 try:
     from bosdyn.client.exceptions import TimedOutError
     from bosdyn.client.frame_helpers import (BODY_FRAME_NAME, GROUND_PLANE_FRAME_NAME, VISION_FRAME_NAME,
@@ -239,7 +240,7 @@ class LocalGrid:
         # Determine the data type for the bytes data.
         data_type = self.get_numpy_data_type(local_grid_proto.local_grid)
         if data_type is None:
-            print('[GRID] Local grid data format not recognized.')
+            ML.spot_grid_grid_local_grid_data_format()
             return None
         # Decode the local grid.
         if local_grid_proto.local_grid.encoding == local_grid_pb2.LocalGrid.ENCODING_RAW:
@@ -308,8 +309,7 @@ class LocalGrid:
                 # does not turn it off.
                 self._multi_request_fails = getattr(self, '_multi_request_fails', 0) + 1
                 if self._multi_request_fails >= 3:
-                    print(f"[WARNING] Single request for the layers failed 3 times in a row ({e}): from now on "
-                          f"I ask for them one at a time (with alignment check).")
+                    ML.spot_grid_warning_single_request_layers_failed(e)
                     self._multi_request_ok = False
         p = []
         for t in types_of_grid:
@@ -318,7 +318,7 @@ class LocalGrid:
             except TimedOutError:
                 raise
             except ROBOT_ERRORS as e:
-                print(f"[WARNING] Failed to fetch layer '{t}': {describe(e)}")
+                ML.spot_grid_warning_failed_fetch_layer(t, e)
         return p
 
     @staticmethod
@@ -392,8 +392,7 @@ class LocalGrid:
         s.od = low_obstacles.filter_obstacle_distance(s.od, s.terrain_raw, seen, s.num_x, s.num_y,
                                                       ox, oy, s.cell_size)
         if ground_label and low_obstacles.HISTORY.dropped_last:
-            print(f"[LOW-OBSTACLES] {ground_label}: {low_obstacles.HISTORY.dropped_last} obstacle cells "
-                  f"low and intermittent ignored (see low_obstacles).")
+            ML.spot_grid_low_obstacles_dropped(ground_label)
         s.grad, s.rough = self.compute_gradient_and_roughness(
             s.terrain, s.valid, s.num_x, s.num_y, s.cell_size, is_valid=s.is_valid)
         s.obstacle_mask = None
@@ -479,8 +478,7 @@ class LocalGrid:
                 problem = f"layers not aligned with {types_of_grid[0]}: {bad}"
                 continue
             if abs(ref[2]) > 0.5 and not getattr(self, '_warned_grid_yaw', False):
-                print(f"[WARNING] The local grid is rotated by {ref[2]:.2f} degrees relative to VISION: "
-                      f"the cell indices assume no rotation. To be reported.")
+                ML.spot_grid_warning_local_grid_rotated_degrees(ref)
                 self._warned_grid_yaw = True
             problem = None
             break
@@ -488,8 +486,7 @@ class LocalGrid:
         if problem is not None or not p:
             self.last_fetch_problem = problem or 'no layer downloaded'
             self.rejected_scans = getattr(self, 'rejected_scans', 0) + 1
-            print(f"[ERROR] Local grids not usable after {max_attempts} attempts: "
-                  f"{problem or 'no layer downloaded'} (scans discarded so far: {self.rejected_scans}).")
+            ML.spot_grid_error_local_grids_usable_after(max_attempts, problem, self)
             return None, None, None
 
         grids_data = {}
@@ -504,7 +501,7 @@ class LocalGrid:
                     pts, vals, color = self.create_vtk_obstacle_grid(p, robot_state_client, timeout)
                 except TimedOutError:
                     self.last_fetch_problem = f"robot state: no answer from Spot within {timeout} s"
-                    print(f"[ERROR] Local grids not usable: {self.last_fetch_problem}.")
+                    ML.spot_grid_local_grids_not_usable(self)
                     return None, None, None
                 grids_data[grid_type] = {'pts': pts, 'values': vals, 'color': color}
             elif grid_type == 'no_step':
@@ -911,13 +908,8 @@ def log_ground_filter(local_grid, label):
     """
     info = getattr(local_grid, 'last_ground_filter', None) or {}
     if info.get('ground_z') is None:
-        print(f"[GROUND-FILTER] {label}: ground not estimable ({info.get('source')}, "
-              f"{info.get('n_ref', 0)} reference cells) -- filter not applied")
+        ML.spot_grid_ground_filter_ground_estimable_source_ref(label, info)
     elif info.get('n_above', 0) > 0:
-        print(f"[GROUND-FILTER] {label}: {info['n_above']} cells discarded, up to "
-              f"{info['max_above']:.2f} m above the ground (ground z={info['ground_z']:.3f}, "
-              f"estimated {info['source']} on {info['n_ref']} cells)")
+        ML.spot_grid_ground_filter_above_cells_discarded_up(label, info)
     if info.get('n_unwritten', 0) > 0:
-        print(f"[GROUND-FILTER] {label}: {info['n_unwritten']} cells never written by the sensors "
-              f"({info.get('n_unwritten_below', 0)} below the ground) -> treated as not seen"
-              + (f", height {info['quota_unwritten']:+.4f} m" if info.get('quota_unwritten') is not None else ""))
+        ML.spot_grid_ground_filter_unwritten_cells_never_written(label, info)

@@ -2,7 +2,6 @@
 import threading
 import traceback
 import time
-import logging
 import numpy as np
 from bosdyn.client.robot_state import RobotStateClient
 from bosdyn.client.frame_helpers import get_a_tform_b, VISION_FRAME_NAME, BODY_FRAME_NAME
@@ -12,9 +11,7 @@ from spot_explorer.perception import slopes
 from spot_explorer.perception import spot_grid
 from spot_explorer.perception import low_obstacles
 from spot_explorer.robot.errors import ROBOT_ERRORS, describe
-
-
-LOGGER = logging.getLogger(__name__)
+from spot_explorer import missionLog as ML
 
 
 # =========================================================================
@@ -590,9 +587,7 @@ class ArcVerificationTracker:
             self._job = None
             self._running = False
             self._plan_cond.notify_all()
-        LOGGER.error(f"Bug in the {where}: {e}")
-        print(f"[PLANNING] Bug in the {where} ({describe(e)}): the thread stops, the main thread "
-              f"raises it.\n{tb}")
+        ML.safe_frontier_thread_bug(where, e, tb)
 
     def get_plan(self):
         """Last plan published (dict, with 'version' and 'time'), or None."""
@@ -614,11 +609,11 @@ class ArcVerificationTracker:
         self._running = True
         self._thread = threading.Thread(target=self._process_loop, daemon=True)
         self._thread.start()
-        print("[FRONTIER] Thread of the safe frontier and of the planning started.")
+        ML.safe_frontier_arcverificationtracker_safe_frontier_started()
 
     def stop(self):
         self._running = False
-        print('ArcVerificationTracker stopped.')
+        ML.safe_frontier_arcverificationtracker_stopped()
 
     # --- background loop -------------------------------------------------------------------
     def _process_loop(self):
@@ -651,9 +646,7 @@ class ArcVerificationTracker:
                     if version == self._path_version:   # the path has not changed in the meantime
                         self._latest = frontier
             except ROBOT_ERRORS as e:
-                # print too: the output goes into mission_log.txt, the logger only to the terminal.
-                LOGGER.error(f"Robot error computing the frontier: {e}")
-                print(f"[FRONTIER] Robot error computing the frontier (check while moving): {describe(e)}")
+                ML.safe_frontier_robot_error_frontier(e)
             except Exception as e:              # a bug: kept for the main thread (raise_if_failed)
                 self._fail("frontier check", e)
                 return
@@ -668,10 +661,7 @@ class ArcVerificationTracker:
             try:
                 plan = job()
             except ROBOT_ERRORS as e:
-                # print, not only the logger: the output goes into mission_log.txt (stdout tee),
-                # the logger only to the terminal.
-                LOGGER.error(f"Robot error in the planning cycle: {e}")
-                print(f"[PLANNING] Robot error in the planning cycle: {describe(e)}")
+                ML.safe_frontier_robot_error_planning(e)
                 plan = dict(status='error', error=repr(e))
             except Exception as e:              # a bug: kept for the main thread (raise_if_failed)
                 self._fail("planning cycle", e)

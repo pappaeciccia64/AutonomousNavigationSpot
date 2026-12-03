@@ -22,7 +22,8 @@ from bosdyn.client.frame_helpers import VISION_FRAME_NAME, get_a_tform_b
 from bosdyn.client.image import ImageClient, build_image_request
 from bosdyn.api import image_pb2
 
-from spot_explorer.robot.errors import ROBOT_ERRORS, describe, optional
+from spot_explorer.robot.errors import ROBOT_ERRORS, optional
+from spot_explorer import missionLog as ML
 
 # The five body cameras (grey, ~640x480). Same names on every Spot.
 BODY_CAMERAS = ('frontleft_fisheye_image', 'frontright_fisheye_image',
@@ -39,7 +40,7 @@ def init(robot, folder):
         _STATE['folder'] = folder
         return True
     except ROBOT_ERRORS as e:
-        print(f"[PHOTO] Cameras not available, no photos: {describe(e)}")
+        ML.photos_cameras_not_available(e)
         _STATE['client'] = None
         return False
 
@@ -109,5 +110,5 @@ def _capture(client, folder, name, cameras, extra):
         meta['cameras'][cam]['file'] = os.path.basename(path)
     with open(os.path.join(out_dir, f"{name}.json"), 'w') as f:
         json.dump(meta, f, indent=1)
-    print(f"[PHOTO] {name}: {len(written)} photos in {time.perf_counter() - t0:.2f} s (photos/).")
+    ML.photos_saved(name, written, t0)
     return written

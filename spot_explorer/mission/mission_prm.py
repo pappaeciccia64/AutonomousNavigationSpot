@@ -6,6 +6,7 @@ from spot_explorer.mission.cells import POINT_GOAL_MODES
 from spot_explorer.perception import geometry
 from spot_explorer.planning import roadmap
 from spot_explorer.planning.mission_graph import build_mission_graph
+from spot_explorer import missionLog as ML
 
 
 # =========================================================================================
@@ -94,9 +95,7 @@ def restrict_planning_to_explored_cells(prm, env, target_row, target_col, robot_
         return
     allowed = [nid for nid, cell in node_cells(prm, env).items() if cell in cells]
     prm.set_allowed_nodes(allowed)
-    print(f"[PLAN] Paths allowed only in cells {sorted(cells)}: {len(allowed)} nodes out of "
-          f"{len(prm.nodes)}. If a non-visited cell must be crossed, I give up this "
-          f"side and move to another cell.")
+    ML.mission_prm_plan_paths_allowed_only_cells(cells, allowed, prm)
 
 
 def rebuild_prm_edges(prm, global_map, incremental=True):

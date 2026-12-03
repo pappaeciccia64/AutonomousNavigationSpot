@@ -33,6 +33,7 @@ from spot_explorer.perception import geometry
 from spot_explorer.planning import roadmap
 from spot_explorer.records import MISSION_STATS
 from spot_explorer.robot import connection
+from spot_explorer import missionLog as ML
 
 FRONTIER_END_SEEN = 0.97          # mission area seen: the exploration ends
 FRONTIER_MIN_DIST_M = 0.75        # a frontier node nearer than this to the robot is not a goal
@@ -127,11 +128,7 @@ class FrontierRules:
         self.last = (end, gx, gy, float(dist[frontier_node]), len(front))
         MISSION_STATS['frontier_goals'] = MISSION_STATS.get('frontier_goals', 0) + 1
         fx, fy = (float(v) for v in prm.nodes[frontier_node])
-        print(f"[FRONTIER] Goal: node {end} at ({gx:.2f}, {gy:.2f}) in cell ({row},{col}), cost "
-              f"{dist[frontier_node]:.2f} from " + (f"node {start_node} (where the robot is going)" if start_node is not None else "the robot") + f", {prm.route_distance(frontier_node):.2f} m from the route; "
-              f"{len(front)} frontier nodes"
-              + (f"; {float(np.hypot(gx - fx, gy - fy)):.2f} m beyond the frontier node {frontier_node} "
-                 f"({fx:.2f}, {fy:.2f}), not seen yet" if beyond is not None else "") + ".")
+        ML.frontier_goal(end, gx, gy, row, col, dist, frontier_node, start_node, prm, front, fx, fy, beyond)
         return cell_rules.Choice(row, col, 0, dist[frontier_node], None, None, end, (gx, gy))
 
     def _beyond(self, start, rx, ry, global_map):  # ADD 26-11: goal beyond the edge (FRONTIER_BEYOND_M)
@@ -190,7 +187,7 @@ class FrontierMission(exploration.Mission):
 
     def explore(self):
         self.env.goal_mode = self.GOAL_MODE
-        print(f"[{self.TAG}] {self.intro()}")
+        ML.goal_source_intro(self.TAG, self.intro())
         try:
             self._explore_frontier()
         finally:
@@ -234,16 +231,13 @@ class FrontierMission(exploration.Mission):
                 failures += 1
                 rules.refuse(gx, gy)
                 MISSION_STATS[f'{self.STAT}_goals_failed'] = MISSION_STATS.get(f'{self.STAT}_goals_failed', 0) + 1
-                print(f"[{self.TAG}] Goal ({gx:.2f}, {gy:.2f}) not reached "
-                      f"({getattr(self.env, '_attempt_fail_why', None) or 'attempt failed'}): no goal within "
-                      f"{FRONTIER_REFUSED_RADIUS_M} m of it for the rest of the mission ({failures} failed in a row).")
+                ML.frontier_goal_not_reached(self.TAG, gx, gy, self, FRONTIER_REFUSED_RADIUS_M, failures)
                 if failures >= FRONTIER_MAX_FAILURES:
                     why_end = f"{failures} goals failed in a row"
                     break
         attempt_cruise.stop_if_moving(self.env, "end of the exploration")
         MISSION_STATS[f'{self.STAT}_end'] = why_end
-        print(f"[{self.TAG}] End of the exploration: {why_end}, after "
-              f"{MISSION_STATS.get(f'{self.STAT}_goals', 0)} goals ({MISSION_STATS.get(f'{self.STAT}_goals_failed', 0)} failed).")
+        ML.frontier_end_exploration(self.TAG, self.STAT, why_end)
         self._log_progress(final=True)
 
     def _first_scan(self):
@@ -254,7 +248,7 @@ class FrontierMission(exploration.Mission):
             return
         x, y, _, _ = connection.getPosition(self.robot_state_client)
         row, col = (int(v) for v in self.env.get_cell_from_world(x, y))
-        print(f"[{self.TAG}] First scan: attempt on the cell of the robot ({row},{col}), goal on the robot.")
+        ML.frontier_first_scan(self.TAG, row, col)
         self.env._forced_goal = (row, col, float(x), float(y))
         try:
             self._attempt(row, col)

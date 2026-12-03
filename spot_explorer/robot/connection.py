@@ -1,6 +1,7 @@
 """Small shared helpers: robot position in the VISION frame, line of sight on the grid."""
 from bosdyn.client.frame_helpers import get_a_tform_b, VISION_FRAME_NAME, BODY_FRAME_NAME
 import numpy as np
+from spot_explorer import missionLog as ML
 
 def getPosition(robot_state_client):
     robot_state = robot_state_client.get_robot_state()
@@ -100,26 +101,26 @@ class SimpleEstop:
         # The simulated robot has no E-Stop service: stop() and allow() only print.
         self.keepalive = None
         if getattr(robot, 'is_sim', False):
-            print(f"[OK] E-Stop '{name}' not needed: simulated robot")
+            ML.connection_ok_stop_needed_simulated_robot(name)
             return
         self.estop_client = robot.ensure_client(EstopClient.default_service_name)
         self.endpoint = EstopEndpoint(self.estop_client, name, estop_timeout=9.0)
         self.endpoint.force_simple_setup()
         self.keepalive = EstopKeepAlive(self.endpoint)
         self.keepalive.allow()
-        print(f"[OK] E-Stop '{name}' activated and released")
+        ML.connection_ok_stop_activated_released(name)
 
     def stop(self):
         """Engage the E-Stop: the robot stops at once."""
         if self.keepalive is not None:
             self.keepalive.stop()
-        print("[ESTOP] Robot stopped")
+        ML.connection_estop_robot_stopped()
 
     def allow(self):
         """Release the E-Stop: the robot may move."""
         if self.keepalive is not None:
             self.keepalive.allow()
-        print("[ESTOP] Robot free to move")
+        ML.connection_estop_robot_free_move()
 
     def release(self):
         """End of the mission, robot already sitting with the motors off: our endpoint leaves
@@ -129,7 +130,7 @@ class SimpleEstop:
             return
         self.keepalive.shutdown()
         clear_estop_config(self.estop_client)
-        print("[ESTOP] Our E-Stop removed from the robot (configuration back to empty)")
+        ML.connection_estop_removed()
 
 
 def clear_estop_config(estop_client):

@@ -33,7 +33,8 @@ from spot_explorer import config as P
 from spot_explorer.perception import gait
 from spot_explorer.records import MISSION_STATS
 from spot_explorer.robot import connection
-from spot_explorer.robot.errors import ROBOT_ERRORS, describe
+from spot_explorer.robot.errors import ROBOT_ERRORS
+from spot_explorer import missionLog as ML
 
 
 # =========================================================================
@@ -218,7 +219,7 @@ def recover_from_fall(robot_command_client, robot_state_client, status=None):
     st = status or check_fall(robot_state_client)
     if not st['fallen']:
         return True
-    print(f"[FALL] Robot on the ground at ({st['x']:.2f}, {st['y']:.2f}): {st['reason']}.")
+    ML.motion_fall_robot_ground_reason(st)
 
     for attempt in range(1, SELF_RIGHT_MAX_ATTEMPTS + 1):
         if st['unclearable']:
@@ -232,25 +233,22 @@ def recover_from_fall(robot_command_client, robot_state_client, status=None):
         try:
             for fid in st['clearable']:
                 robot_command_client.clear_behavior_fault(fid)
-            print(f"[FALL] Attempt {attempt}/{SELF_RIGHT_MAX_ATTEMPTS}: cleared {len(st['clearable'])} "
-                  f"faults, self-righting in progress...")
+            ML.motion_fall_attempt_cleared_clearable_faults(attempt, st)
             _robot_command.blocking_selfright(robot_command_client, timeout_sec=SELF_RIGHT_TIMEOUT_S)
             st = check_fall(robot_state_client)
             if max(abs(st['roll']), abs(st['pitch'])) > UPRIGHT_TILT_DEG:
-                print(f"[FALL] After self-righting the body is still tilted "
-                      f"(roll {st['roll']:.0f}, pitch {st['pitch']:.0f} deg).")
+                ML.motion_fall_after_self_righting_body(st)
                 continue
             for fid in st['clearable']:
                 robot_command_client.clear_behavior_fault(fid)
             _robot_command.blocking_stand(robot_command_client, timeout_sec=STAND_TIMEOUT_S)
             st = check_fall(robot_state_client)
             if not st['fallen'] and st['standing']:
-                print(f"[FALL] Got up at attempt {attempt}: standing again at "
-                      f"({st['x']:.2f}, {st['y']:.2f}).")
+                ML.motion_fall_got_up_attempt_standing(attempt, st)
                 return True
-            print(f"[FALL] After the stand command the robot is not standing ({st['reason'] or 'state'}).")
+            ML.motion_fall_after_stand_command_robot(st)
         except ROBOT_ERRORS as e:
-            print(f"[FALL] Attempt {attempt} failed: {describe(e)}")
+            ML.motion_fall_attempt_failed(attempt, e)
             st = check_fall(robot_state_client)
     raise RobotFallenError(f"{SELF_RIGHT_MAX_ATTEMPTS} self-righting attempts failed. "
                            f"Operator intervention needed.")
@@ -268,12 +266,12 @@ def stop_robot(robot_command_client, reason=""):
         robot_command_client.robot_command(RobotCommandBuilder.stop_command(),
                                            end_time_secs=time.time() + 5.0)
         if reason:
-            print(f"[STOP] Move interrupted: {reason}")
+            ML.motion_stop_move_interrupted(reason)
         else:
-            print("[STOP] Move interrupted.")
+            ML.motion_stop_move_interrupted_2()
         return True
     except ROBOT_ERRORS as e:
-        print(f"[STOP] Could not stop the robot: {describe(e)}")
+        ML.motion_stop_could_stop_robot(e)
         return False
 
 
@@ -357,8 +355,7 @@ def relative_move(dx, dy, dyaw, frame_name, robot_command_client, robot_state_cl
             rpc_errors = 0
         except ROBOT_ERRORS as e:
             rpc_errors += 1
-            print(f"[MOVE] Communication error during the move ({rpc_errors}/"
-                  f"{MOVE_MAX_RPC_ERRORS}): {describe(e)}")
+            ML.motion_move_communication_error_during_move(rpc_errors, e)
             if rpc_errors >= MOVE_MAX_RPC_ERRORS:
                 stop_robot(robot_command_client, reason="repeated communication errors")
                 raise
@@ -374,7 +371,7 @@ def relative_move(dx, dy, dyaw, frame_name, robot_command_client, robot_state_cl
             try:
                 abort_now = bool(should_abort())
             except ROBOT_ERRORS as e:     # the condition may read the robot: a failed read does not stop
-                print(f"[STOP] Stop condition not readable, going on: {describe(e)}")
+                ML.motion_stop_condition_not_readable(e)
                 abort_now = False
             if abort_now:
                 stop_robot(robot_command_client,
@@ -382,9 +379,7 @@ def relative_move(dx, dy, dyaw, frame_name, robot_command_client, robot_state_cl
                 return False, distance_traveled
 
         if mobility_feedback.status != RobotCommandFeedbackStatus.STATUS_PROCESSING:
-            print(f"[MOVE] Goal not reached: travelled {distance_traveled:.2f} m out of "
-                  f"{float(np.hypot(dx, dy)):.2f} requested (command status "
-                  f"{mobility_feedback.status}).")
+            ML.motion_move_goal_reached_travelled_out(distance_traveled, mobility_feedback, dx, dy)
             return False, distance_traveled
 
         traj_feedback = mobility_feedback.se2_trajectory_feedback
@@ -396,12 +391,9 @@ def relative_move(dx, dy, dyaw, frame_name, robot_command_client, robot_state_cl
                 turned = float(np.degrees(np.arctan2(
                     np.sin(current_tform_body.angle - initial_tform_body.angle),
                     np.cos(current_tform_body.angle - initial_tform_body.angle))))
-                print(f"[MOVE] Rotation completed: {turned:+.0f} deg out of "
-                      f"{np.degrees(float(dyaw)):+.0f} requested (the body centre moved "
-                      f"{distance_traveled:.2f} m while turning).")
+                ML.motion_move_rotation_completed_deg_out(turned, distance_traveled, dyaw)
             else:
-                print(f"[MOVE] Arrived: travelled {distance_traveled:.2f} m out of "
-                      f"{float(np.hypot(dx, dy)):.2f} requested.")
+                ML.motion_move_arrived_travelled_out_requested(distance_traveled, dx, dy)
             return True, distance_traveled
 
         time.sleep(poll_period_s)
@@ -781,8 +773,7 @@ class PathCommand:
             self._rpc_errors = 0
         except ROBOT_ERRORS as e:
             self._rpc_errors += 1
-            print(f"[PATH] Communication error while following the path ({self._rpc_errors}/"
-                  f"{MOVE_MAX_RPC_ERRORS}): {describe(e)}")
+            ML.motion_path_communication_error(self, MOVE_MAX_RPC_ERRORS, e)
             if self._rpc_errors >= MOVE_MAX_RPC_ERRORS:
                 self.stop("repeated communication errors")
                 raise
@@ -820,8 +811,7 @@ class PathCommand:
             self._still_xy, self._still_t = (x, y, yaw), now
         blocked = traj.final_goal_status == traj.FINAL_GOAL_STATUS_BLOCKED
         if blocked and not self.goal_blocked:
-            print(f"[PATH] Spot reports the final point blocked (its obstacle map): carrying on "
-                  f"while the robot moves.")
+            ML.motion_path_final_point_blocked()
         self.goal_blocked = blocked
         if blocked and now - self._still_t >= PATH_BLOCKED_STILL_S:
             return self._result('blocked')
@@ -856,12 +846,12 @@ def check_and_recover_fall(robot_state_client, command_client, global_map, where
     try:
         st = check_fall(robot_state_client)
     except ROBOT_ERRORS as e:
-        print(f"[FALL] Could not read the robot state ({where}): {describe(e)}")
+        ML.motion_fall_could_read_robot_state(where, e)
         return None
     if not st['fallen']:
         return None
     MISSION_STATS['falls'] += 1
-    print(f"[FALL] Detected {where} (fall no. {MISSION_STATS['falls']} of the mission).")
+    ML.motion_fall_detected_fall_falls_mission(where)
     recover_from_fall(command_client, robot_state_client, status=st)
     MISSION_STATS['self_rights'] += 1
     if MISSION_STATS['falls'] >= P.MAX_FALLS_PER_MISSION:
@@ -870,8 +860,7 @@ def check_and_recover_fall(robot_state_client, command_client, global_map, where
             f"stops here. Check the terrain and the robot before starting again.")
     if global_map is not None:
         n = global_map.mark_hazard(st['x'], st['y'], P.FALL_HAZARD_RADIUS_M)
-        print(f"[FALL] Fall point ({st['x']:.2f}, {st['y']:.2f}) marked as dangerous "
-              f"in the map: disk of {P.FALL_HAZARD_RADIUS_M:.1f} m ({n} cells), the planner will avoid it.")
+        ML.motion_fall_fall_point_marked_dangerous(n, st)
     return (st['x'], st['y'])
 
 
@@ -922,10 +911,7 @@ def select_mobility_params(gradient, roughness):
                       max_linear_vel=gait.GAIT_VEL_HARD,
                       max_angular_vel=gait.GAIT_ANG_HARD)
 
-    print(f"[GAIT] Terrain level: {tier} (slope={gradient:.3f}, roughness={roughness:.3f}) -> "
-          f"locomotion_hint={params['locomotion_hint']}, swing_height={params['swing_height']}, "
-          f"ground_mu_hint={params['ground_mu_hint']}, "
-          f"vel_max={params['max_linear_vel']:.2f} m/s, rot_max={params['max_angular_vel']:.2f} rad/s")
+    ML.motion_gait_terrain_level_slope_roughness(tier, gradient, roughness, params)
     MISSION_STATS['gait_tier_counts'][tier] += 1
     MISSION_STATS['last_tier'] = tier
     return params
@@ -964,8 +950,7 @@ def navigate_to(target_x, target_y, robot_x, robot_y, robot_state_client, comman
     dyaw = np.arctan2(np.sin(target_yaw - current_yaw), np.cos(target_yaw - current_yaw))
 
     if keep_heading:
-        print(f"[INFO] Reaching the point without rotating ({distance:.2f} m, "
-              f"{np.degrees(dyaw):.0f} deg from the nose)...")
+        ML.motion_info_reaching_point_without_rotating(distance, dyaw)
         move_success, distance_traveled = move_to_world_point_without_turning(
             target_x, target_y, "vision", command_client, robot_state_client,
             should_abort=should_abort, **mobility_kwargs)
@@ -973,7 +958,7 @@ def navigate_to(target_x, target_y, robot_x, robot_y, robot_state_client, comman
         rotate_success, _ = relative_move(0, 0, dyaw, "vision", command_client, robot_state_client,
                                                     should_abort=should_abort, **mobility_kwargs)
         if not rotate_success:
-            print(f"[FAIL] Rotation failed: the forward move does not start.")
+            ML.motion_fail_rotation_failed_forward_move()
             return False, 0.0, distance
 
         move_success, distance_traveled = relative_move(distance, 0, 0, "vision", command_client,
@@ -990,9 +975,7 @@ def navigate_to(target_x, target_y, robot_x, robot_y, robot_state_client, comman
     required_progress = max(MIN_PROGRESS_ABS_M, MIN_PROGRESS_FRACTION * distance)
 
     if move_success and distance > MIN_PROGRESS_ABS_M and distance_traveled < required_progress:
-        print(f"[FAIL] Move reported as successful but only {distance_traveled:.2f}m travelled "
-              f"out of {distance:.2f}m requested -- treated as a real mechanical failure (probably "
-              f"an undetected physical obstacle).")
+        ML.motion_fail_move_reported_successful_but(distance_traveled, distance)
         move_success = False
 
     return move_success, distance_traveled, distance

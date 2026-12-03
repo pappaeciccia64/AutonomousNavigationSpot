@@ -27,6 +27,7 @@ from spot_explorer.mission import attempt_common, cell_rules, cells, frontier
 from spot_explorer.perception import geometry
 from spot_explorer.planning import edge_evaluation, roadmap
 from spot_explorer.records import MISSION_STATS
+from spot_explorer import missionLog as ML
 
 STRIP_M = 2.0                       # distance between two strips of the serpentine
 STEP_M = 2.0                        # distance between two points along a strip
@@ -146,10 +147,7 @@ class SerpentineRules:
             self.areas[(round(gx, 2), round(gy, 2))] = (float(px), float(py), radius)
             self.last = (node, gx, gy, float(dist[node]), k)
             MISSION_STATS['serpentine_goals'] = MISSION_STATS.get('serpentine_goals', 0) + 1
-            print(f"[SERPENTINE] Goal: point {k + 1} of {len(self.points)} ({px:.2f}, {py:.2f}), node {node} at "
-                  f"({gx:.2f}, {gy:.2f}) in cell ({row},{col}), cost {dist[node]:.2f} from "
-                  + (f"node {start_node} (where the robot is going)" if start_node is not None else "the robot")
-                  + f"; {skipped} points before it already seen.")
+            ML.serpentine_goal(k, len(self.points), px, py, node, gx, gy, row, col, dist[node], start_node, skipped)
             return cell_rules.Choice(row, col, 0, dist[node], None, None, node, (gx, gy))
         return None
 

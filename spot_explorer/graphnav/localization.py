@@ -9,6 +9,7 @@ from spot_explorer.robot import connection
 from spot_explorer.records import MISSION_STATS, append_csv
 from spot_explorer.robot.errors import ROBOT_ERRORS, describe
 from bosdyn.api.graph_nav import nav_pb2 as _nav_pb2
+from spot_explorer import missionLog as ML
 
 _DRIFT_COLUMNS = ['time', 'where', 'waypoint', 'age_s', 'dx', 'dy', 'd', 'gn_x', 'gn_y', 'vision_x',
                   'vision_y']
@@ -55,8 +56,7 @@ def graphnav_log_drift(recordingInterface, robot_state_client, where):
         poses = getattr(recordingInterface, 'waypoint_poses', None) or {}
         hit = next(((n, p) for n, p in poses.items() if p.get('waypoint_id') == wid), None)
         if not wid or hit is None:
-            print(f"[DRIFT] {where}: localized on an automatic Spot waypoint (or not localized): "
-                  f"drift not measurable here.")
+            ML.localization_drift_localized_automatic_spot_waypoint(where)
             return None
         name, wp = hit
         b = loc.waypoint_tform_body.position
@@ -70,15 +70,13 @@ def graphnav_log_drift(recordingInterface, robot_state_client, where):
         MISSION_STATS['drift_samples'] += 1
         MISSION_STATS['drift_max_m'] = max(MISSION_STATS['drift_max_m'], d)
         MISSION_STATS['drift_last_m'] = d
-        print(f"[DRIFT] {where}: localized on {name}, created {age / 60:.1f} min ago -> the odometry "
-              f"(VISION) is off by {d:.2f} m (dx {dx:+.2f}, dy {dy:+.2f}) from where GraphNav "
-              f"puts the robot.")
+        ML.localization_drift_localized_created_min_ago(where, name, d, dx, dy, age)
         append_csv("drift.csv", _DRIFT_COLUMNS,
                     [[time.time(), where, name, round(age, 1), round(dx, 4), round(dy, 4), round(d, 4),
                       round(gx, 4), round(gy, 4), round(rx, 4), round(ry, 4)]])
         return d
     except ROBOT_ERRORS as e:
-        print(f"[DRIFT] {where}: measurement failed ({type(e).__name__}: {describe(e)}).")
+        ML.localization_drift_measurement_failed(where, e)
         return None
 
 
@@ -99,7 +97,7 @@ def graphnav_log_localization(env, recordingInterface, robot_state_client, where
     if loc is None:
         return None
     if 'error' in loc:
-        print(f"[LOCALIZATION] {where}: state not readable ({loc['error']}).")
+        ML.localization_localization_state_readable_error(where, loc)
         return loc
     key = (loc.get('is_lost'), bool(loc.get('wp_id')), (loc.get('rej_since') or 0) > 0,
            (loc.get('bad_edges') or 0) > 0)
@@ -123,8 +121,7 @@ def graphnav_log_localization(env, recordingInterface, robot_state_client, where
     loc_state = ("PERSO" if loc.get('is_lost') else
              (f"localized on {wp_name_by_id(recordingInterface, loc['wp_id'])}" if loc.get('wp_id')
               else "NOT localized"))
-    print(f"[LOCALIZATION] {where}: {loc_state} | {det} | last step {MISSION_STATS.get('last_tier')}, "
-          f"pitch {pitch:.1f} deg.")
+    ML.localization_localization_last_step_last_tier(where, loc_state, det, pitch)
     return loc
 
 
@@ -140,12 +137,11 @@ def graphnav_relocalize(recordingInterface, robot_state_client, why=""):
         cands = sorted(((float(np.hypot(p['x'] - rx, p['y'] - ry)), name, p['waypoint_id'])
                         for name, p in poses.items() if p.get('waypoint_id')), key=lambda c: c[0])
         if not cands:
-            print(f"[LOCALIZATION] Re-anchoring {why}: no waypoint of ours known.")
+            ML.localization_localization_re_anchoring_waypoint_ours(why)
             return False
         d_wp, name, wp_id = cands[0]
         if d_wp > P.GRAPHNAV_RELOC_MAX_WP_DIST_M:
-            print(f"[LOCALIZATION] Re-anchoring {why}: the nearest waypoint ({name}) is "
-                  f"{d_wp:.1f} m away, too far.")
+            ML.localization_localization_re_anchoring_nearest_waypoint(why, name, d_wp)
             return False
         graph = recordingInterface._get_graph()
         wp = next((w for w in graph.waypoints if w.id == wp_id), None) if graph else None
@@ -153,7 +149,7 @@ def graphnav_relocalize(recordingInterface, robot_state_client, why=""):
             graph = recordingInterface._get_graph(force_refresh=True)
             wp = next((w for w in graph.waypoints if w.id == wp_id), None) if graph else None
         if wp is None:
-            print(f"[LOCALIZATION] Re-anchoring {why}: {name} is not in the graph.")
+            ML.localization_localization_re_anchoring_graph(why, name)
             return False
         state = robot_state_client.get_robot_state()
         odom_tform_body = get_odom_tform_body(state.kinematic_state.transforms_snapshot)
@@ -168,12 +164,11 @@ def graphnav_relocalize(recordingInterface, robot_state_client, why=""):
             max_yaw=P.GRAPHNAV_RELOC_MAX_YAW_RAD,
             fiducial_init=_graph_nav_pb2.SetLocalizationRequest.FIDUCIAL_INIT_NO_FIDUCIAL)
         MISSION_STATS['graphnav_relocalizations'] = MISSION_STATS.get('graphnav_relocalizations', 0) + 1
-        print(f"[LOCALIZATION] Re-anchoring {why}: succeeded on {name} ({d_wp:.2f} m away according to "
-              f"our poses; guess from odometry, refined by ICP).")
+        ML.localization_localization_re_anchoring_succeeded_away(why, name, d_wp)
         return True
     except ROBOT_ERRORS as e:
         MISSION_STATS['graphnav_relocalization_fail'] = MISSION_STATS.get('graphnav_relocalization_fail', 0) + 1
-        print(f"[LOCALIZATION] Re-anchoring {why}: failed ({describe(e)}).")
+        ML.localization_localization_re_anchoring_failed(why, e)
         return False
 
 

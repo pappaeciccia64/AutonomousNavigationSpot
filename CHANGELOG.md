@@ -8,6 +8,29 @@ Until 29-10-2026 the code was a flat set of Italian-named modules (`easy_walk.py
 
 ---
 
+## 2026-12-03 afternoon (Gian's missionLog.py brought here; code cleanup starts)
+
+- **All the log lines in `spot_explorer/missionLog.py`** (Gian, `gian-branch` d6a2eca of
+  GennaiG00/AutonomousNavigationSim, made on our d1b336c): one function per message, a switch per
+  tag (`LOG_ENABLED`), EMERGENCY and FALL always on; the modules call `ML.<message>(...)`. Brought
+  here as his diff applied on our code (the two repositories share no history). Decided 03-12:
+  clean the code first, then new work (this replaces "take it after the cells are out").
+- Our lines after d1b336c moved there too: `[SERPENTINE]`, `[TRAVEL]`, two `[CRUISE]` lines; the
+  frontier lines take the tag of the goal source (`FRONTIER` or `SERPENTINE`), as before the merge.
+- Gian's "remove redundant code" in `roadmap.py` kept (`get_node_position` -> `prm.nodes`, one
+  Dijkstra inside `find_path_dijkstra`, no `allow_direct_first_hop`), with what it broke fixed:
+  `why_no_path` back (still used by the `[NO PATH]` line); `mark_edge_invalid` only used by
+  `test_replay` (old missions), now a helper there -- the mission no longer fills
+  `tracker_blocked_edges`; `tools/preflight.py` no longer asks for `path_length` and
+  `allow_direct_first_hop`. The commented-out methods removed. `varianti/a_star` used the
+  `_path_heuristic` hook, gone: to redo if A* is taken up again.
+- `--sim` default back to None: with `''` a mission without `--sim` (and without SPOT_SIM) went
+  to the simulator, never to the real robot.
+- `missionLog.py`: 128 functions never called removed (messages of code already gone: legs,
+  cone, stall, ...); 14 of them used constants that no longer exist (`P.MAX_LOOP_ITERATIONS`, ...)
+  and would have stopped the mission if called (found by `tools/preflight.py`).
+- `tests/test_any_goal.py`: the mission class from `run.GOAL_MODES` (moved there on 30-11).
+
 ## 2026-12-03 (one test for "goal already seen"; Isaac validation of 30-11 evening)
 
 - **One test for "the goal has nothing left to see"**, at the choice and while walking

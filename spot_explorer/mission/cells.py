@@ -24,6 +24,7 @@ The visiting order (generate_visit_path) is a serpentine starting from the robot
 or, if the robot is not in a corner, rings around the starting cell.
 """
 import numpy as np
+from spot_explorer import missionLog as ML
 
 
 # =========================================================================================
@@ -115,10 +116,10 @@ class EnvironmentMap(object):
         """Mark the cell as visited (1). False if it is outside the grid."""
         if 0 <= row < self.rows and 0 <= col < self.cols:
             self.map[row][col] = 1
-            print(f"[VISITED] Cell ({row},{col}) marked as visited (value 1)")
+            ML.cells_visited_cell_marked_visited_value(row, col)
             return True
         else:
-            print(f"[ERROR] Cannot mark cell ({row},{col}) as visited: outside the grid")
+            ML.cells_error_cannot_mark_cell_visited(row, col)
             return False
 
     def is_cell_visited(self, row, col):
@@ -156,9 +157,9 @@ class EnvironmentMap(object):
         """Mark the cell as blocked (-1): tried and not reachable."""
         if 0 <= row < self.rows and 0 <= col < self.cols:
             self.map[row][col] = -1
-            print(f"[BLOCKED] Cell ({row},{col}) marked as blocked (value -1)")
+            ML.cells_blocked_cell_marked_blocked_value(row, col)
         else:
-            print(f"[ERROR] Cannot mark cell ({row},{col}) as blocked: outside the grid")
+            ML.cells_error_cannot_mark_cell_blocked(row, col)
 
     def set_origin(self, x, y, yaw=0.0, start_row=0, start_col=0):
         """
@@ -173,9 +174,9 @@ class EnvironmentMap(object):
 
         self.map[start_row][start_col] = 1
 
-        print(f"[OK] Origin set at world coordinates ({x:.2f}, {y:.2f})")
-        print(f"[OK] Initial orientation: {np.rad2deg(yaw):.1f}°")
-        print(f"[OK] Starting cell ({start_row}, {start_col}) marked as visited")
+        ML.cells_ok_origin_set_world_coordinates(x, y)
+        ML.cells_ok_initial_orientation(yaw)
+        ML.cells_ok_starting_cell_marked_visited(start_row, start_col)
 
     def update_position(self, x, y):
         """
@@ -219,7 +220,7 @@ class EnvironmentMap(object):
                 self.current_cell = (row, col)
                 return (row, col)
 
-        print(f"[INFO] Robot centre at ({x:.2f}, {y:.2f}) -> grid ({grid_x:.2f}, {grid_y:.2f}): between two cells or outside the grid")
+        ML.cells_info_robot_centre_grid_between(x, y, grid_x, grid_y)
         return None
 
     def get_cell_from_world(self, x, y):
@@ -377,12 +378,12 @@ class EnvironmentMap(object):
 
     def print_map(self):
         """Print the cell map."""
-        print("\n--- Cell map ---")
+        ML.cells_cell_map()
         for row in self.map:
-            print(" ".join(str(cell) for cell in row))
+            ML.cells_line(row)
         if hasattr(self, 'current_cell'):
-            print(f"Current cell: {self.current_cell}")
-        print("-----------------------\n")
+            ML.cells_current_cell(self)
+        ML.cells_line_2()
 
 
 # =========================================================================================

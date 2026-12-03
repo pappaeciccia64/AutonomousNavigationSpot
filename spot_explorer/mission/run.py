@@ -27,7 +27,7 @@ from spot_explorer.mission import cells
 from spot_explorer.planning import safe_frontier
 from spot_explorer.robot import battery
 from spot_explorer.robot import photos
-from spot_explorer.robot.errors import ROBOT_ERRORS, describe, optional
+from spot_explorer.robot.errors import ROBOT_ERRORS, optional
 
 from spot_explorer.planning import roadmap
 from spot_explorer.mission import mission_prm
@@ -45,6 +45,7 @@ from spot_explorer.mission import summary
 import argparse
 import contextlib
 import traceback
+from spot_explorer import missionLog as ML
 
 # Where MissionMap/, MissionLogs/ and graph/ are created (the tests move it to a temporary folder).
 DATA_ROOT = REPO_ROOT
@@ -64,15 +65,13 @@ def _emergency_shutdown(robot, command_client, recordingInterface, exc):
     map must still be tried.
     """
     fallen = isinstance(exc, motion.RobotFallenError)
-    print(f"\n[EMERGENCY] Mission interrupted ({type(exc).__name__}): "
-          + ("the robot is on the ground, " if fallen else "I stop the robot, sit it down, ")
-          + "I save the GraphNav map.")
+    ML.emergency_start(exc, fallen)
     tracker = MISSION_CTX.get('tracker')
     if tracker is not None:
         try:
             tracker.clear_path()
         except BaseException as e:      # emergency: any error, the next steps still run
-            print(f"[EMERGENCY] Frontier thread not cleared ({e!r}).")
+            ML.emergency_frontier_not_cleared(e)
     if not fallen:
         try:
             motion.stop_robot(command_client, reason="mission interrupted")
@@ -80,23 +79,23 @@ def _emergency_shutdown(robot, command_client, recordingInterface, exc):
                                          end_time_secs=time.time() + 20)
             sleep(3)
             robot.power_off(cut_immediately=False)
-            print("[EMERGENCY] Robot sitting and motors off.")
+            ML.emergency_powered_off()
         except BaseException as e:      # emergency: any error, the next steps still run
-            print(f"[EMERGENCY] I could not sit the robot down ({e!r}): use the tablet.")
+            ML.emergency_sit_failed(e)
     try:
         recordingInterface.stop_recording()
     except BaseException as e:          # emergency: any error (also: not recording)
-        print(f"[EMERGENCY] GraphNav recording not stopped ({e!r}).")
+        ML.emergency_recording_not_stopped(e)
     try:
         global_maps.save_global_maps(MISSION_CTX.get('global_grid'), MISSION_CTX.get('mission_folder'),
                                       force=True)
     except BaseException as e:          # emergency: any error, the map download still runs
-        print(f"[EMERGENCY] Global maps not saved ({e!r}).")
+        ML.emergency_maps_not_saved(e)
     try:
         recordingInterface.download_full_graph()
-        print("[EMERGENCY] GraphNav map downloaded.")
+        ML.emergency_map_downloaded()
     except BaseException as e:          # emergency: any error
-        print(f"[EMERGENCY] GraphNav map not downloaded ({e!r}).")
+        ML.emergency_map_not_downloaded(e)
 
 
 def _mission_folders():
@@ -111,54 +110,6 @@ def _mission_folders():
     os.makedirs(mission_map_folder, exist_ok=True)
     os.makedirs(mission_log_folder, exist_ok=True)
     return graph_folder, mission_map_folder, mission_log_folder
-
-
-def _print_configuration():
-    """Switches and thresholds at the top of the log, so it can be read knowing which values
-    produced it."""
-    print("[CONFIG] SWITCHES: " + "  ".join(
-        f"{k.split('.')[-1]}={v}" for k, v in summary.mission_switches().items()))
-    print(f"[CONFIG] SLOPE_THRESHOLD={slopes.SLOPE_THRESHOLD}  "
-          f"LATERAL_SLOPE_COST_MULTIPLIER={slopes.LATERAL_SLOPE_COST_MULTIPLIER}  "
-          f"OBSTACLE_THRESHOLD={geometry.OBSTACLE_THRESHOLD}  ROUGH_THRESHOLD={spot_grid.ROUGH_THRESHOLD}  "
-          f"NEAR_THRESHOLD_MARGIN_FRACTION={slopes.NEAR_THRESHOLD_MARGIN_FRACTION}")
-    print(f"[CONFIG] EDGE PROFILE: base={slopes.SLOPE_BASELINE_M}m  "
-          f"lateral_slice=+/-{slopes.LATERAL_SLICE_HALF_WIDTH_M}m  "
-          f"min_coverage={slopes.MIN_ARC_SAMPLE_FRACTION:.0%}")
-    plain_max, moderate_max = gait.slope_thresholds()
-    print(f"[CONFIG] GAIT: plain<{plain_max}/{gait.GAIT_PLAIN_ROUGH_MAX}  "
-          f"moderate<{moderate_max}/{gait.GAIT_MODERATE_ROUGH_MAX}  "
-          f"mu={gait.GAIT_MU_PLAIN}/{gait.GAIT_MU_MODERATE}/{gait.GAIT_MU_HARD}")
-    print(f"[CONFIG] TERRAIN: terrain_valid >= {spot_grid.TERRAIN_VALID_MIN} "
-          f"(was > 0.0, depended on the sign of a numerical residue)  "
-          f"cells never written: plateau >= {spot_grid.UNWRITTEN_MIN_CELLS} cells, "
-          f"at least {spot_grid.UNWRITTEN_MIN_SPOT_INVALID:.0%} marked invalid by Spot")
-    print(f"[CONFIG] ROTATION: prefilter {geometry.ROTATION_CLEARANCE_M:.3f} m "
-          f"(air {geometry.ROTATION_CLEARANCE_AIR_M:.2f} m, separate from the "
-          f"{geometry.ROBOT_CLEARANCE_AIR_M:.2f} m of the advance), then check on the "
-          f"swept sector in steps of {geometry.ROTATION_SWEEP_STEP_DEG:.0f} deg "
-          f"(tolerance {geometry.ROTATION_NOISE_TOLERANCE_M:.2f} m on the noise); "
-          f"SIDEWAYS WALKING DISABLED")
-    print(f"[CONFIG] RETURNS: GraphNav breadcrumb every "
-          f"{P.GRAPHNAV_WAYPOINT_MIN_SPACING_M:.2f} m; walked retreat after a fall. PRM nodes discarded below "
-          f"{P.PRM_NODE_MIN_CLEARANCE_M:.2f} m of free space, only where seen. "
-          f"Exemption of {roadmap.STOP_NODE_MAP_IGNORE_M:.2f} m from the global map "
-          f"around the robot: now only after a fall")
-    print(f"[CONFIG] OBSTACLES: median over {safe_frontier.OBSTACLE_MEDIAN_FRAMES} scans "
-          f"+ hysteresis {safe_frontier.OBSTACLE_HYSTERESIS_M:.2f} m around "
-          f"{geometry.FRONTIER_CLEARANCE_M:.2f} m (measured noise 1.5 cm typical, 7.3 peak); "
-          f"obstacle cells excluded from the edge slope sampling")
-    print(f"[CONFIG] BATTERY: return to wp_0 below {P.BATTERY_RETURN_PCT:.0f}% "
-          f"({P.BATTERY_RETURN_CONFIRM} readings in a row; 0 = off), reading at most every "
-          f"{P.BATTERY_SAMPLE_S:.0f} s, data in battery.csv")
-    print(f"[CONFIG] GOAL: arrival tolerance {P.GOAL_REACHED_TOLERANCE_M:.2f} m "
-          f"(= half body + frontier margin), point chosen again up to "
-          f"{P.MAX_BLOCK_REPLANS} times if it turns out unreachable")
-    print(f"[CONFIG] GOAL CHOICE: only points reachable from the robot in the graph (if there "
-          f"are any), preferred free space {P.TARGET_CLEARANCE_M:.2f} m (minimum "
-          f"{geometry.PLAN_CLEARANCE_M:.2f}), at least {P.TARGET_CELL_BORDER_M:.2f} m from the border "
-          f"of the cell, goals refused by the frontier excluded for the mission; arrival "
-          f"valid even with the robot outside the cell up to {P.ARRIVAL_OUTSIDE_CELL_M:.2f} m")
 
 
 # Where the goals come from (--goals, config.MISSION_GOALS): the mission class of each mode.
@@ -185,8 +136,7 @@ def _grid_size(options, verbose=True):
             _grid_source = f"SPOT_MISSION_GRID='{_env_grid}'"
         except ValueError:              # not three comma-separated numbers
             if verbose:
-                print(f"[CONFIG] SPOT_MISSION_GRID='{_env_grid}' not valid (expected 'rows,cols,side'): "
-                      f"using {grid_rows},{grid_cols},{grid_cell:g}.")
+                ML.grid_env_invalid(_env_grid, grid_rows, grid_cols, grid_cell)
     _cli = (getattr(options, 'grid_rows', None), getattr(options, 'grid_cols', None),
             getattr(options, 'grid_cell', None))
     if any(v is not None for v in _cli):
@@ -220,8 +170,7 @@ def _mission_grid(options):
     """The mission grid: EnvironmentMap with columns ahead and rows to the left, and the
     robot's starting cell (see _grid_size and _start_cell)."""
     grid_rows, grid_cols, grid_cell, _grid_source = _grid_size(options)
-    print(f"[CONFIG] Mission grid: {grid_rows} x {grid_cols} cells of {grid_cell:.1f} m "
-          f"({grid_rows * grid_cell:.0f} m x {grid_cols * grid_cell:.0f} m; source: {_grid_source})")
+    ML.mission_grid(grid_rows, grid_cols, grid_cell, _grid_source)
     # Already checked in main() before connecting to the robot.
     start_cell, _pos_source = _start_cell(options, grid_rows, grid_cols)
     _name = cells.describe_start_cell(start_cell, grid_rows, grid_cols)
@@ -229,19 +178,9 @@ def _mission_grid(options):
     # Extent of the grid around the robot: ahead/behind, left/right.
     _ahead, _behind = (grid_cols - 1 - c0 + 0.5) * grid_cell, (c0 + 0.5) * grid_cell
     _left, _right = (grid_rows - 1 - r0 + 0.5) * grid_cell, (r0 + 0.5) * grid_cell
-    print(f"[CONFIG] Start: cell ({r0},{c0}){' ' + _name if _name else ''}; from the robot the grid "
-          f"goes {_ahead:.1f} m ahead, {_behind:.1f} m behind, {_left:.1f} m to the left, "
-          f"{_right:.1f} m to the right (source: {_pos_source})")
-    print(f"[CONFIG] Lattice: requested spacing "
-          f"{'suggested' if P.MISSION_LATTICE_SPACING_M is None else '%.3f m' % P.MISSION_LATTICE_SPACING_M}, "
-          f"rings {P.MISSION_LATTICE_RINGS if P.MISSION_LATTICE_RINGS is not None else 'all'}")
-    # test_replay reads method and edges from this line; distribution, density and seed from
-    # the [GRAPH] Random nodes line, written when the graph is built.
-    print(f"[CONFIG] Graph: nodes {P.MISSION_GRAPH_SAMPLING}"
-          + (f" ({P.MISSION_RANDOM_DISTRIBUTION}, {P.MISSION_RANDOM_DENSITY:g} nodes/m2, seed "
-             f"{'random' if P.MISSION_RANDOM_SEED is None else P.MISSION_RANDOM_SEED})"
-             if P.MISSION_GRAPH_SAMPLING == 'random' else "")
-          + f"; edges from {P.PRM_MIN_EDGE_M:g} to {P.PRM_MAX_EDGE_M:g} m")
+    ML.mission_start_cell(r0, c0, _name, _ahead, _behind, _left, _right, _pos_source)
+    # test_replay reads the [CONFIG] Graph line (see missionLog.mission_lattice_and_graph).
+    ML.mission_lattice_and_graph()
     env = cells.EnvironmentMap(rows=grid_rows, cols=grid_cols, cell_size=grid_cell)
     env.start_cell = env.current_cell = start_cell   # set_origin confirms it with the pose
     return env
@@ -258,7 +197,7 @@ def _close_mission(robot, robot_state_client, command_client, recordingInterface
                         if w.annotations.name == "wp_0"), None)
         _xy_end = connection.getPosition(robot_state_client)[:2]
     except ROBOT_ERRORS as e:
-        print(f"[CLOSURE] wp_0 or robot position not readable ({describe(e)}): shortcuts without them.")
+        ML.run_closure_positions_not_readable(e)
         _wp0_id, _xy_end = None, None
     map_shortcuts.graphnav_add_shortcuts(recordingInterface, "before the return to wp_0",
                                          map_edges=True, target_wp_id=_wp0_id, robot_xy=_xy_end)
@@ -287,7 +226,7 @@ def _close_mission(robot, robot_state_client, command_client, recordingInterface
             apriltags.graphnav_correct_wp0_with_fiducial(robot, recordingInterface, robot_state_client,
                                                              command_client, measure['offset'])
     if wp0_outcome != 'arrived':
-        print("[GRAPHNAV] Return to wp_0 failed: the robot sits down where it is.")
+        ML.wp0_return_failed()
     _t_close['return to wp_0'] = time.perf_counter() - _t
     if monitor is not None:
         monitor.check("end of the return to wp_0")
@@ -295,8 +234,7 @@ def _close_mission(robot, robot_state_client, command_client, recordingInterface
         if _pct0 is not None and _pct1 is not None:
             # What the return costs: used to tune BATTERY_RETURN_PCT.
             MISSION_STATS['battery_wp0_return_pct'] = round(_pct0 - _pct1, 1)
-            print(f"[BATTERY] Return to wp_0: from {_pct0:.0f}% to {_pct1:.0f}% "
-                  f"({_pct0 - _pct1:.1f} points in {_t_close['return to wp_0']:.0f} s)")
+            ML.wp0_return_battery(_pct0, _pct1, _t_close['return to wp_0'])
 
     _t = time.perf_counter()
     command_client.robot_command(RobotCommandBuilder.synchro_sit_command(), end_time_secs=time.time() + 20)
@@ -308,9 +246,7 @@ def _close_mission(robot, robot_state_client, command_client, recordingInterface
     recordingInterface.download_full_graph()
     _t_close['map download'] = time.perf_counter() - _t
 
-    print(f"[TIMING] Mission closure, {sum(_t_close.values()):.1f} s in all:")
-    for k, v in sorted(_t_close.items(), key=lambda kv: -kv[1]):
-        print(f"  {k:32s} {v:6.1f} s")
+    ML.closure_timing(_t_close)
 
 
 def easy_walk(options):
@@ -319,8 +255,7 @@ def easy_walk(options):
     robot, lease_client, robot_state_client, client_metadata = connection.setLogInfo(options)
     if getattr(options, 'no_estop', False):
         estop = None
-        print("[ESTOP] --no-estop: no software E-Stop of ours; the robot answers to the E-Stop "
-              "already registered (tablet).")
+        ML.run_no_estop()
     else:
         estop = connection.SimpleEstop(robot, options.name + "_estop")
 
@@ -345,20 +280,20 @@ def easy_walk(options):
         MISSION_CTX['log_folder'] = mission_log_folder
         MISSION_CTX['summary_done'] = False
         with optional("[LOG] photos, configuration"):
-            print(f"[LOG] Log folder: {mission_log_folder}  |  data and images: {mission_folder}")
+            ML.log_folders(mission_log_folder, mission_folder)
             if P.SAVE_BLOCK_PHOTOS:
                 photos.init(robot, mission_folder)
-            _print_configuration()
+            ML.print_configuration()
             if getattr(robot, 'is_sim', False):  # ADD 26-11: which simulated world, in the mission log
-                print("[SIM] " + robot.describe() + ".")   # was printed only before the log file opened
-                print("[SIM] " + robot.world_summary() + ".")
+                ML.run_sim_robot(robot)   # was printed only before the log file opened
+                ML.run_sim_world(robot)
 
         command_client = robot.ensure_client(RobotCommandClient.default_service_name)
         robot.time_sync.wait_for_sync()
-        print("[ROBOT] Powering on the motors...")
+        ML.run_motors_powering_on()
         robot.power_on()
         assert robot.is_powered_on(), 'Robot power-on failed.'
-        print("[ROBOT] Motors on.")
+        ML.run_motors_on()
         try:
             blocking_stand(command_client)
 
@@ -377,14 +312,9 @@ def easy_walk(options):
                                                      fiducial_id=P.START_FIDUCIAL_ID)
             MISSION_CTX['start_fiducial'] = fiducials[0] if fiducials else None
             if fiducials:
-                print(f"[FIDUCIAL] Starting fiducial: {apriltags.describe_fiducial(fiducials[0])}"
-                      + (f"; I see {len(fiducials) - 1} more: "
-                         + ", ".join(str(f['id']) for f in fiducials[1:]) if len(fiducials) > 1 else ""))
+                ML.starting_fiducial(fiducials, apriltags.describe_fiducial(fiducials[0]))
             else:
-                print(f"[FIDUCIAL] No fiducial "
-                      f"{'' if P.START_FIDUCIAL_ID is None else f'with ID {P.START_FIDUCIAL_ID} '}"
-                      f"seen in {P.START_FIDUCIAL_WAIT_S:.0f} s by any camera: starting without. "
-                      f"Spot only recognizes AprilTag 36h11 (the Boston Dynamics fiducials).")
+                ML.no_starting_fiducial()
 
             env = _mission_grid(options)
             start_row, start_col = env.start_cell
@@ -424,9 +354,7 @@ def easy_walk(options):
             recordingInterface.set_download_filepath(graph_folder)
 
             mission_class = GOAL_MODES[P.MISSION_GOALS]
-            print(f"[CONFIG] Goals: {P.MISSION_GOALS} (--goals)"
-                  + (f", {frontier.FRONTIER_BEYOND_M:g} m beyond the frontier (--frontier-beyond)"  # ADD 26-11
-                     if P.MISSION_GOALS == 'frontier' and frontier.FRONTIER_BEYOND_M > 0 else ""))
+            ML.run_config_goals()
             mission = mission_class(robot_state_client, command_client, recordingInterface, local_grid,
                                     global_grid, env, prm, gb_sampler, verification_tracker,
                                     mission_folder, mobility_kwargs)
@@ -434,8 +362,7 @@ def easy_walk(options):
 
             env.print_map()
             if attempt_common.battery_low():
-                print("[BATTERY] Mission closed before finishing the exploration: the closure is "
-                      "the normal one (final scan, summary, return to wp_0, map downloaded).")
+                ML.battery_low_closure()
             x_final, y_final, _, _ = connection.getPosition(robot_state_client)
             final_row, final_col = env.get_cell_from_world(x_final, y_final)
             recordingInterface.create_default_waypoint(cell_row=final_row, cell_col=final_col)
@@ -591,7 +518,7 @@ def main():
             raise ValueError(f"MISSION_VISIT_ORDER {P.MISSION_VISIT_ORDER!r} unknown: one of "
                              f"{cells.VISIT_ORDERS}")
     except ValueError as e:
-        print(f"[CONFIG] {e} (grid {_rows} x {_cols}, source: {_src}). Mission not started.")
+        ML.run_config_grid_not_valid(e, _rows, _cols, _src)
         sys.exit(2)
     options.name = "easyWalk"
     options.hostname = args.hostname
@@ -606,17 +533,12 @@ def main():
         easy_walk(options)
         return True
     except motion.RobotFallenError as exc:
-        print("\n" + "=" * 70)
-        print(f"[FALL] MISSION INTERRUPTED: {exc}")
-        print("[FALL] The robot is on the ground and has NOT tried to go back to base.")
-        print("[FALL] Take control from the tablet, check the robot, then stand it up by hand.")
-        print("=" * 70)
+        ML.fall(exc)
         return False
     except Exception as exc:            # the outermost level: the emergency already ran, report and exit
         logger = bosdyn.client.util.get_logger()
         logger.error('The mission was interrupted by an exception: %r', exc)
-        print(f"[LOG] The mission ended with an exception: {exc!r}")
-        print(traceback.format_exc())
+        ML.mission_exception(exc, traceback.format_exc())
         return False
     finally:
         summary._emit_mission_summary_once()

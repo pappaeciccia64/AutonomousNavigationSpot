@@ -66,7 +66,8 @@ from spot_explorer.records import HANDOFF, MISSION_STATS, BodyTiltRecorder, appe
 from spot_explorer.robot import connection
 from spot_explorer.robot import motion
 from spot_explorer.robot import photos
-from spot_explorer.robot.errors import ROBOT_ERRORS, describe, optional
+from spot_explorer.robot.errors import ROBOT_ERRORS, optional
+from spot_explorer import missionLog as ML
 
 CRUISE_POLL_S = 0.2             # main thread: one feedback reading every 0.2 s
 # No new plan for this many planning periods (planning_cycle.plan_period): stop. The commands
@@ -150,18 +151,10 @@ def stop_if_moving(env, reason):
     CruiseSteps._cruise_settle(pc)
     _close_track(env)
 
-
-def _point_turns(plan):
-    """The rotations on the spot checked by the planner, one signed angle per point of the
-    confirmed stretch (None: not given, the shorter side; see motion.path_trajectory)."""
-    return plan.get('turns')
-
-
 def _point_flags(plan):
     """The backward flags of the confirmed stretch, one per point for PathCommand.send (the
     segment ending there; the first point, where the robot was, ends none)."""
     return [False] + list(plan['backward'])
-
 
 def _main_timing(turn_t, poll_s, send_s):
     """The [CRUISE] Main thread line: interval between two turns of the cruise loop and what
@@ -279,8 +272,7 @@ class CellSwitch:
         if not self.waiting_logged:
             self.waiting_logged = True
             MISSION_STATS['cruise_switch_waits_at_goal'] = MISSION_STATS.get('cruise_switch_waits_at_goal', 0) + 1
-            print(f"[CRUISE] At the goal of the cell done, {now - self.t0:.1f} s after asking the next "
-                  f"cell: standing until it is prepared (at most {CRUISE_SWITCH_WAIT_S:.0f} s).")
+            ML.cruise_wait_next_cell_at_goal(now - self.t0, CRUISE_SWITCH_WAIT_S)
 
     def late(self, now):
         """The reason of the hand-off if the next cell is not prepared within CRUISE_SWITCH_WAIT_S,
@@ -391,8 +383,7 @@ class CruiseSteps:
             if getattr(g, '_gait_hint_since', None) is None:
                 g._gait_hint_since = now
             if now - g._gait_hint_since >= GAIT_HINT_HOLD_S:
-                print(f"[GAIT] locomotion_hint {hint} -> {kwargs['locomotion_hint']} after "
-                      f"{now - g._gait_hint_since:.1f} s of plans asking for it.")
+                ML.cruise_gait_hint_changed(hint, kwargs, now, g)
                 g._gait_hint, g._gait_hint_since = kwargs['locomotion_hint'], None
             else:
                 kwargs['locomotion_hint'] = hint
@@ -454,7 +445,7 @@ class CruiseSteps:
             if p.get('status') in ('no_scan', 'error'):
                 # A plan without data or with an error is logged, so a failed start says why.
                 bad.append((p.get('status'), p.get('error', '')))
-                print(f"[CRUISE] First plan {last}: {p.get('status')} {p.get('error', '')}")
+                ML.cruise_first_plan_not_usable(last, p)
                 continue
             plan, why = p, None
             self.robot_x, self.robot_y, self.robot_yaw = plan['robot']
@@ -512,7 +503,7 @@ class CruiseSteps:
             return plan
         tracker.stop_planning()
         MISSION_STATS['thread_first_turn_fallbacks'] = MISSION_STATS.get('thread_first_turn_fallbacks', 0) + 1
-        print(f"[CRUISE] The attempt does not start in cruise ({why}).")
+        ML.cruise_no_start_in_cruise(why)
         if moving:
             stop_if_moving(self.env, "first plan not usable while walking")
         return None
@@ -525,8 +516,7 @@ class CruiseSteps:
         dyaw = np.degrees(motion._angle_diff(np.arctan2(by - ay, bx - ax) + (np.pi if back else 0.0),
                                              self.robot_yaw))
         if abs(dyaw) > motion.PATH_START_IN_PLACE_DEG:
-            print(f"[CRUISE] {dyaw:+.0f} deg to turn towards the next cell: on the spot inside the new "
-                  f"command, without stopping first" + (" (then tail first)" if back else "") + ".")
+            ML.cruise_turn_on_spot_towards_next_cell(dyaw, back)
 
     def _new_planner(self, goal_id, path_ids, thread_goals=True):
         """The planning cycle of a cruise of this attempt: towards goal_id along path_ids, scan
@@ -593,9 +583,7 @@ class CruiseSteps:
         path_len = float(sum(np.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(self.polyline, self.polyline[1:])))
         c.to_goal = turn_stop is None and adv >= path_len - 0.01
         HANDOFF.mark("cruise setup")
-        print(f"[CRUISE] Start from node {self.robot_node_id} towards the goal "
-              f"({self.target_x:.2f}, {self.target_y:.2f}): {len(c.ids) - 1} nodes, {path_len:.2f} m, "
-              f"{adv:.2f} m confirmed" + (f" (rotation not clear at node {turn_stop})" if turn_stop else "") + ".")
+        ML.cruise_start(self, c, path_len, adv, turn_stop)
 
         c.tracker.clear_path()
         # Robot still walking from the previous cell (hand-off): this command replaces that
@@ -606,8 +594,7 @@ class CruiseSteps:
         t_hand = getattr(self.env, '_handoff_t', None)
         self.env._handoff_t = None
         if t_hand is not None and getattr(self.env, '_moving_pc', None) is not None:
-            print(f"[CRUISE] Hand-off: this cruise starts {time.time() - t_hand:.1f} s after the previous "
-                  f"one ended, with the robot still walking.")
+            ML.cruise_handoff_start(t_hand)
         self.env._moving_pc = None
         _close_track(self.env)
         c.state_client = self._cruise_state_client()
@@ -624,8 +611,7 @@ class CruiseSteps:
     def _cruise_first_send(self, c, plan0):
         """The confirmed stretch of the first plan, with its gait (_cruise_setup)."""
         c.pc.send(plan0['confirmed'], hold_s=cruise_hold_s(), start_in_place_deg=c.start_in_place,
-                  backward=_point_flags(plan0),
-                  turns=_point_turns(plan0), **c.gait0)
+                  backward=_point_flags(plan0), turns=plan0.get('turns'), **c.gait0)
         HANDOFF.report("first send")
         c.n_sends += 1
         self._visit_after_send()
@@ -752,7 +738,7 @@ class CruiseSteps:
         c.n_plans += 1
         if plan['status'] in ('no_scan', 'error'):
             c.bad += 1
-            print(f"[CRUISE] Plan {c.last_version}: {plan['status']} {plan.get('error', '')}")
+            ML.cruise_plan_without_data(c, plan)
             if c.bad >= CRUISE_BAD_PLANS:
                 c.reason = f"{c.bad} plans in a row without data ({plan['status']})"
             return None
@@ -768,8 +754,8 @@ class CruiseSteps:
             if plan['status'] == 'ok' and len(plan.get('confirmed', [])) > 1:
                 # The stretch sent follows the confirmed one of every plan (it may get
                 # shorter), whole (no dead man: the robot walks it while waiting).
-                c.pc.send(plan['confirmed'], hold_s=None, backward=_point_flags(plan), turns=_point_turns(plan),
-                          **self._cruise_gait(plan['terrain']))
+                c.pc.send(plan['confirmed'], hold_s=None, backward=_point_flags(plan),
+                          turns=plan.get('turns'), **self._cruise_gait(plan['terrain']))
                 c.n_sends += 1
                 self._log_plan(plan, r, "waiting for the next cell")
             reason = c.switch.late(now)
@@ -804,8 +790,8 @@ class CruiseSteps:
             # The last send covers the whole confirmed stretch (dead man of the
             # trajectory time, as a leg): the robot walks it while the next cell is
             # prepared (in the planning thread, or by the next attempt).
-            c.pc.send(plan['confirmed'], hold_s=None, backward=_point_flags(plan), turns=_point_turns(plan),
-                      **self._cruise_gait(plan['terrain']))
+            c.pc.send(plan['confirmed'], hold_s=None, backward=_point_flags(plan),
+                      turns=plan.get('turns'), **self._cruise_gait(plan['terrain']))
             c.n_sends += 1
             self.env._handoff_t = time.time()
             if self._can_switch():
@@ -819,8 +805,8 @@ class CruiseSteps:
             return
         c.to_goal = plan['to_goal']
         t_send = time.time()
-        c.pc.send(plan['confirmed'], hold_s=cruise_hold_s(), backward=_point_flags(plan), turns=_point_turns(plan),
-                  **self._cruise_gait(plan['terrain']))
+        c.pc.send(plan['confirmed'], hold_s=cruise_hold_s(), backward=_point_flags(plan),
+                  turns=plan.get('turns'), **self._cruise_gait(plan['terrain']))
         c.send_s.append(time.time() - t_send)
         c.n_sends += 1
         if c.switch.report:
@@ -902,9 +888,9 @@ class CruiseSteps:
                                f"{self.loop_iter:03d}_{time.strftime('%H-%M-%S')}",
                                extra={'reason': c.reason})
         c.tracker.stop_planning()
-        print(_main_timing(c.turn_t, c.poll_s, c.send_s))
+        ML.cruise_main_thread_timing(c.turn_t, c.poll_s, c.send_s)
         if hasattr(c.state_client, 'summary'):
-            print(f"[CRUISE] {c.state_client.summary()}")
+            ML.cruise_state_client_summary(c)
         if c.crumb is not None:
             c.crumb.join(timeout=5.0)
         self.env._moving_track = (c.recorder, (self.target_x, self.target_y),
@@ -925,14 +911,10 @@ class CruiseSteps:
             self.cruise_stalls += 1
             if self.cruise_stalls >= MAX_CRUISE_STALLS:
                 MISSION_STATS['cruise_stalls'] = MISSION_STATS.get('cruise_stalls', 0) + 1
-                print(f"[STALL] {self.cruise_stalls} cruises in a row of less than "
-                      f"{CRUISE_STALL_M:.2f} m towards ({self.target_x:.2f}, {self.target_y:.2f}): "
-                      f"the way confirmed at the start is not one the cruise can walk. I give up "
-                      f"entering ({self.target_row},{self.target_col}) from here.")
+                ML.cruise_stall_give_up(self, CRUISE_STALL_M)
                 return FAILED
         if c.no_path_end:
-            print(f"[CRUISE] Attempt on cell ({self.target_row},{self.target_col}) ended: no path in "
-                  f"the graph to any goal of the cell from here.")
+            ML.cruise_no_path_to_cell(self)
             return FAILED
         if c.handoff:
             self._handoff = True
@@ -970,13 +952,11 @@ class CruiseSteps:
         self._block_chain = chain
         if chain[2] > BLOCK_STILL_MAX:
             MISSION_STATS['cruise_blocked_on_spot'] = MISSION_STATS.get('cruise_blocked_on_spot', 0) + 1
-            print(f"[CRUISE] {BLOCKED_ON_SPOT.capitalize()}: {BLOCK_STILL_MAX} goals left without the robot "
-                  f"moving {BLOCK_STILL_M:.2f} m, no other goal asked for ({why}).")
+            ML.cruise_blocked_on_spot(BLOCKED_ON_SPOT, BLOCK_STILL_MAX, BLOCK_STILL_M, why)
             return False
         planner.block_request = why
         MISSION_STATS['cruise_blocks'] = MISSION_STATS.get('cruise_blocks', 0) + 1
-        print(f"[CRUISE] Block: {why}. The goal ({self.target_x:.2f}, {self.target_y:.2f}) is left, "
-              f"the planning thread chooses the next one.")
+        ML.cruise_block(why, self)
         return True
 
     def _log_plan(self, plan, r, note=None):
@@ -986,27 +966,7 @@ class CruiseSteps:
         rx, ry = (r['x'], r['y']) if r['x'] is not None else plan['robot'][:2]
         ahead = plan['advance'] - _along(plan['polyline'], rx, ry)
         f = plan['frontier']
-        print(f"[CRUISE] Plan {plan['version']}" + (f" ({note})" if note else "") + f": {ahead:.2f} m confirmed ahead"
-              + (" up to the goal" if plan['to_goal'] else f" ({f['reason']})")
-              + (f", rotation not clear at node {plan['turn_stop']}" if plan['turn_stop'] else "")
-              + f", {len(plan['ids'])} nodes to the goal"
-              + (", PATH CHANGED" if plan['replanned'] else "")
-              + f" | cycle {plan['cycle_s']:.2f} s"
-              + (" (" + " ".join(f"{k} {v:.2f}" for k, v in plan['phases'].items()) + ")"
-                 if plan.get('phases') else "")
-              + (f", Spot grid +{plan['grid_dt']:.2f} s" if plan.get('grid_dt') is not None else "")
-              # how long the plan waited before the main thread read it
-              + (f", read after {1000 * (time.time() - plan['time']):.0f} ms" if plan.get('time') else "")
-              + f", robot at {100 * r['deviation']:.0f} cm from the line"
-              + (f", goal area seen {100 * plan['cell_seen']:.0f}%" if plan.get('cell_seen') is not None else "")
-              # The terrain the gait is chosen from (first GAIT_LOOKAHEAD_M of the confirmed
-              # stretch): worst slope (90th percentile of the plane, along or across) and
-              # roughness -- to compare with the ground under the feet (gpe, trajectory.csv).
-              + (f", terrain {np.degrees(np.arctan(plan['terrain'][0])):.1f} deg "
-                 f"rough {100 * plan['terrain'][1]:.1f} cm" if plan.get('terrain') else "")
-              + (" | edges: slopes {0} recomputed, {1} kept, {2} untouched, {3} out (live scan)".format(*plan['edges'])
-                 + (f", {plan['edges'][4]} nodes pruned" if plan['edges'][4] else "")
-                 if plan.get('edges') else ""))
+        ML.cruise_plan(f, plan, note, ahead, r)
 
     def _thread_goals(self, planner):
         """The planner chooses itself the new goal (or cell) when the path is lost
@@ -1123,12 +1083,11 @@ class CruiseSteps:
             planner.no_path_job = None
             return dict(kind='end', reason=(f"no path from node {next_id}, and from there the graph reaches only "
                                             f"{n_free} nodes: the robot is shut in, not the goal"))
-        gx, gy = prm.get_node_position(planner.goal_id)
+        gx, gy = prm.nodes[planner.goal_id]
         if why is not None and "rotation not clear" in why:
             # The robot cannot turn where it is: a fact of this place, not of the goal. The goal is
             # left for this attempt only (tried_goals), not excluded for the mission.
-            print(f"[TARGET] Goal ({gx:.2f}, {gy:.2f}) of cell ({row},{col}) left for this attempt "
-                  f"(not excluded for the mission: the rotation is not clear where the robot is).")
+            ML.cruise_goal_left_rotation_not_clear(gx, gy, row, col)
         else:
             goal_choice._refuse_goal(env, row, col, gx, gy, why or "no path in the updated graph")
         planner.tried_goals.append((float(gx), float(gy)))
@@ -1165,9 +1124,7 @@ class CruiseSteps:
         if sw['kind'] == 'goal':
             self.goal_repicks += 1
             MISSION_STATS['cruise_goal_repicks'] = MISSION_STATS.get('cruise_goal_repicks', 0) + 1
-            print(f"[CRUISE] New goal ({sw['goal'][0]:.2f}, {sw['goal'][1]:.2f}) in cell ({sw['cell'][0]},"
-                  f"{sw['cell'][1]}) chosen while walking (the previous one has no path any more): "
-                  f"{sw['n_nodes']} nodes, prepared in the planning thread in {sw['prep_s']:.2f} s.")
+            ML.cruise_new_goal_while_walking(sw)
             return
         done, nxt = sw.get('done'), sw['next']
         if done is not None:
@@ -1187,8 +1144,7 @@ class CruiseSteps:
         self.env._chain_choice = sw['choice']
         MISSION_STATS['cruise_switches'] = MISSION_STATS.get('cruise_switches', 0) + 1
         HANDOFF.mark("next cell prepared")
-        print(f"[CRUISE] {what}: next cell ({nxt[0]},{nxt[1]}), goal ({sw['goal'][0]:.2f}, {sw['goal'][1]:.2f}), "
-              f"{sw['n_nodes']} nodes, prepared in the planning thread in {sw['prep_s']:.2f} s.")
+        ML.cruise_next_cell_prepared(what, nxt, sw)
 
     def _visit_after_send(self):
         """The waypoint of the cell done (see _apply_switch), once the robot walks towards the
@@ -1231,7 +1187,7 @@ class CruiseSteps:
                     return
                 prev = now
         except ROBOT_ERRORS as e:
-            print(f"[CRUISE] Pose not readable while waiting for the robot to stand: {describe(e)}")
+            ML.cruise_pose_not_readable_standing(e)
 
     def _stop_on_edge(self, planner, x, y):
         """The robot node after a cruise: an end of the edge it is on, not the nearest node. The
@@ -1242,7 +1198,7 @@ class CruiseSteps:
         prev_id = planner.path_ids[k]
         next_id = planner.path_ids[min(k + 1, len(planner.path_ids) - 1)]
         prm = self.prm_graph
-        nx, ny = prm.get_node_position(next_id)
+        nx, ny = prm.nodes[next_id]
         on_next = float(np.hypot(nx - x, ny - y)) <= roadmap.ANCHOR_ON_NODE_M
         if prev_id == next_id or on_next or planning_cycle._edge_in_graph(prm, prev_id, next_id):
             nid, why = next_id, "the node ahead"
@@ -1250,9 +1206,8 @@ class CruiseSteps:
             nid, why = prev_id, "the node it came from (the edge ahead is out of the graph)"
         self.robot_node_id = nid
         prm.set_robot_node(nid, 0.0)
-        px, py = prm.get_node_position(nid)
-        print(f"[NODE] stop (cruise): on edge {prev_id}->{next_id}, robot node {nid} ({why}) at "
-              f"({px:.2f}, {py:.2f}), {float(np.hypot(px - x, py - y)):.2f} m from ({x:.2f}, {y:.2f})")
+        px, py = prm.nodes[nid]
+        ML.cruise_stop_on_edge_node(prev_id, next_id, nid, why, px, py, x, y)
 
     def _after_cruise(self, planner, track, t0, reason, n_plans, n_sends, pc, handoff=False):
         """The graph and maps are the main thread's again: track for the retreat, robot node
@@ -1289,14 +1244,10 @@ class CruiseSteps:
         # Grouped by reason: the numbers out ("ends 0.06 m ahead", "0.59 m from the goal").
         key = re.sub(r"\d+(\.\d+)?", "#", (reason or '?').split(' (')[0].split(':')[0])
         exits[key] = exits.get(key, 0) + 1
-        print(f"[CRUISE] End: {reason}. {walked:.2f} m in {duration:.1f} s "
-              f"({walked / max(duration, 1e-6):.2f} m/s), {n_plans} plans ({planner.cycles} cycles, "
-              f"{planner.replans} path changes), {n_sends} sends, at most {100 * pc.max_deviation:.1f} cm "
-              f"from the line. Robot at ({x:.2f}, {y:.2f}), node {self.robot_node_id}, "
-              f"{len(self.path_waypoints)} nodes to the goal.")
+        ML.cruise_end(reason, walked, duration, n_plans, planner, n_sends, pc, x, y, self)
         times = planner.timing_summary()
         if times:
-            print(f"[CRUISE] Cycle times (median, s): {times}")
+            ML.cruise_cycle_times(times)
         for k, v in planner.phase_s.items():
             st = MISSION_STATS.setdefault('cruise_phase_s', {}).setdefault(k, [0.0, 0])
             st[0] += float(sum(v)); st[1] += len(v)

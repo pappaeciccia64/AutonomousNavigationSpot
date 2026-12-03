@@ -10,6 +10,7 @@ from spot_explorer.graphnav.navigation import graphnav_navigate_to
 from spot_explorer.robot.errors import ROBOT_ERRORS, describe
 from bosdyn.api import world_object_pb2
 from bosdyn.client.world_object import WorldObjectClient
+from spot_explorer import missionLog as ML
 
 
 def find_fiducials(robot, robot_state_client, wait_s=0.0, fiducial_id=None):
@@ -22,7 +23,7 @@ def find_fiducials(robot, robot_state_client, wait_s=0.0, fiducial_id=None):
     try:
         client = robot.ensure_client(WorldObjectClient.default_service_name)
     except ROBOT_ERRORS as e:
-        print(f"[FIDUCIAL] World-object service not available: {describe(e)}")
+        ML.apriltags_fiducial_world_object_service_available(e)
         return []
     t_end = time.time() + max(0.0, wait_s)
     while True:
@@ -48,7 +49,7 @@ def find_fiducials(robot, robot_state_client, wait_s=0.0, fiducial_id=None):
                               'left': float(-dx * np.sin(yaw) + dy * np.cos(yaw)),
                               'camera': tag.frame_name_camera})
         except ROBOT_ERRORS as e:
-            print(f"[FIDUCIAL] Reading the fiducials failed: {describe(e)}")
+            ML.apriltags_fiducial_reading_fiducials_failed(e)
             return []
         if found or time.time() >= t_end:
             return sorted(found, key=lambda f: f['dist'])
@@ -99,18 +100,15 @@ def graphnav_check_start_fiducial(robot, robot_state_client):
     now = find_fiducials(robot, robot_state_client, wait_s=P.START_FIDUCIAL_WAIT_S,
                          fiducial_id=start['id'])
     if not now:
-        print(f"[FIDUCIAL] Back on wp_0 the starting tag {start['id']} is not visible: "
-              f"no end-of-mission drift measurement.")
+        ML.apriltags_fiducial_back_wp_starting_tag(start)
         return None
     dx, dy = now[0]['xy'][0] - start['xy'][0], now[0]['xy'][1] - start['xy'][1]
     drift = float(np.hypot(dx, dy))
     MISSION_STATS['start_fiducial_drift_m'] = drift
-    print(f"[FIDUCIAL] Back on wp_0 I see again {describe_fiducial(now[0])}. In the "
-          f"VISION frame it moved by {drift:.2f} m (dx {dx:+.2f}, dy {dy:+.2f}) since "
-          f"I saw it at the start: it is the odometry drift of the whole mission.")
+    ML.apriltags_fiducial_back_wp_see_again(drift, dx, dy, now)
     offset = _offset_from_start(start, now[0])
     if offset is not None:
-        print(f"[WP0] According to the tag the robot is {offset:.2f} m from the starting point.")
+        ML.apriltags_wp0_according_tag_robot_starting(offset)
     return {'drift': drift, 'offset': offset}
 
 
@@ -136,20 +134,18 @@ def graphnav_correct_wp0_with_fiducial(robot, recordingInterface, robot_state_cl
         wp0 = next(w for w in recordingInterface._get_graph(force_refresh=True).waypoints
                    if w.annotations.name == "wp_0")
     except ROBOT_ERRORS + (StopIteration,) as e:
-        print(f"[WP0] Correction not possible: wp_0 not found ({describe(e)}).")
+        ML.apriltags_wp0_correction_possible_wp_found(e)
         MISSION_STATS['wp0_offset_final_m'] = round(offset, 2)
         return offset
     for k in range(1, P.WP0_FIDUCIAL_MAX_CORRECTIONS + 1):
-        print(f"[WP0] CORRECTION {k}/{P.WP0_FIDUCIAL_MAX_CORRECTIONS}: GraphNav says arrived, but "
-              f"according to tag {start['id']} the robot is {offset:.2f} m from the start (beyond "
-              f"{P.WP0_FIDUCIAL_TOLERANCE_M:.2f} m). I relocalize GraphNav on the tag and go back to wp_0.")
+        ML.apriltags_wp0_correction_graphnav_says_arrived(k, offset, start)
         try:
             ok = recordingInterface.initialize_with_fiducial(robot_state_client, fiducial_id=start['id'])
         except ROBOT_ERRORS as e:
-            print(f"[WP0] Relocalization on the tag failed ({describe(e)}).")
+            ML.apriltags_wp0_relocalization_tag_failed(e)
             ok = False
         if not ok:
-            print("[WP0] Without relocalization on the tag I do not correct: I stay where I am.")
+            ML.apriltags_wp0_without_relocalization_tag_do()
             break
         arrived = graphnav_navigate_to(recordingInterface, wp0.id, robot_state_client, command_client,
                                        f"correction {k} of the return to wp_0", move='graphnav_correction')
@@ -157,12 +153,10 @@ def graphnav_correct_wp0_with_fiducial(robot, recordingInterface, robot_state_cl
         now = find_fiducials(robot, robot_state_client, wait_s=P.START_FIDUCIAL_WAIT_S, fiducial_id=start['id'])
         new = _offset_from_start(start, now[0]) if now else None
         if new is None:
-            print(f"[WP0] After correction {k} the tag is no longer visible (GraphNav: "
-                  f"{'arrived' if arrived else 'not arrived'}): I do not know how far I am.")
+            ML.apriltags_wp0_after_correction_tag_longer(k, arrived)
             offset = float('nan')
             break
-        print(f"[WP0] After correction {k}: {new:.2f} m from the start (before {offset:.2f} m), "
-              f"GraphNav {'arrived' if arrived else 'NOT arrived'}.")
+        ML.apriltags_wp0_after_correction_start_before(k, new, offset, arrived)
         offset = new
         if offset <= P.WP0_FIDUCIAL_TOLERANCE_M:
             break
