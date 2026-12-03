@@ -98,6 +98,11 @@ _TRAJECTORY_COLUMNS = ['time', 'iteration', 'loop_iter', 'node_from', 'node_to',
                        'gpe_long_deg', 'gpe_lat_deg']
 
 
+def stat_add(key, n=1):
+    """Add n to the counter MISSION_STATS[key] (0 if new)."""
+    MISSION_STATS[key] = MISSION_STATS.get(key, 0) + n
+
+
 def timing_add(phase, seconds):
     """Accumulate the time spent in a phase ([TIMING] summary at the end of the mission)."""
     MISSION_STATS['time_s'][phase] = MISSION_STATS['time_s'].get(phase, 0.0) + float(seconds)

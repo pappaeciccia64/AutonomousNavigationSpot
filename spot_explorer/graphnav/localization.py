@@ -6,7 +6,7 @@ from bosdyn.client.math_helpers import SE3Pose
 from bosdyn.api.graph_nav import graph_nav_pb2 as _graph_nav_pb2
 from spot_explorer import config as P
 from spot_explorer.robot import connection
-from spot_explorer.records import MISSION_STATS, append_csv
+from spot_explorer.records import MISSION_STATS, append_csv, stat_add
 from spot_explorer.robot.errors import ROBOT_ERRORS, describe
 from bosdyn.api.graph_nav import nav_pb2 as _nav_pb2
 from spot_explorer import missionLog as ML
@@ -163,11 +163,11 @@ def graphnav_relocalize(recordingInterface, robot_state_client, why=""):
             max_distance=P.GRAPHNAV_RELOC_MAX_DIST_M,
             max_yaw=P.GRAPHNAV_RELOC_MAX_YAW_RAD,
             fiducial_init=_graph_nav_pb2.SetLocalizationRequest.FIDUCIAL_INIT_NO_FIDUCIAL)
-        MISSION_STATS['graphnav_relocalizations'] = MISSION_STATS.get('graphnav_relocalizations', 0) + 1
+        stat_add('graphnav_relocalizations')
         ML.localization_localization_re_anchoring_succeeded_away(why, name, d_wp)
         return True
     except ROBOT_ERRORS as e:
-        MISSION_STATS['graphnav_relocalization_fail'] = MISSION_STATS.get('graphnav_relocalization_fail', 0) + 1
+        stat_add('graphnav_relocalization_fail')
         ML.localization_localization_re_anchoring_failed(why, e)
         return False
 

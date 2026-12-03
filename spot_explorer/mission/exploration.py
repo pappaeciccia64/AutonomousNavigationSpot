@@ -14,7 +14,7 @@ from spot_explorer.robot.errors import optional
 
 
 from spot_explorer import config as P
-from spot_explorer.records import HANDOFF, MISSION_STATS, append_csv, visualize_grid_with_candidates
+from spot_explorer.records import HANDOFF, MISSION_STATS, append_csv, visualize_grid_with_candidates, stat_add
 from spot_explorer.mission import attempt_common, goal_attempt
 from spot_explorer.mission import travel
 from spot_explorer import missionLog as ML
@@ -90,7 +90,7 @@ class Mission:
         # Goals done while walking: the progress and coverage lines without waiting for the end
         # of the attempt (log lines only: the map may be in the middle of an update by the
         # planning thread).
-        if getattr(self, '_t0', None) is not None:
+        if self._t0 is not None:
             with optional("[PROGRESS] progress line while walking"):
                 self._log_progress()
 
@@ -102,7 +102,7 @@ class Mission:
         ML.travel_decision(choice.node_xy[0], choice.node_xy[1], how)
         if wp is None:
             return self._attempt(choice)
-        MISSION_STATS['graphnav_trips'] = MISSION_STATS.get('graphnav_trips', 0) + 1
+        stat_add('graphnav_trips')
         attempt_cruise.stop_if_moving(self.env, "far goal: GraphNav")
         return self._travel_to_choice(choice, wp)
 

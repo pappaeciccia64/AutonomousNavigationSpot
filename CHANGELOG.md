@@ -8,6 +8,27 @@ Until 29-10-2026 the code was a flat set of Italian-named modules (`easy_walk.py
 
 ---
 
+## 2026-12-03 late evening (cleanup of mission/, blocks A-D)
+
+- **Dead code out**: `attempt_cruise._main_timing` (duplicate of `ML.cruise_main_thread_timing`),
+  `explain_end` of the goal sources, `Mission._attempt_count`, `CruisePlanner.repicks`, the empty
+  `mission/legacy/`.
+- **Leftovers of the switches moved to `varianti/`**: `CruisePlanner._skip_grid`, `skipped`,
+  `_processed_t` (event-driven planning); the ground-from-grid part of the cycle times; the state
+  cache summary (`ML.cruise_state_client_summary`); `_cruise_state_client()` and `plan_period()`
+  (now `robot_state_client` and `planning_cycle.PLAN_PERIOD_S` directly).
+- **Leftovers of the cells**: `_can_switch()` (the goal source is always there: a goal done always
+  asks the planning thread for the next one) and `_can_start_in_thread()` (the planning tracker
+  is always there).
+- **`records.stat_add(key, n=1)`** for the 29 `MISSION_STATS[k] = MISSION_STATS.get(k, 0) + n`;
+  `CruisePlanner._no_path_switch` (the two no-path branches of `_path`, one); the attempt and
+  planner state set in `__init__` (13 `getattr(self, ..., None)` out); the "whole edges" comment
+  in `walk_advance`; "planning thread" instead of "frontier thread" in the docstrings.
+- Isaac boscaglia serpentine, the same as 17:14: 18:08 (A-C) 99% in 7.0 min, 18:26 (D) 99% in
+  7.9 min, 47 goals, 38 done while walking, 7 excluded, every summary counter there; at 18:26 one
+  GraphNav trip (the next goal 8.6 m away by the path, the threshold is 8: where the robot was
+  at the hand-off).
+
 ## 2026-12-03 evening (what counts as seen: a range from the robot, off by default)
 
 - `config.SEEN_RANGE_M` (None = as always: every cell of the scan window, up to ~1.9 m from the

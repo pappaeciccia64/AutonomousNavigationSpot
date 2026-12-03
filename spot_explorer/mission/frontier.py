@@ -26,7 +26,7 @@ from spot_explorer import config as P
 from spot_explorer.mission import attempt_common, attempt_cruise, exploration, travel
 from spot_explorer.perception import geometry
 from spot_explorer.planning import roadmap
-from spot_explorer.records import MISSION_STATS
+from spot_explorer.records import MISSION_STATS, stat_add
 from spot_explorer.robot import connection
 from spot_explorer import missionLog as ML
 
@@ -114,7 +114,7 @@ class FrontierRules:
             end = beyond
         gx, gy = (float(v) for v in prm.nodes[end])
         self.last = (end, gx, gy, float(dist[frontier_node]), len(front))
-        MISSION_STATS['frontier_goals'] = MISSION_STATS.get('frontier_goals', 0) + 1
+        stat_add('frontier_goals')
         fx, fy = (float(v) for v in prm.nodes[frontier_node])
         ML.frontier_goal(end, gx, gy, dist, frontier_node, start_node, prm, front, fx, fy, beyond)
         return travel.Choice(dist[frontier_node], end, (gx, gy))
@@ -212,7 +212,7 @@ class FrontierMission(exploration.Mission):
             else:
                 failures += 1
                 rules.refuse(gx, gy)
-                MISSION_STATS[f'{self.STAT}_goals_failed'] = MISSION_STATS.get(f'{self.STAT}_goals_failed', 0) + 1
+                stat_add(f'{self.STAT}_goals_failed')
                 ML.frontier_goal_not_reached(self.TAG, gx, gy, self, FRONTIER_REFUSED_RADIUS_M, failures)
                 if failures >= FRONTIER_MAX_FAILURES:
                     why_end = f"{failures} goals failed in a row"

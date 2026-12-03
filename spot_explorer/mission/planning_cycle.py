@@ -1,7 +1,7 @@
 """
 The planning cycle: scan -> global maps -> edges of the graph -> path -> frontier.
 
-CruisePlanner runs the whole cycle in the frontier thread
+CruisePlanner runs the whole cycle in the planning thread
 (safe_frontier.ArcVerificationTracker.start_planning) at PLAN_PERIOD_S while the robot walks
 (attempt_cruise.py), and publishes a plan that the main thread only reads.
 
@@ -26,7 +26,7 @@ from spot_explorer.perception import spot_grid
 from spot_explorer.planning import edge_evaluation
 from spot_explorer.planning import roadmap
 from spot_explorer.planning import safe_frontier
-from spot_explorer.records import MISSION_STATS, mission_z0
+from spot_explorer.records import MISSION_STATS, mission_z0, stat_add
 from spot_explorer.robot import motion
 from spot_explorer.robot import connection
 from spot_explorer.robot.errors import ROBOT_ERRORS, optional
@@ -76,7 +76,7 @@ class BundleSaver:
         with self._cv:
             if len(self._q) >= BUNDLE_QUEUE_MAX:
                 self._q.popleft()
-                MISSION_STATS['bundle_drops'] = MISSION_STATS.get('bundle_drops', 0) + 1
+                stat_add('bundle_drops')
             self._q.append((path, local_grid, arrays))
             if self._thread is None or not self._thread.is_alive():
                 self._thread = threading.Thread(target=self._run, name="bundle_saver", daemon=True)
@@ -123,7 +123,7 @@ BUNDLE_SAVER = BundleSaver()
 
 
 # =========================================================================================
-# Steps shared with the navigation loop
+# Steps of the cycle (scan_into_maps, refresh_graph) and of the scan bundles
 # =========================================================================================
 def scan_into_maps(local_grid, prm, global_map, global_terrain_map, scan, robot_xyyaw,
                    ground_label="scan-step"):
@@ -204,10 +204,10 @@ def refresh_graph(prm, snap, global_map, robot_xyyaw, refresh, quiet=False):
         if not quiet:
             for k, v in (('refresh_slopes_new', n_new), ('refresh_slopes_reused', n_reused),
                          ('refresh_edges_untouched', n_untouched)):
-                MISSION_STATS[k] = MISSION_STATS.get(k, 0) + v
+                stat_add(k, v)
             settled = getattr(prm, 'settled_last', 0)
             if settled:
-                MISSION_STATS['refresh_edges_settled'] = MISSION_STATS.get('refresh_edges_settled', 0) + settled
+                stat_add('refresh_edges_settled', settled)
             ML.planning_cycle_refresh_incremental(n_new, n_reused, n_untouched, settled)
         n_live = getattr(prm, 'live_veto_last', 0) + getattr(prm, 'live_prune_last', 0)
         stats['live_arc_vetoes'] = stats.get('live_arc_vetoes', 0) + n_live
@@ -298,7 +298,7 @@ def _edge_in_graph(prm, a, b):
 
 
 # =========================================================================================
-# CRUISE: the whole cycle, in the frontier thread
+# CruisePlanner: the whole cycle, in the planning thread
 # =========================================================================================
 class CruisePlanner:
     """
@@ -384,6 +384,9 @@ class CruisePlanner:
         # a path (no_path_job). None = nothing asked. Set by the main thread, read and cleared here.
         self.block_request = None
         self.tried_goals = []
+        # How the edge being walked is walked, decided when the robot started it: (first node,
+        # backward, side of the rotation, rotation checked) or None (__call__, _turns_within).
+        self._commit = None
         # Times of the cycle, for the log: seconds per phase (PHASES) of every cycle, and the
         # interval between the acquisition times of two consecutive Spot grids (0 = the same
         # grid read again: the cycle was faster than Spot's update).
@@ -420,12 +423,7 @@ class CruisePlanner:
         if blocked is not None:
             # The goal blocked for the main thread: as a goal without a path, at once.
             self.block_request = None
-            self.prm.remove_point()             # the jobs choose goals among the real nodes
-            self.switch_info = dict(self.no_path_job(self, scan, robot, prev_id, next_id, why=blocked),
-                                    id=next(_SWITCH_IDS))
-            if self.switch_info.get('ids'):
-                return status, list(self.switch_info['ids']), True, True
-            return 'no_path', remainder, False, True
+            return self._no_path_switch(scan, robot, prev_id, next_id, status, remainder, why=blocked)
         if not from_robot and next_id == self.goal_id:
             return status, remainder, False, False
         if from_robot:
@@ -435,14 +433,10 @@ class CruisePlanner:
         else:
             new_ids = self.prm.find_path_dijkstra(next_id, self.goal_id, current_path_ids=remainder,
                                                   margin=PLAN_REPLAN_MARGIN)
-        if new_ids is None:
-            self.prm.remove_point()             # the jobs choose goals among the real nodes
         if new_ids is None and self.no_path_job is not None and status == 'ok':
-            self.switch_info = dict(self.no_path_job(self, scan, robot, prev_id, next_id), id=next(_SWITCH_IDS))
-            if self.switch_info.get('ids'):
-                return status, list(self.switch_info['ids']), True, True
-            return 'no_path', remainder, False, True
+            return self._no_path_switch(scan, robot, prev_id, next_id, status, remainder)
         if new_ids is None:
+            self.prm.remove_point()
             return ('no_path' if status == 'ok' else status), remainder, False, False
         if new_ids == remainder:
             return status, remainder, False, False
@@ -462,6 +456,16 @@ class CruisePlanner:
             return status, list(new_ids), True, False
         ML.planning_cycle_replan_from_robot(robot, new_ids, nx, ny, self)
         return status, list(new_ids), True, False
+
+    def _no_path_switch(self, scan, robot, prev_id, next_id, status, remainder, why=None):
+        """No way to the goal (no path, or blocked for the main thread: why): no_path_job
+        chooses another goal, its result is the switch of the plan. _path's return."""
+        self.prm.remove_point()             # the jobs choose goals among the real nodes
+        self.switch_info = dict(self.no_path_job(self, scan, robot, prev_id, next_id, why=why),
+                                id=next(_SWITCH_IDS))
+        if self.switch_info.get('ids'):
+            return status, list(self.switch_info['ids']), True, True
+        return 'no_path', remainder, False, True
 
     def pose_now(self, fallback):
         """(x, y, yaw) of the body in VISION now, from the robot state; fallback (the pose of
@@ -549,7 +553,7 @@ class CruisePlanner:
                 if not from_robot and edge[0] == first:
                     # The edge being walked is closed: the way on from where the robot is.
                     from_robot = True
-                    MISSION_STATS['cruise_from_robot'] = MISSION_STATS.get('cruise_from_robot', 0) + 1
+                    stat_add('cruise_from_robot')
                     ML.planning_cycle_edge_walked_closed(edge, frontier, self)
                     continue
                 dropped.append(edge)
@@ -561,14 +565,14 @@ class CruisePlanner:
                     # it out of the paths (as goal_attempt._drop_edge 'attempt').
                     roadmap.mark_edge_blocked_soft(self.prm, *edge)
                     self.prm.edge_penalty_persistent[(min(edge), max(edge))] = self.prm._ATTEMPT_MARK
-                MISSION_STATS['cruise_edge_drops'] = MISSION_STATS.get('cruise_edge_drops', 0) + 1
+                stat_add('cruise_edge_drops')
                 ML.planning_cycle_path_closed(frontier, edge, tmp, self)
         finally:
             self.prm.remove_point()
 
         t1 = time.perf_counter(); ph['path'] = t1 - t; t = t1
         advance = walk_advance(polyline, frontier)
-        commit = getattr(self, '_commit', None)
+        commit = self._commit
         if from_robot or not remainder or commit is None or commit[0] != remainder[0]:
             commit = None
         advance, turn_stop, backward, turns = self._turns_within(polyline, remainder, advance, snap, robot[2],
@@ -756,7 +760,7 @@ class CruisePlanner:
         if not closed:
             return None
         prm.block_turns(node, closed, keep_m=np.hypot(px - robot[0], py - robot[1]) + TURN_BLOCK_MARGIN_M)
-        MISSION_STATS['cruise_turn_blocks'] = MISSION_STATS.get('cruise_turn_blocks', 0) + 1
+        stat_add('cruise_turn_blocks')
         where = f"node {node}" + (f" (the start, robot {np.hypot(px - prm.nodes[node][0], py - prm.nodes[node][1]):.2f} m "
                                   f"from it)" if turn_stop == 'start' else "")
         new_ids = prm.find_path_dijkstra(node if turn_stop == 'start' else remainder[0], self.goal_id)
@@ -885,17 +889,6 @@ def _pose_of_scan(scan):
     return float(tf.position.x), float(tf.position.y), yaw
 
 
-# Whole edges: an edge is walked only if it is confirmed free for its whole length, with the
-# clearance of the rule (geometry.FRONTIER_CLEARANCE_M), on the scan of the cycle. The confirmed
-# stretch ends at the last node reached by edges confirmed whole (the first point not free or not
-# seen along the path is beyond it), not half a body + margin (0.65 m) before that point: the
-# nose beyond a node matters only where the robot stops for good, at the goal, where the 0.65 m
-# stay. If it stops on a node elsewhere, the edge keeps 0.30 m around it, a sharp corner is a
-# rotation checked with the whole body (CruisePlanner._turns_within) and Spot's body obstacle
-# avoidance is on. Only the edge the robot is already on may be confirmed in part (an obstacle
-# appearing: the frontier with the nose).
-
-
 def closed_edge(polyline, ids, frontier):
     """The edge (a, b) of ids (the robot's temporary node, then the path) on which the frontier
     closes polyline (their positions) for an obstacle, roughness or slope; None if it closes
@@ -912,7 +905,18 @@ def closed_edge(polyline, ids, frontier):
 
 
 def walk_advance(polyline, frontier):
-    """How far along polyline (robot, nodes...) the robot may walk now (see whole edges above)."""
+    """How far along polyline (robot, nodes...) the robot may walk now.
+
+    Whole edges: an edge is walked only if it is confirmed free for its whole length, with the
+    clearance of the rule (geometry.FRONTIER_CLEARANCE_M), on the scan of the cycle. The confirmed
+    stretch ends at the last node reached by edges confirmed whole (the first point not free or not
+    seen along the path is beyond it), not half a body + margin (0.65 m) before that point: the
+    nose beyond a node matters only where the robot stops for good, at the goal, where the 0.65 m
+    stay. If it stops on a node elsewhere, the edge keeps 0.30 m around it, a sharp corner is a
+    rotation checked with the whole body (CruisePlanner._turns_within) and Spot's body obstacle
+    avoidance is on. Only the edge the robot is already on may be confirmed in part (an obstacle
+    appearing: the frontier with the nose).
+    """
     allowed = safe_frontier.allowed_advance(frontier)
     if len(polyline) < 2:
         return allowed

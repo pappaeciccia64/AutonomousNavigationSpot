@@ -62,7 +62,7 @@ class ScanSteps:
         # (edge_evaluation.LIVE_PREFILTER_OD_M): at build time the global map has not yet
         # confirmed anything about this place, and the edges crossing the obstacles just
         # seen would stay valid. Here obstacle_distance is the raw one: the filtered
-        # snapshot is born in the navigation loop.
+        # snapshot is born in the planning cycle (planning_cycle.scan_into_maps).
         self.prm_graph.set_live_obstacles(
             np.asarray(cells_obstacle_dist, dtype=np.float64).reshape((num_y, num_x)),
             np.asarray(valid_values, dtype=np.float64).reshape((num_y, num_x)) >= spot_grid.TERRAIN_VALID_MIN,

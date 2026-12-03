@@ -2,7 +2,7 @@
 import time
 import numpy as np
 from spot_explorer import config as P
-from spot_explorer.records import MISSION_CTX, MISSION_STATS
+from spot_explorer.records import MISSION_CTX, MISSION_STATS, stat_add
 from spot_explorer.graphnav.localization import graphnav_localization
 from spot_explorer.graphnav.map_recording import graphnav_is_recording
 from spot_explorer.graphnav.localization import wp_name_by_id
@@ -195,6 +195,6 @@ def graphnav_add_shortcuts(recordingInterface, label="", map_edges=True, loop_cl
             ML.map_shortcuts_graphnav_spot_loop_closure_edges(what, n_sdk, dt_all, budget, attempt, timed_out)
             break
     if added or n_sdk:
-        MISSION_STATS['graphnav_shortcuts'] = MISSION_STATS.get('graphnav_shortcuts', 0) + added + n_sdk
+        stat_add('graphnav_shortcuts', added + n_sdk)
         ML.map_shortcuts_graphnav_shortcuts_global_map_spot(label, added, n_sdk)
     return added + n_sdk

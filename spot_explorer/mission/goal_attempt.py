@@ -5,7 +5,7 @@ from spot_explorer import config as P
 from spot_explorer.robot import motion
 from spot_explorer.robot import connection
 
-from spot_explorer.records import HANDOFF, MISSION_STATS
+from spot_explorer.records import HANDOFF, MISSION_STATS, stat_add
 from spot_explorer.mission import recovery
 from spot_explorer.mission import attempt_common
 from spot_explorer.mission.attempt_common import CONTINUE, STOP, FAILED, battery_return_due
@@ -63,6 +63,14 @@ class GoalAttempt(ScanSteps, CruiseSteps):
         self.recordingInterface = recordingInterface
         self.verification_tracker = verification_tracker
         self.mobility_kwargs = mobility_kwargs
+        # State of the attempt, written by its steps (attempt_cruise, attempt_scan).
+        self.loop_iter = 0
+        self._handoff = False
+        self._block_chain = None            # (x, y, blocks) with the robot still (_block_goal)
+        self._pending_visit = None          # the GraphNav waypoint of the goal done, after the next send
+        self.cruise_end_reason = None       # why the last cruise ended
+        self.cruise_progressed = False      # the last cruise got closer to its goal (or arrived)
+        self.start_failure_reason = None    # why the start in the planning thread failed
 
     def run(self):
         """True if the goal is reached or done while walking (see _finish)."""
@@ -87,7 +95,7 @@ class GoalAttempt(ScanSteps, CruiseSteps):
             # MAX_CRUISE_RESTARTS in a row without progress: the attempt ends.
             restarts = 0
             while started is CONTINUE:
-                why = getattr(self, 'cruise_end_reason', None) or "the cruise ended"
+                why = self.cruise_end_reason or "the cruise ended"
                 if why.startswith('fall'):
                     # The robot gets up, backs away along the way it came, and the attempt
                     # ends (a failure of the goal).
@@ -113,13 +121,13 @@ class GoalAttempt(ScanSteps, CruiseSteps):
                     return False
                 # Counted in a row without progress: a cruise that got closer to its goal,
                 # arrived or handed off starts the count again.
-                restarts = 1 if getattr(self, 'cruise_progressed', False) else restarts + 1
+                restarts = 1 if self.cruise_progressed else restarts + 1
                 if restarts > MAX_CRUISE_RESTARTS:
                     self.env._attempt_fail_why = (f"{MAX_CRUISE_RESTARTS} cruises in a row ended early "
                                                   f"without progress (the last: {why})")
                     ML.goal_attempt_failed(self)
                     return False
-                MISSION_STATS['cruise_restarts'] = MISSION_STATS.get('cruise_restarts', 0) + 1
+                stat_add('cruise_restarts')
                 ML.goal_attempt_cruise_ended_new_cruise(why, restarts, MAX_CRUISE_RESTARTS)
                 self._prepare_for_thread()
                 self.loop_iter = 1
@@ -132,7 +140,7 @@ class GoalAttempt(ScanSteps, CruiseSteps):
                 # Not "unreachable now": that is a fact of the graph, this may be a slow or
                 # stuck computer. A failure of the goal, with its cause.
                 self.loop_iter = 0
-                why = getattr(self, 'start_failure_reason', None) or "the planning thread gave no path"
+                why = self.start_failure_reason or "the planning thread gave no path"
                 self.env._attempt_fail_why = f"start in the planning thread failed: {why}"
                 MISSION_STATS.setdefault('start_failures', []).append(
                     dict(goal=[self.target_x, self.target_y], reason=why))
@@ -142,7 +150,7 @@ class GoalAttempt(ScanSteps, CruiseSteps):
                 # The first plan did not allow to start, and no other goal did in time
                 # (attempt_cruise._first_plan: a block at once): the goal fails.
                 self.env._attempt_fail_why = (f"no start in cruise: "
-                                              f"{getattr(self, 'start_failure_reason', None) or 'no plan'}")
+                                              f"{self.start_failure_reason or 'no plan'}")
                 ML.goal_attempt_failed(self)
                 return False
             return self._finish()
@@ -150,7 +158,7 @@ class GoalAttempt(ScanSteps, CruiseSteps):
             # A successful hand-off leaves the robot walking (see the hand-off in attempt_cruise), and
             # so does an attempt that failed before its loop: only computations, no command, so
             # there is no reason to stop the robot.
-            if not self._handoff and getattr(self, 'loop_iter', 0) > 0:
+            if not self._handoff and self.loop_iter > 0:
                 attempt_cruise.stop_if_moving(self.env, "end of the attempt")
 
     def _prepare_for_thread(self):

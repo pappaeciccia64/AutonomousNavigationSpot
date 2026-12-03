@@ -42,8 +42,27 @@ over the 8 m threshold), frontier 6.6 min (13:57).
    allowed cells). `behaviour_snapshot --parts replay` goes through it.
 
 **Seen range (03-12, CHANGELOG)**: `config.SEEN_RANGE_M` / `--seen-range`, off by default. Isaac
-serpentine 1.5 m: 97% in 8.2 min against 99% in 7.3. Still to see: frontier with 1.5 m, bosco_fitto;
+boscaglia: serpentine 1.5 m 97% in 8.2 min against 99% in 7.3 (+12%); frontier 1.5 m (17:36) 100%
+in 14.7 min against 7.4 (x2): 123 goals instead of 70, 140 m instead of 73, ~96 frontier nodes per
+choice instead of 64, 2 GraphNav trips to pockets at the end, 2 cruises ended "too far from the
+path" (11 and 14 cm, never seen before: to look at). The frontier takes the nearest node: with a
+narrow seen band every goal uncovers little. Before 1.5 m with the frontier: choose by unseen
+area gained against cost (or frontier clusters), not the nearest node. Still to see: bosco_fitto;
 on the real robot the gain (Isaac's sensor is valid at any distance). Then decide the default.
+
+**Code cleanup, file by file (decided 03-12: no new features meanwhile)**. Each block: fast
+tests + preflight, an Isaac serpentine on boscaglia (`--length 14 --width 14 --seed 177747119
+--density 5`, reference 17:14: 99% in ~7.3 min, 47 goals, 39 done, 7 excluded, ~129 waypoints),
+then the commit. `mission/`: blocks A-C (dead code, leftovers of the switches in `varianti/` and
+of the cells) and D (`records.stat_add`, one no-path branch in `CruisePlanner._path`, attributes
+in `__init__`, docstrings) done. Left for `mission/`: E the dated history comments (~19: keep the
+why in one line, the date to the CHANGELOG; not the `# ADD/# FIX` of Gian's code); F19
+`[CRUISE-DIAG]` (`_diag_heading`, 26-11, 395 lines in the 03-12 logs: remove or switch off);
+F20 the mission state hung on `MissionArea` (`env._goal_rules`, `_moving_pc`, `_handoff_t`,
+`_gait_*`, `_traveled_arcs`, ...: a `MissionState` object, own commit). Then `missionLog.py`,
+`planning/`, `perception/`, `graphnav/`, `robot/`, `records.py`/`config.py`, tools and tests
+(the long tests still on cells), the mission data tracked in git (`graph/` 731 MB, `MissionMap/`
+84 MB of October missions: which ones `test_replay` needs; untrack the rest).
 
 **Planning period** (later, on the real robot): 0.4 s stays (1.0 s worse in Isaac 30-11); the
 switches `SETTLED_EDGES`, `SLOPE_ONCE` (off) cut the edge phase, ~70% of the cycle, for the CORE.

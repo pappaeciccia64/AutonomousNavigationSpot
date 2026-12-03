@@ -1,6 +1,6 @@
 """
 The cruise of GoalAttempt (see goal_attempt.py), the only way the robot moves in an attempt:
-the robot walks along the path without stopping at the nodes, while the frontier thread runs
+the robot walks along the path without stopping at the nodes, while the planning thread runs
 the whole planning cycle (planning_cycle.CruisePlanner) and the main thread sends it the
 stretch confirmed free of every new plan (motion.PathCommand).
 
@@ -59,7 +59,7 @@ from spot_explorer.perception import global_maps
 from spot_explorer.perception import geometry
 from spot_explorer.planning import roadmap
 from spot_explorer.planning import edge_evaluation
-from spot_explorer.records import HANDOFF, MISSION_STATS, BodyTiltRecorder, append_trajectory, timing_add
+from spot_explorer.records import HANDOFF, MISSION_STATS, BodyTiltRecorder, append_trajectory, timing_add, stat_add
 from spot_explorer.robot import connection
 from spot_explorer.robot import motion
 from spot_explorer.robot import photos
@@ -258,7 +258,7 @@ class GoalSwitch:
         # on the goal, otherwise invisible in the log).
         if not self.waiting_logged:
             self.waiting_logged = True
-            MISSION_STATS['cruise_switch_waits_at_goal'] = MISSION_STATS.get('cruise_switch_waits_at_goal', 0) + 1
+            stat_add('cruise_switch_waits_at_goal')
             ML.cruise_wait_next_goal_at_goal(now - self.t0, CRUISE_SWITCH_WAIT_S)
 
     def late(self, now):
@@ -267,7 +267,7 @@ class GoalSwitch:
         if now - self.t0 <= CRUISE_SWITCH_WAIT_S:
             return None
         self.planner.switch_job = None
-        MISSION_STATS['cruise_switch_timeouts'] = MISSION_STATS.get('cruise_switch_timeouts', 0) + 1
+        stat_add('cruise_switch_timeouts')
         HANDOFF.start("hand-off (end of the cruise -> first command of the next move)")
         return (f"goal done ({self.why}), the next one not prepared within {CRUISE_SWITCH_WAIT_S:.0f} s: "
                 f"next goal while walking")
@@ -472,10 +472,10 @@ class CruiseSteps:
         if why is None and moving and len(plan['confirmed']) > 1:
             self._say_turn_while_walking(plan)
         if why is None:
-            MISSION_STATS['thread_first_turns'] = MISSION_STATS.get('thread_first_turns', 0) + 1
+            stat_add('thread_first_turns')
             return plan
         tracker.stop_planning()
-        MISSION_STATS['thread_first_turn_fallbacks'] = MISSION_STATS.get('thread_first_turn_fallbacks', 0) + 1
+        stat_add('thread_first_turn_fallbacks')
         ML.cruise_no_start_in_cruise(why)
         if moving:
             stop_if_moving(self.env, "first plan not usable while walking")
@@ -753,7 +753,7 @@ class CruiseSteps:
         # from where it is.
         off = motion.distance_from_polyline(rx, ry, plan['confirmed'])
         if off > CRUISE_REJOIN_MAX_M:
-            MISSION_STATS['cruise_stale_plans'] = MISSION_STATS.get('cruise_stale_plans', 0) + 1
+            stat_add('cruise_stale_plans')
             return
         why = self._handoff_why(plan, rx, ry, ahead)
         if why is not None:
@@ -805,7 +805,7 @@ class CruiseSteps:
         gx, gy = plan['polyline'][-1]
         straight = float(np.hypot(rx - gx, ry - gy))
         if straight <= P.GOAL_REACHED_TOLERANCE_M < to_go:
-            MISSION_STATS['cruise_straight_arrivals'] = MISSION_STATS.get('cruise_straight_arrivals', 0) + 1
+            stat_add('cruise_straight_arrivals')
             return (f"{straight:.2f} m from the goal in a straight line (the path goes round, "
                     f"{to_go:.2f} m): within the arrival tolerance of {P.GOAL_REACHED_TOLERANCE_M:.2f} m")
         if (not plan['to_goal'] and to_go <= P.GOAL_REACHED_TOLERANCE_M
@@ -830,7 +830,7 @@ class CruiseSteps:
         if c.asked_block is not None or self._block_goal(c.planner, why, (rx, ry)):
             c.asked_block = c.asked_block or why
             return
-        still = getattr(self, '_block_chain', None)
+        still = self._block_chain
         c.reason = f"{BLOCKED_ON_SPOT}: {why}" if still and still[2] > BLOCK_STILL_MAX else why
 
     def _cruise_stop(self, c):
@@ -867,7 +867,7 @@ class CruiseSteps:
         else:
             self.cruise_stalls += 1
             if self.cruise_stalls >= MAX_CRUISE_STALLS:
-                MISSION_STATS['cruise_stalls'] = MISSION_STATS.get('cruise_stalls', 0) + 1
+                stat_add('cruise_stalls')
                 ML.cruise_stall_give_up(self, CRUISE_STALL_M)
                 return FAILED
         if c.no_path_end:
@@ -875,7 +875,7 @@ class CruiseSteps:
             return FAILED
         if c.handoff:
             self._handoff = True
-            MISSION_STATS['cruise_handoffs'] = MISSION_STATS.get('cruise_handoffs', 0) + 1
+            stat_add('cruise_handoffs')
             return STOP
         if c.arrived:
             return STOP
@@ -895,7 +895,7 @@ class CruiseSteps:
         after BLOCK_STILL_MAX blocks with the robot at xy still (blocked on the spot)."""
         if planner.no_path_job is None:
             return False
-        chain = getattr(self, '_block_chain', None)
+        chain = self._block_chain
         if xy[0] is None:
             xy = (self.robot_x, self.robot_y)
         if chain is not None and np.hypot(xy[0] - chain[0], xy[1] - chain[1]) < BLOCK_STILL_M:
@@ -904,11 +904,11 @@ class CruiseSteps:
             chain = (xy[0], xy[1], 1)
         self._block_chain = chain
         if chain[2] > BLOCK_STILL_MAX:
-            MISSION_STATS['cruise_blocked_on_spot'] = MISSION_STATS.get('cruise_blocked_on_spot', 0) + 1
+            stat_add('cruise_blocked_on_spot')
             ML.cruise_blocked_on_spot(BLOCKED_ON_SPOT, BLOCK_STILL_MAX, BLOCK_STILL_M, why)
             return False
         planner.block_request = why
-        MISSION_STATS['cruise_blocks'] = MISSION_STATS.get('cruise_blocks', 0) + 1
+        stat_add('cruise_blocks')
         ML.cruise_block(why, self)
         return True
 
@@ -946,7 +946,7 @@ class CruiseSteps:
 
     def _waypoints(self):
         """Our GraphNav waypoints by position (map_recording.manual_waypoints), [] without them."""
-        ri = getattr(self, 'recordingInterface', None)
+        ri = self.recordingInterface
         return ri.manual_waypoints() if ri is not None and hasattr(ri, 'manual_waypoints') else []
 
     def _prepare_next_goal(self, planner, scan, robot, done, why, exclude=()):
@@ -1019,10 +1019,10 @@ class CruiseSteps:
             ML.cruise_goal_left_rotation_not_clear(gx, gy)
         else:
             env._goal_rules.refuse(gx, gy)
-            MISSION_STATS['goals_refused'] = MISSION_STATS.get('goals_refused', 0) + 1
+            stat_add('goals_refused')
             ML.goal_excluded_rest(gx, gy, why or "no path in the updated graph")
         planner.tried_goals.append((gx, gy))
-        MISSION_STATS['replan_fail_repicks'] = MISSION_STATS.get('replan_fail_repicks', 0) + 1
+        stat_add('replan_fail_repicks')
         left = f"no path to the goal ({gx:.2f}, {gy:.2f})"
         info = self._prepare_next_goal(planner, scan, robot, done=None, why=left, exclude=planner.tried_goals)
         if info.get('goal') is not None:
@@ -1052,16 +1052,16 @@ class CruiseSteps:
         self.tried_goals = []
         self.env._chain_choice = sw['choice']
         key = 'cruise_goals_done' if done is not None else 'cruise_goals_left'
-        MISSION_STATS[key] = MISSION_STATS.get(key, 0) + 1
+        stat_add(key)
         if done is not None and str(sw.get('why', '')).startswith(SEEN_WHY):
-            MISSION_STATS['cruise_goals_done_seen'] = MISSION_STATS.get('cruise_goals_done_seen', 0) + 1
+            stat_add('cruise_goals_done_seen')
         HANDOFF.mark("next goal prepared")
         ML.cruise_next_goal_prepared(what, sw)
 
     def _visit_after_send(self):
         """The waypoint of the goal done (see _apply_switch), once the robot walks towards the
         next goal."""
-        job, self._pending_visit = getattr(self, '_pending_visit', None), None
+        job, self._pending_visit = self._pending_visit, None
         if job is not None:
             # The waypoint is recorded where the robot is now (create_default_waypoint).
             x, y, _, _ = connection.getPosition(self.robot_state_client)
@@ -1145,7 +1145,7 @@ class CruiseSteps:
         for k, v in (('cruises', 1), ('cruise_s', duration), ('cruise_m', walked), ('cruise_cycles', planner.cycles),
                      ('cruise_plans', n_plans), ('cruise_sends', n_sends),
                      ('cruise_replans', planner.replans)):
-            MISSION_STATS[k] = MISSION_STATS.get(k, 0) + v
+            stat_add(k, v)
         MISSION_STATS['cruise_max_dev_cm'] = max(MISSION_STATS.get('cruise_max_dev_cm', 0.0),
                                                  round(100 * pc.max_deviation, 1))
         exits = MISSION_STATS.setdefault('cruise_exits', {})
