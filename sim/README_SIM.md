@@ -101,6 +101,7 @@ the two always agree.
 | `campo_prova.json` | the wood of `woods` (seed 7) with a 20% ramp rising to the left |
 | `thicket.json` | a denser wood (seed 3) with a 25% ramp |
 | `boscaglia.json` | denser still (seed 5, 120 obstacles against the 74 of `thicket`, the same 1.2 m minimum passage) with a gentler 15% ramp rising to the left |
+| `bosco_fitto.json` | (ADD 03-12) denser than `boscaglia` (seed 5, 142 obstacles against 120: 120 trees, 50 shrubs, 30 rocks, 10 logs, 1 m minimum passage between trees), the same 15% ramp rising to the left; in a 14 x 14 m area 8% is inside obstacles (boscaglia 6%), free space still all connected |
 | `woods.json` | a wood with real trees, shrubs, boulders, fallen logs, grass and leaves (Isaac Sim draws them from the downloaded assets; every other simulator sees the same obstacles as plain solids) |
 
 ### The forest (`woods`)
