@@ -63,11 +63,6 @@ simulator missions after each, then push):
   fix (rule: a node passed within 0.20 m that is not the goal counts as reached; the usual
   checks still decide): branch `wip-node-passed-beside` (3dff322), NOT merged; S13 x10 with it:
   10/10 (without: 4/8, 4/6, 1/4 failures).
-- Logs (decided 30-11): Gian brings his `missionLog.py` (one function per message, the tag
-  switches, EMERGENCY and FALL always on) onto the code now on `andrea-branch` (2d7ffa2). Here
-  meanwhile only `records.LOG_OFF`. After the cells are out and the code is cleaned, his version
-  is taken here and brought up to date with the messages of then. Until then no work on the logs
-  here beyond what the changes need.
 - Gian's TODO "build the graph once": the graph is already built once per mission (0.2 s);
   once for all missions makes no sense while the area is tied to the start pose.
 
@@ -127,8 +122,7 @@ one decision.
    general cleanup on the reviewed logic; branch `wip-node-passed-beside` superseded (S13 6/6
    with the rule of 30-11) to be deleted if Andrea agrees; `test_path_command`: the fake robot
    mixes real and simulated clock (fails at random with the machine loaded, Isaac on).
-8. **Logs** (Gian, then planner session): Gian's `missionLog.py` on `andrea-branch`; taken here
-   after 3 and 7 and brought up to date (see "Logs" above).
+8. **Logs**: done 03-12 (Gian's `missionLog.py` brought here, one switch; CHANGELOG).
 9. **andrea-branch** (planner session, when the user says): the code after 7, one commit.
 10. **Literature** (planner session, any time): work close to ours (frontier exploration,
     Yamauchi 1997; graph planners with continuous motion on legged robots: GBPlanner/CERBERUS on

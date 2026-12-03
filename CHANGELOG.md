@@ -30,6 +30,9 @@ Until 29-10-2026 the code was a flat set of Italian-named modules (`easy_walk.py
   cone, stall, ...); 14 of them used constants that no longer exist (`P.MAX_LOOP_ITERATIONS`, ...)
   and would have stopped the mission if called (found by `tools/preflight.py`).
 - `tests/test_any_goal.py`: the mission class from `run.GOAL_MODES` (moved there on 30-11).
+- **One log switch**: `records.LOG_OFF` (the stand-in for Gian's switches, filtering in the copy
+  to file) removed; which lines are written is decided only by `missionLog.LOG_ENABLED`. The tee
+  only copies to file with the time. `test_log` checks the switch instead.
 
 ## 2026-12-03 (one test for "goal already seen"; Isaac validation of 30-11 evening)
 
