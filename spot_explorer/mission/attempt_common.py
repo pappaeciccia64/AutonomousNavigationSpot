@@ -3,6 +3,7 @@
 import numpy as np
 
 from spot_explorer.records import MISSION_CTX
+from spot_explorer import config as P
 
 
 # Outcomes of a cruise (attempt_cruise._cruise, read by GoalAttempt.run).
@@ -24,7 +25,7 @@ def disc_seen_fraction(global_map, x, y, radius, step=0.1):
     u = np.arange(-radius + step / 2.0, radius, step)
     U, V = np.meshgrid(u, u)
     inside = U ** 2 + V ** 2 <= radius ** 2
-    return float(np.mean(global_map.known_many(x + U[inside], y + V[inside])))
+    return float(np.mean(global_map.seen_many(x + U[inside], y + V[inside], P.SEEN_RANGE_M)))
 
 
 def goal_seen_fraction(env, global_map, goal_xy):

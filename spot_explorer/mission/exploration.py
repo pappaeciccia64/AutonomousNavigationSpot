@@ -54,6 +54,7 @@ class Mission:
         # Progress (see _log_progress): start instant, goals done, goals done at the last printed
         # line, points of the mission rectangle for the seen area.
         self._t0 = None
+        self.rules = None           # the goal source (frontier.FrontierMission._explore_frontier)
         self._attempt_count = 0               # attempts on a goal
         self._goals_done = 0
         self._goals_logged = None
@@ -85,6 +86,8 @@ class Mission:
         else:
             ML.exploration_goal_seen_from_afar(goal_xy[0], goal_xy[1], d)
         self._goals_done += 1
+        if self.rules is not None:
+            self.rules.done(*goal_xy)
         HANDOFF.mark("waypoint of the goal done")
         # Goals done while walking: the progress and coverage lines without waiting for the end
         # of the attempt (log lines only: the map may be in the middle of an update by the
@@ -153,7 +156,7 @@ class Mission:
             c, s_ = np.cos(env.origin_yaw), np.sin(env.origin_yaw)
             self._area_points = np.c_[env.origin_x + ax * c - ay * s_, env.origin_y + ax * s_ + ay * c]
         pts = self._area_points
-        return float(np.count_nonzero(gm.known_many(pts[:, 0], pts[:, 1]))) / len(pts)
+        return float(np.count_nonzero(gm.seen_many(pts[:, 0], pts[:, 1], P.SEEN_RANGE_M))) / len(pts)
 
     def _log_coverage(self, area, minutes, final=False):
         """[COVERAGE] line and coverage.csv: the area of the mission seen, every time it grows by

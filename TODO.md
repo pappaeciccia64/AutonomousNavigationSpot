@@ -41,10 +41,12 @@ over the 8 m threshold), frontier 6.6 min (13:57).
    `mission_area` read old and new logs, its replay loop still uses cells (`node_cells`,
    allowed cells). `behaviour_snapshot --parts replay` goes through it.
 
-**Next, decided 03-12**: "seen" for coverage, goal skip and end only within ~1.5 m of the robot
-(the occupancy map keeps the whole window). Real scans of October: an obstacle seen as free 16-17%
-up to 1.5 m, 29% at 1.75-2.0 m, 38-50% in the window corners; valid cells 99% up to 1.5 m, 92%
-at 1.75-2.0. Isaac cannot show the gain (synthetic sensor, valid everywhere), only the cost.
+**Seen range (03-12, CHANGELOG)**: `config.SEEN_RANGE_M` / `--seen-range`, off by default. Isaac
+serpentine 1.5 m: 97% in 8.2 min against 99% in 7.3. Still to see: frontier with 1.5 m, bosco_fitto;
+on the real robot the gain (Isaac's sensor is valid at any distance). Then decide the default.
+
+**Planning period** (later, on the real robot): 0.4 s stays (1.0 s worse in Isaac 30-11); the
+switches `SETTLED_EDGES`, `SLOPE_ONCE` (off) cut the edge phase, ~70% of the cycle, for the CORE.
 
 **Found 03-12, to discuss after the cleanup**
 - GraphNav threshold: on a 14 m area the change of row falls at 8-9 m, right at

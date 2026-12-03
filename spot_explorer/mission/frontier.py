@@ -46,19 +46,19 @@ FRONTIER_BEYOND_M = 0.0
 
 def frontier_nodes(prm, gmap, env):
     """The frontier nodes: inside the mission area, seen free, with a valid edge (finite
-    weight) towards a node never seen."""
+    weight) towards a node never seen. Seen: config.SEEN_RANGE_M (GlobalGrid.seen_many)."""
     ids = [i for i in prm.nodes if env.contains(*prm.nodes[i])]
     if not ids or gmap is None:
         return set()
     xy = np.array([prm.nodes[i] for i in ids], dtype=float)
-    known = dict(zip(ids, gmap.known_many(xy[:, 0], xy[:, 1])))
+    known = dict(zip(ids, gmap.seen_many(xy[:, 0], xy[:, 1], P.SEEN_RANGE_M)))
     occ = dict(zip(ids, gmap.occupied_many(xy[:, 0], xy[:, 1], 0.0)))
     out = set()
     for i in ids:
         if not known[i] or occ[i]:
             continue
         for j, w in prm.edges.get(i, ()):
-            if np.isfinite(w) and not known.get(j, gmap.is_known(*prm.nodes[j])):
+            if np.isfinite(w) and not known.get(j, gmap.is_seen(*prm.nodes[j], P.SEEN_RANGE_M)):
                 out.add(i)
                 break
     return out
@@ -75,6 +75,9 @@ class FrontierRules:
 
     def refuse(self, x, y):
         self.refused.append((float(x), float(y)))
+
+    def done(self, x, y):
+        """The goal at (x, y) done: nothing to remember, the frontier moves by itself."""
 
     def choose(self, robot_xy, global_map, exclude=(), start_node=None):
         """The first frontier node a Dijkstra search from the robot settles, as a travel.Choice;
@@ -137,7 +140,7 @@ class FrontierRules:
                     continue
                 vx, vy = (float(c) for c in prm.nodes[v])
                 if (float(np.hypot(vx - sx, vy - sy)) > FRONTIER_BEYOND_M or not env.contains(vx, vy)
-                        or global_map.is_known(vx, vy)
+                        or global_map.is_seen(vx, vy, P.SEEN_RANGE_M)
                         or any(float(np.hypot(vx - qx, vy - qy)) <= FRONTIER_REFUSED_RADIUS_M for qx, qy in self.refused)):
                     continue
                 seen.add(v)

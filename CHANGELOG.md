@@ -8,6 +8,33 @@ Until 29-10-2026 the code was a flat set of Italian-named modules (`easy_walk.py
 
 ---
 
+## 2026-12-03 evening (what counts as seen: a range from the robot, off by default)
+
+- `config.SEEN_RANGE_M` (None = as always: every cell of the scan window, up to ~1.9 m from the
+  robot, 2.7 in the corners), `--seen-range M` for one mission: what counts as SEEN for the
+  exploration -- coverage and the end at 97%, the serpentine points skipped or left as seen, the
+  frontier nodes -- only the cells observed at most M m from the robot. A layer of the global map
+  (`GlobalGrid.mark_seen`, `seen_many`, `is_seen`) written in `fold_scan_into_global_maps`; the
+  occupancy map, the planning and the GraphNav shortcuts keep the whole window (`known_many`).
+- Why: the October scans of the real robot (6 missions), each 10 cm square against what the robot
+  saw of it within 1 m: an obstacle read free 17% at 1.0-1.25 m, 16% at 1.25-1.5 (the borders
+  of the obstacles), 20% at 1.5-1.75, 29% at 1.75-2.0, 38% at 2.0-2.3 and 50% at 2.3-2.8 (the
+  corners of the window); valid cells 99% up to 1.5 m, 92% at 1.75-2.0, 69% in the far corners.
+- **A serpentine point whose goal is done is done for good** (`SerpentineRules.done`, called
+  in cruise before the next choice and by `Mission._on_visited`). Before, only its disc seen
+  closed it: a point in an obstacle, the goal on the node 0.93 m from it, from there its 1 m disc
+  reaches 1.93 m from the robot -- inside the window, but with a 1.5 m range never 90% seen, and
+  the fake mission chose the same point ~700 times.
+- Summary: "of which because their surroundings were seen" counts the goals done while walking
+  for that reason only (it counted the hand-offs to the next attempt too: 42 of 40 at 16:41).
+  The serpentine intro says the real spacing of strips and points (1.83 and 1.86 m on 15 x 13).
+- Isaac, boscaglia 14 x 14, seed 177747119, serpentine: 17:14 without range (the same as 16:06:
+  99% in 7.3 min, 47 goals, 39 done, 7 excluded, 129 waypoints); 17:25 `--seen-range 1.5`: 97%
+  in 8.2 min (end: no point left with something to see), 47 goals, 39 done, 100.2 m against
+  90.8, every goal with its own waypoint (144; 12 goals done from afar without range).
+- Also seen in Isaac: 16:41 15 x 13 (56 points, 99% in 9.0 min), 16:53 `--start centre --goals
+  frontier` (98% in 7.6 min, the area 7 m around the robot, return to wp_0 69 s).
+
 ## 2026-12-03 evening (the cells out, step D: names and counters)
 
 - `mission/cell_attempt.py` -> `mission/goal_attempt.py`, `CellAttempt` -> `GoalAttempt`, the log

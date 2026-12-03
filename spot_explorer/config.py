@@ -105,6 +105,14 @@ PRM_NODE_MIN_CLEARANCE_M = geometry.FRONTIER_CLEARANCE_M   # 0.30
 # breadcrumbs of the cruise are there anyway). 1.35 m: the waypoint was made with the robot in
 # the goal's 2 m cell or at most 0.35 m outside it, before the cells were removed (03-12-2026).
 GOAL_WAYPOINT_RADIUS_M = 1.35
+# What counts as SEEN for the exploration: the coverage ([COVERAGE], the end at 97%), the
+# serpentine points skipped or left as seen, the frontier nodes. None = every cell of the scan
+# window, up to ~1.9 m from the robot (2.7 in the corners), as always. A number = only the cells
+# observed at most this far from the robot (global_maps.GlobalGrid.mark_seen); the occupancy map
+# and the planning keep the whole window. Real scans of October: up to 1.5 m an obstacle reads
+# free 16-17% of the times (the borders of the obstacles), at 1.75-2.0 m 29%, in the corners
+# 38-50% (CHANGELOG 03-12). --seen-range for one mission.
+SEEN_RANGE_M = None
 # Failed replan (the updated graph has no path to the goal): if from the robot the graph still
 # reaches at least REPLAN_FAIL_ROBOT_FREE_NODES nodes, the goal is isolated, not the robot, and
 # it is refused and the next goal is chosen at once (attempt_cruise._on_no_path).

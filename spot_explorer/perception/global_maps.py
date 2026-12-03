@@ -10,6 +10,7 @@ from spot_explorer.perception.slopes import MIN_ARC_SAMPLE_FRACTION
 from spot_explorer.perception.spot_grid import slope_usable_mask
 from spot_explorer.records import MISSION_CTX, timing_add
 from spot_explorer import missionLog as ML
+from spot_explorer import config as P
 
 # =========================================================================
 # Global obstacle map (see GlobalGrid.update)
@@ -136,7 +137,8 @@ class GlobalGrid:
         # only on the cells whose state changes (_set_state).
         self._g = _GrowRaster({'cnt': (np.int8, 0), 'st': (np.int8, 0), 'haz': (bool, False),
                                'walk': (bool, False), 'cn_s': (np.float64, 0.0), 'cn_n': (np.int32, 0),
-                               'ca_s': (np.float64, 0.0), 'ca_n': (np.int32, 0)})
+                               'ca_s': (np.float64, 0.0), 'ca_n': (np.int32, 0),
+                               'seen': (bool, False)})
         self.obs_count = _RasterMap(self._g, 'cnt', 0)
         self._cached_margin = None
         self._cached_offsets = []
@@ -473,6 +475,38 @@ class GlobalGrid:
         gx = int(np.floor(x / self.resolution))
         gy = int(np.floor(y / self.resolution))
         return (gx, gy) in self.grid
+
+    def mark_seen(self, pts, mask, robot_xy, range_m):
+        """The cells of a scan that count as SEEN for the exploration (config.SEEN_RANGE_M): with
+        information (mask != 0, as update) and at most range_m from the robot."""
+        p = np.asarray(pts, dtype=np.float64).reshape(-1, 3)
+        m = np.asarray(mask).ravel()
+        if len(p) != len(m):
+            return
+        sel = (m != 0) & (np.hypot(p[:, 0] - robot_xy[0], p[:, 1] - robot_xy[1]) <= range_m)
+        if not sel.any():
+            return
+        gx, gy = _keys(p[sel], self.resolution)
+        g = self._g
+        g.ensure(int(gx.min()), int(gx.max()), int(gy.min()), int(gy.max()))
+        g.a['seen'][gx - g.gx0, gy - g.gy0] = True
+
+    def seen_many(self, xs, ys, range_m):
+        """SEEN for the exploration, on many points: range_m None = known_many (any cell of
+        the window); otherwise the cells marked by mark_seen."""
+        if range_m is None:
+            return self.known_many(xs, ys)
+        gx, gy = _keys(np.column_stack([np.ravel(xs), np.ravel(ys)]), self.resolution)
+        sn, g = self._g.a['seen'], self._g
+        i, j = gx - g.gx0, gy - g.gy0
+        inside = (i >= 0) & (i < sn.shape[0]) & (j >= 0) & (j < sn.shape[1])
+        out = np.zeros(gx.shape, dtype=bool)
+        out[inside] = sn[i[inside], j[inside]]
+        return out
+
+    def is_seen(self, x, y, range_m):
+        """seen_many on one point."""
+        return bool(self.seen_many(np.array([x]), np.array([y]), range_m)[0])
 
     def known_many(self, xs, ys):
         """is_known on many points together, same keys: from the state layer of the raster
@@ -836,6 +870,8 @@ def fold_scan_into_global_maps(global_map, global_terrain_map, pts, terrain, obs
     """
     gm_mask, gm_core = mask_for_global_map(obstacle_mask, is_valid, pts, robot_pose, return_core=True)
     global_map.update(pts, gm_mask, walked=gm_core)
+    if P.SEEN_RANGE_M is not None:
+        global_map.mark_seen(pts, gm_mask, robot_pose[:2], P.SEEN_RANGE_M)
     global_terrain_map.update(pts, terrain, slope_usable_mask(is_valid, cells_obstacle_dist, shape))
     return gm_core
 

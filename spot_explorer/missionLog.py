@@ -1376,7 +1376,9 @@ def run_config_goals():
         from spot_explorer.mission import frontier
         print(f"[CONFIG] Goals: {P.MISSION_GOALS} (--goals)"
               + (f", {frontier.FRONTIER_BEYOND_M:g} m beyond the frontier (--frontier-beyond)"  # ADD 26-11
-                 if P.MISSION_GOALS == 'frontier' and frontier.FRONTIER_BEYOND_M > 0 else ""))
+                 if P.MISSION_GOALS == 'frontier' and frontier.FRONTIER_BEYOND_M > 0 else "")
+              + ("; seen: the whole scan window" if P.SEEN_RANGE_M is None
+                 else f"; seen: only within {P.SEEN_RANGE_M:g} m of the robot (--seen-range)"))
 
 
 def run_config_area_not_valid(e):
@@ -1424,7 +1426,7 @@ def summary_cruises_and_goals():
               f"plans skipped (more than 20 cm from the robot) {g('cruise_stale_plans', 0)}")
         print(f"Goals: GraphNav trips {g('graphnav_trips', 0)}; with the next one prepared in the planning "
               f"thread: done while walking {g('cruise_goals_done', 0)} (of which because their surroundings "
-              f"were seen {g('cruise_seen_handoffs', 0)}), left while walking without a path "
+              f"were seen {g('cruise_goals_done_seen', 0)}), left while walking without a path "
               f"{g('cruise_goals_left', 0)} (waits at the goal {g('cruise_switch_waits_at_goal', 0)}, next goal "
               f"late beyond the wait {g('cruise_switch_timeouts', 0)}); hand-offs to the next attempt "
               f"{g('cruise_handoffs', 0)}")

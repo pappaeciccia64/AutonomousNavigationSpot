@@ -30,8 +30,7 @@ from spot_explorer.planning import edge_evaluation, roadmap
 from spot_explorer.records import MISSION_STATS
 from spot_explorer import missionLog as ML
 
-STRIP_M = area.POINT_SPACING_M      # distance between two strips of the serpentine
-STEP_M = area.POINT_SPACING_M       # distance between two points along a strip
+STRIP_M = area.POINT_SPACING_M      # the most between two strips (area.axis_stops); half of it: the disc of a point
 SEEN_FRACTION = attempt_common.GOAL_SEEN_FRACTION   # surroundings of a point seen this much: skipped
 SNAP_M = 1.0                        # the goal node within this of the point
 
@@ -62,10 +61,12 @@ class SerpentineRules:
     def __init__(self, env, prm):
         self.env, self.prm = env, prm
         self.points = serpentine_points(env)
-        self.first = 0                     # points before this are seen: never looked at again
+        self.first = 0                     # points before this are seen or done: never looked at again
+        self.reached = set()               # indices of the points whose goal was done
         self.refused = []                  # (x, y) of the goals that failed
         self.last = None
         self.areas = {}                    # (x, y) of a goal node, rounded to the cm -> its point's disc
+        self.point_of = {}                 # (x, y) of a goal node, rounded to the cm -> its point's index
 
     def goal_area(self, x, y):
         """(x, y, radius) of the disc whose seen share chose the goal at (x, y) (its serpentine
@@ -75,6 +76,14 @@ class SerpentineRules:
 
     def refuse(self, x, y):
         self.refused.append((float(x), float(y)))
+
+    def done(self, x, y):
+        """The goal at (x, y) done: its point is done for good, also if its disc is not seen
+        enough (a point inside an obstacle, the goal on a node up to SNAP_M from it: with
+        config.SEEN_RANGE_M part of the disc may stay unseen from there)."""
+        k = self.point_of.get((round(float(x), 2), round(float(y), 2)))
+        if k is not None:
+            self.reached.add(k)
 
     def _goal_node(self, px, py, global_map, reached):
         """The node nearest to (px, py) within SNAP_M, reachable (in `reached`, a Dijkstra search
@@ -108,9 +117,9 @@ class SerpentineRules:
         skipped = 0
         for k in range(self.first, len(self.points)):
             px, py = self.points[k]
-            if seen_fraction(global_map, px, py, radius) >= SEEN_FRACTION:
+            if k in self.reached or seen_fraction(global_map, px, py, radius) >= SEEN_FRACTION:
                 if k == self.first:
-                    self.first += 1            # seen, and every point before it too: done for good
+                    self.first += 1            # seen or done, and every point before it too: for good
                 skipped += 1
                 continue
             if any(float(np.hypot(px - rx, py - ry)) <= frontier.FRONTIER_REFUSED_RADIUS_M for rx, ry in self.refused):
@@ -122,6 +131,7 @@ class SerpentineRules:
             if any(float(np.hypot(gx - ex, gy - ey)) <= frontier.FRONTIER_REFUSED_RADIUS_M for ex, ey in excl):
                 continue
             self.areas[(round(gx, 2), round(gy, 2))] = (float(px), float(py), radius)
+            self.point_of[(round(gx, 2), round(gy, 2))] = k
             self.last = (node, gx, gy, float(dist[node]), k)
             MISSION_STATS['serpentine_goals'] = MISSION_STATS.get('serpentine_goals', 0) + 1
             ML.serpentine_goal(k, len(self.points), px, py, node, gx, gy, dist[node], start_node, skipped)
@@ -147,7 +157,10 @@ class SerpentineMission(frontier.FrontierMission):
 
     def intro(self):
         n = len(serpentine_points(self.env))
-        return (f"Goals along the serpentine: {n} points, strips {STRIP_M:g} m apart, one every {STEP_M:g} m, "
+        xs, ys = self.env.point_axes()
+        gap = lambda v: f"{v[1] - v[0]:.2f}" if len(v) > 1 else "-"
+        return (f"Goals along the serpentine: {n} points, strips {gap(ys)} m apart, one every {gap(xs)} m "
+                f"(at most {area.POINT_SPACING_M:g}), "
                 f"in order; a point whose surroundings ({STRIP_M / 2:g} m) are seen for "
                 f"{100 * SEEN_FRACTION:.0f}% is skipped; the goal on the reachable node within {SNAP_M:g} m; "
                 f"end at {100 * frontier.FRONTIER_END_SEEN:.0f}% of the area seen.")

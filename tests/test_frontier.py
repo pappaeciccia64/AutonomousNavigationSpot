@@ -44,6 +44,12 @@ class FakeMap:
     def is_known(self, x, y):
         return x < 2.0
 
+    def seen_many(self, xs, ys, range_m):
+        return self.known_many(xs, ys)
+
+    def is_seen(self, x, y, range_m):
+        return self.is_known(x, y)
+
     def occupied_many(self, xs, ys, margin):
         return (np.abs(np.asarray(xs) - 1.0) < 1e-6) & (np.abs(np.asarray(ys) - 1.0) < 1e-6)
 

@@ -67,6 +67,7 @@ from spot_explorer.robot.errors import ROBOT_ERRORS, optional
 from spot_explorer import missionLog as ML
 
 CRUISE_POLL_S = 0.2             # main thread: one feedback reading every 0.2 s
+SEEN_WHY = "goal surroundings seen"   # start of the hand-off reason of a goal seen enough (_handoff_why)
 # No new plan for this many planning periods (planning_cycle.plan_period): stop. The commands
 # sent last at least that long (plus a feedback reading), and never less than motion.PATH_HOLD_S:
 # with a longer period the robot would otherwise stop by the end of its own command (the dead man)
@@ -808,8 +809,7 @@ class CruiseSteps:
                  - _along(plan['polyline'], rx, ry))
         seen = plan.get('goal_seen')
         if seen is not None and seen >= attempt_common.GOAL_SEEN_FRACTION:
-            MISSION_STATS['cruise_seen_handoffs'] = MISSION_STATS.get('cruise_seen_handoffs', 0) + 1
-            return (f"goal surroundings seen {100 * seen:.0f}% (threshold {100 * attempt_common.GOAL_SEEN_FRACTION:.0f}%), "
+            return (f"{SEEN_WHY} {100 * seen:.0f}% (threshold {100 * attempt_common.GOAL_SEEN_FRACTION:.0f}%), "
                     f"{to_go:.2f} m from the goal")
         # The arrival is the distance from the goal.
         f = plan['frontier']
@@ -1000,6 +1000,12 @@ class CruiseSteps:
         # Isaac 30-11 11:41, boscaglia, three times minutes turning on the spot on the goal.
         start = next_id if next_id != edge_evaluation.TEMP_NODE and next_id in prm.nodes else None
         kw = dict(start_node=start) if start is not None else {}
+        # The goal done counts as done for the goal source before the next choice: its GraphNav
+        # waypoint (exploration.Mission._on_visited, also telling the goal source) comes only
+        # once the robot walks on, and meanwhile the same serpentine point came back as the next
+        # goal, done at once, again and again (fake mission with config.SEEN_RANGE_M 1.5).
+        if rules is not None and done is not None:
+            rules.done(*done)
         choice = (rules.choose((robot[0], robot[1]), gm, exclude=exclude, **kw)
                   if rules is not None else None)
         if choice is None:
@@ -1081,6 +1087,8 @@ class CruiseSteps:
         self.env._chain_choice = sw['choice']
         key = 'cruise_goals_done' if done is not None else 'cruise_goals_left'
         MISSION_STATS[key] = MISSION_STATS.get(key, 0) + 1
+        if done is not None and str(sw.get('why', '')).startswith(SEEN_WHY):
+            MISSION_STATS['cruise_goals_done_seen'] = MISSION_STATS.get('cruise_goals_done_seen', 0) + 1
         HANDOFF.mark("next goal prepared")
         ML.cruise_next_goal_prepared(what, sw)
 

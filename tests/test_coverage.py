@@ -10,7 +10,9 @@ the robot.
   2. a [COVERAGE] line every COVERAGE_STEP of growth and one at the end, coverage.csv written;
   3. the whole fake mission of tests/test_mission.py (world A): [COVERAGE] lines with the area
      growing, coverage.csv and the coverage in the progress of the summary, and the
-     [PROGRESS] lines as before (one per closed cell).
+     [PROGRESS] lines (one per goal done);
+  4. what counts as seen (config.SEEN_RANGE_M, GlobalGrid.mark_seen / seen_many): None = the
+     known cells, a range = only the cells observed that close to the robot.
 """
 import contextlib
 import csv
@@ -104,8 +106,25 @@ def mission():
         check(len(pr.get('coverage', [])) == len(seen), "the coverage in the progress of the summary")
 
 
+def seen_range():
+    print("== what counts as seen (config.SEEN_RANGE_M) ==")
+    gm = global_maps.GlobalGrid(0.03)
+    xs, ys = np.meshgrid(np.arange(-1.92, 1.92, 0.03) + 0.015, np.arange(-1.92, 1.92, 0.03) + 0.015)
+    pts = np.c_[xs.ravel() + 5.0, ys.ravel() + 2.0, np.zeros(xs.size)]
+    mask = np.ones(len(pts))
+    gm.update(pts, mask)
+    gm.mark_seen(pts, mask, (5.0, 2.0), 1.5)
+    q = np.array([[5.2, 2.0], [6.4, 2.0], [6.6, 2.0], [6.8, 3.8], [9.0, 9.0]])
+    check(list(gm.seen_many(q[:, 0], q[:, 1], None)) == list(gm.known_many(q[:, 0], q[:, 1])),
+          "range None: seen = known (the whole window)")
+    check(list(gm.seen_many(q[:, 0], q[:, 1], 1.5)) == [True, True, False, False, False],
+          "range 1.5 m: only the cells observed within 1.5 m of the robot")
+    check(gm.is_seen(6.4, 2.0, 1.5) and not gm.is_seen(6.6, 2.0, 1.5), "is_seen as seen_many")
+
+
 def main():
     unit()
+    seen_range()
     mission()
     print(f"\n{'ALL OK' if not FAILS else f'{len(FAILS)} FAILED: ' + '; '.join(FAILS)}")
     return 1 if FAILS else 0

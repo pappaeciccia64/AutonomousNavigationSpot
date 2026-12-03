@@ -347,6 +347,10 @@ def _parse_args(argv=None):
     p.add_argument('--frontier-beyond', type=float, default=None, metavar='M',  # ADD 26-11
                    help="with --goals frontier: the goal up to M m beyond the frontier node, into the "
                         f"unseen (default {frontier.FRONTIER_BEYOND_M:g} = the frontier node itself; tried: 1.0)")
+    p.add_argument('--seen-range', type=float, default=None, metavar='M',
+                   help="what counts as seen for coverage, serpentine and frontier: only the cells "
+                        "observed at most M m from the robot (default: config.SEEN_RANGE_M, "
+                        f"{'the whole scan window' if P.SEEN_RANGE_M is None else f'{P.SEEN_RANGE_M:g} m'})")
     p.add_argument('--plan-period', type=float, default=None, metavar='S',
                    help="seconds between two planning cycles (scan + plan) while walking "
                         f"(default {planning_cycle.PLAN_PERIOD_S:g}); the stop for no new plan follows it")
@@ -410,6 +414,10 @@ def main():
         if args.frontier_beyond < 0:
             sys.exit("--frontier-beyond must be 0 or more")
         frontier.FRONTIER_BEYOND_M = args.frontier_beyond
+    if args.seen_range is not None:
+        if args.seen_range <= 0:
+            sys.exit("--seen-range must be more than 0")
+        P.SEEN_RANGE_M = args.seen_range
     if args.plan_period is not None:
         if args.plan_period <= 0:
             sys.exit("--plan-period must be more than 0")
