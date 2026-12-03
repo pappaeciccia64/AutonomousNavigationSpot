@@ -70,11 +70,6 @@ class GoalAttempt(ScanSteps, CruiseSteps):
         HANDOFF.mark("choice of the next goal")
         HANDOFF.start("attempt start (robot standing) -> first command", restart=False)
         try:
-            if not self._can_start_in_thread():
-                self.env._attempt_fail_why = ("no planning thread (the frontier tracker has no planning mode): "
-                                              "the cruise cannot run")
-                ML.goal_attempt_failed(self)
-                return False
             # The attempt start is the first cycle of the planning thread: the main thread
             # only gets up if fallen and starts the planner (attempt_cruise._start_in_thread).
             self._prepare_for_thread()

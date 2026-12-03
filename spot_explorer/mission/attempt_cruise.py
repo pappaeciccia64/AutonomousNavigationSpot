@@ -7,7 +7,7 @@ stretch confirmed free of every new plan (motion.PathCommand).
     attempt start --> the first cycle of the planning thread (_start_in_thread:
         local data into the graph, goal and path), its first plan the first command
         (_first_plan); then _cruise():
-        thread: scan, maps, edges, Dijkstra, frontier every PLAN_PERIOD_S (planning_cycle.plan_period)
+        thread: scan, maps, edges, Dijkstra, frontier every planning_cycle.PLAN_PERIOD_S
         main:   at every new plan, send its confirmed stretch (it replaces the previous
                 one without stopping the robot); the robot never goes beyond the stretch
                 confirmed by the last plan
@@ -68,7 +68,7 @@ from spot_explorer import missionLog as ML
 
 CRUISE_POLL_S = 0.2             # main thread: one feedback reading every 0.2 s
 SEEN_WHY = "goal surroundings seen"   # start of the hand-off reason of a goal seen enough (_handoff_why)
-# No new plan for this many planning periods (planning_cycle.plan_period): stop. The commands
+# No new plan for this many planning periods (planning_cycle.PLAN_PERIOD_S): stop. The commands
 # sent last at least that long (plus a feedback reading), and never less than motion.PATH_HOLD_S:
 # with a longer period the robot would otherwise stop by the end of its own command (the dead man)
 # before a late plan arrives. At the 0.4 s period: 1.2 s and 2.0 s, as before.
@@ -153,16 +153,6 @@ def _point_flags(plan):
     segment ending there; the first point, where the robot was, ends none)."""
     return [False] + list(plan['backward'])
 
-def _main_timing(turn_t, poll_s, send_s):
-    """The [CRUISE] Main thread line: interval between two turns of the cruise loop and what
-    the network requests of a turn cost (feedback + pose, path sent). A turn longer than the
-    planning period means some plans are never read."""
-    ms = lambda a, q: f"{1000 * float(np.percentile(a, q)):.0f}" if len(a) else "-"
-    dt = np.diff(turn_t) if len(turn_t) > 1 else np.zeros(0)
-    return (f"[CRUISE] Main thread: turn every p50/p90 {ms(dt, 50)}/{ms(dt, 90)} ms, feedback + pose "
-            f"{ms(poll_s, 50)}/{ms(poll_s, 90)} ms, path sent {ms(send_s, 50)}/{ms(send_s, 90)} ms "
-            f"({len(turn_t)} turns, {len(send_s)} sends timed)")
-
 
 def _close_track(env):
     """The trajectory of a cruise is recorded until the robot stops or the next command
@@ -222,7 +212,7 @@ def _no_first_plan_why(bad, wait_s):
 
 def plan_stale_s():
     """No new plan for this long ends the cruise (PLAN_STALE_PERIODS planning periods)."""
-    return PLAN_STALE_PERIODS * planning_cycle.plan_period()
+    return PLAN_STALE_PERIODS * planning_cycle.PLAN_PERIOD_S
 
 
 def cruise_hold_s():
@@ -324,7 +314,7 @@ class _CruiseRun:
         self.asked_block = None          # block_request asked, waiting for the new goal
         self.spot_blocked, self.blocked_send = 0, -1   # sends Spot reported blocked, the last one counted
         self.n_plans = self.n_sends = self.bad = 0
-        self.turn_t, self.poll_s, self.send_s = [], [], []     # main thread timing, see _main_timing
+        self.turn_t, self.poll_s, self.send_s = [], [], []     # main thread timing (ML.cruise_main_thread_timing)
         self.last_version = 0
         self.last_plan_t = self.last_crumb_t = self.last_battery_t = self.last_fall_t = 0.0
         self.crumb = None                # the thread creating a GraphNav breadcrumb
@@ -409,10 +399,6 @@ class CruiseSteps:
         self._thread_goals(planner)
         return dict(kind='start', prep_s=time.perf_counter() - t0)
 
-    def _can_start_in_thread(self):
-        """The attempt can run: a frontier tracker with the planning mode."""
-        return self.verification_tracker is not None and hasattr(self.verification_tracker, 'start_planning')
-
     def _first_plan(self, planner):
         """The planner starts and its first plan (with data) is the first turn
         of the attempt. The plan if the robot can start on it (confirmed stretch, rotation towards
@@ -421,7 +407,7 @@ class CruiseSteps:
         usable plan comes in time, or no goal is left (the planning is stopped). Leaves the
         robot pose, scan, snapshot, frontier and polyline of the plan."""
         tracker = self.verification_tracker
-        tracker.start_planning(planner, planning_cycle.plan_period())
+        tracker.start_planning(planner, planning_cycle.PLAN_PERIOD_S)
         t0, plan, last = time.time(), None, None
         wait_s = START_PLAN_WAIT_S if planner.switch_job == self._start_in_thread else FIRST_PLAN_WAIT_S
         bad, why, asked = [], None, None
@@ -511,7 +497,7 @@ class CruiseSteps:
         the thread itself (_thread_goals: needs the counters of the attempt, see _reset_counters;
         at the attempt start in the thread _start_in_thread sets it)."""
         planner = planning_cycle.CruisePlanner(self.local_grid, self.global_grid, self.prm_graph,
-                                               self._cruise_state_client(), goal_id, path_ids)
+                                               self.robot_state_client, goal_id, path_ids)
         planner.bundle = self._cruise_bundle_info()
         planner.env = self.env
         if thread_goals:
@@ -581,7 +567,7 @@ class CruiseSteps:
             ML.cruise_handoff_start(t_hand)
         self.env._moving_pc = None
         _close_track(self.env)
-        c.state_client = self._cruise_state_client()
+        c.state_client = self.robot_state_client
         planner.robot_state_client = c.state_client
         c.pc = motion.PathCommand(self.command_client, c.state_client)
         c.recorder = BodyTiltRecorder(c.state_client)
@@ -778,11 +764,7 @@ class CruiseSteps:
                       turns=plan.get('turns'), **self._cruise_gait(plan['terrain']))
             c.n_sends += 1
             self.env._handoff_t = time.time()
-            if self._can_switch():
-                c.switch.ask(why)
-                return
-            c.reason, c.handoff = f"{why}: next goal while walking", True
-            HANDOFF.start("hand-off (end of the cruise -> first command of the next move)")
+            c.switch.ask(why)
             return
         if ahead < CRUISE_MIN_AHEAD_M:
             self._cruise_stretch_ends(c, plan, rx, ry, ahead)
@@ -867,8 +849,6 @@ class CruiseSteps:
                                extra={'reason': c.reason})
         c.tracker.stop_planning()
         ML.cruise_main_thread_timing(c.turn_t, c.poll_s, c.send_s)
-        if hasattr(c.state_client, 'summary'):
-            ML.cruise_state_client_summary(c)
         if c.crumb is not None:
             c.crumb.join(timeout=5.0)
         self.env._moving_track = (c.recorder, (self.target_x, self.target_y),
@@ -900,10 +880,6 @@ class CruiseSteps:
         if c.arrived:
             return STOP
         return outcome
-
-    def _cruise_state_client(self):
-        """The robot state client the cruise reads the pose and the feedback with."""
-        return self.robot_state_client
 
     def _wait_for_plan(self, tracker, last_version):
         """Between two turns of the cruise loop: until a new plan is published, at most
@@ -951,10 +927,6 @@ class CruiseSteps:
         planner.tried_goals = list(self.tried_goals)
         planner.no_path_job = self._on_no_path
 
-    def _can_switch(self):
-        """The next goal can be prepared in cruise: the goal source of the mission at hand."""
-        return getattr(self.env, '_goal_rules', None) is not None
-
     def _goal_with_path(self, goal_xy, next_id):
         """In the planning thread: the graph node of the goal point goal_xy (chosen by the goal
         source) and the path to it from next_id. (ids, goal_id, x, y), ids None if no path."""
@@ -968,9 +940,8 @@ class CruiseSteps:
     @staticmethod
     def _planner_to(planner, prev_id, next_id, ids, gid):
         """The planner goes on along ids towards the new goal gid, keeping the edge being walked.
-        The goals left on the way (planner.tried_goals) stay left for this planner: with the
-        cells they started again at every change of cell, and two goals left in turn could be
-        chosen again in turn."""
+        The goals left on the way (planner.tried_goals) stay left for this planner, so two goals
+        left in turn are not chosen again in turn."""
         planner.set_path(([prev_id] if prev_id != next_id else []) + list(ids), gid)
 
     def _waypoints(self):
@@ -990,7 +961,7 @@ class CruiseSteps:
         t0 = time.perf_counter()
         env, prm, gm = self.env, self.prm_graph, self.global_map
         info = dict(kind='goal', done=done, why=why, goal=None)
-        rules = getattr(env, '_goal_rules', None)
+        rules = env._goal_rules
         _seg, prev_id, next_id = planner.robot_edge(robot)
         # Point goals (frontier, serpentine): chosen from the node the robot walks to (the end of the edge being
         # walked), where the path to the new goal starts too (_goal_with_path from next_id), so
@@ -1004,10 +975,9 @@ class CruiseSteps:
         # waypoint (exploration.Mission._on_visited, also telling the goal source) comes only
         # once the robot walks on, and meanwhile the same serpentine point came back as the next
         # goal, done at once, again and again (fake mission with config.SEEN_RANGE_M 1.5).
-        if rules is not None and done is not None:
+        if done is not None:
             rules.done(*done)
-        choice = (rules.choose((robot[0], robot[1]), gm, exclude=exclude, **kw)
-                  if rules is not None else None)
+        choice = rules.choose((robot[0], robot[1]), gm, exclude=exclude, **kw)
         if choice is None:
             info['reason'] = "no other goal"
             return info
@@ -1043,21 +1013,17 @@ class CruiseSteps:
             return dict(kind='end', reason=(f"no path from node {next_id}, and from there the graph reaches only "
                                             f"{n_free} nodes: the robot is shut in, not the goal"))
         gx, gy = (float(v) for v in prm.nodes[planner.goal_id])
-        rules = getattr(env, '_goal_rules', None)
         if why is not None and "rotation not clear" in why:
             # The robot cannot turn where it is: a fact of this place, not of the goal. The goal is
             # left for this attempt only (tried_goals), not refused for the mission.
             ML.cruise_goal_left_rotation_not_clear(gx, gy)
-        elif rules is not None:
-            rules.refuse(gx, gy)
+        else:
+            env._goal_rules.refuse(gx, gy)
             MISSION_STATS['goals_refused'] = MISSION_STATS.get('goals_refused', 0) + 1
             ML.goal_excluded_rest(gx, gy, why or "no path in the updated graph")
         planner.tried_goals.append((gx, gy))
         MISSION_STATS['replan_fail_repicks'] = MISSION_STATS.get('replan_fail_repicks', 0) + 1
         left = f"no path to the goal ({gx:.2f}, {gy:.2f})"
-        if not self._can_switch():
-            planner.no_path_job = None
-            return dict(kind='end', reason=left)
         info = self._prepare_next_goal(planner, scan, robot, done=None, why=left, exclude=planner.tried_goals)
         if info.get('goal') is not None:
             return info

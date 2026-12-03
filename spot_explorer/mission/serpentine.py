@@ -138,9 +138,6 @@ class SerpentineRules:
             return travel.Choice(dist[node], node, (gx, gy))
         return None
 
-    def explain_end(self, attempts):
-        pass
-
 
 class SerpentineMission(frontier.FrontierMission):
     """exploration.Mission with the goals along the serpentine (see the module docstring), the

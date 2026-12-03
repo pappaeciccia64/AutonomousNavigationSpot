@@ -32,12 +32,7 @@ from spot_explorer.robot import connection
 from spot_explorer.robot.errors import ROBOT_ERRORS, optional
 from spot_explorer import missionLog as ML
 
-PLAN_PERIOD_S = 0.4            # one cycle every 0.4 s at most (2.5 Hz)
-
-
-def plan_period():
-    """The period passed to the planning thread."""
-    return PLAN_PERIOD_S
+PLAN_PERIOD_S = 0.4            # one cycle every 0.4 s at most (2.5 Hz); run_mission.py --plan-period
 # Phases of a cycle, timed for the log: scan download, processing + global maps, edge
 # refresh, Dijkstra, frontier + rotation checks, the rest (bundle, gait terrain).
 PHASES = ('scan', 'maps', 'edges', 'path', 'frontier', 'other')
@@ -388,15 +383,13 @@ class CruisePlanner:
         # the point blocked again): the reason, and the next cycle treats the goal as one without
         # a path (no_path_job). None = nothing asked. Set by the main thread, read and cleared here.
         self.block_request = None
-        self.tried_goals, self.repicks = [], 0
+        self.tried_goals = []
         # Times of the cycle, for the log: seconds per phase (PHASES) of every cycle, and the
         # interval between the acquisition times of two consecutive Spot grids (0 = the same
         # grid read again: the cycle was faster than Spot's update).
         self.phase_s = {k: [] for k in PHASES}
         self.grid_dt = []
         self._grid_t = None
-        self.skipped = 0                   # cycles not processed (see _skip_grid)
-        self._processed_t = None           # time.time() of the last cycle processed
 
     def _grid_time(self, scan):
         try:
@@ -490,11 +483,6 @@ class CruisePlanner:
         nxt = self.path_ids[k + 1] if len(self.path_ids) > 1 else self.path_ids[0]
         return seg, self.path_ids[k], nxt
 
-    def _skip_grid(self, grid_dt, now):
-        """True to publish nothing for this cycle (grid_dt: seconds since the previous Spot
-        grid, 0 = the same grid). Every grid is processed."""
-        return False
-
     def __call__(self):
         t0 = time.perf_counter()
         ph = {}
@@ -504,11 +492,6 @@ class CruisePlanner:
                         cycle_s=time.perf_counter() - t0)
         t = time.perf_counter(); ph['scan'] = t - t0
         grid_dt = self._grid_time(scan)
-        now = time.time()
-        if self._skip_grid(grid_dt, now):
-            self.skipped += 1
-            return None
-        self._processed_t = now
         robot = _pose_of_scan(scan)
         snap, _, _ = scan_into_maps(self.local_grid, self.prm, self.global_map, self.global_terrain_map,
                                     scan, robot, ground_label=None)
@@ -634,11 +617,7 @@ class CruisePlanner:
             dt = np.array(self.grid_dt)
             new = dt[dt > 1e-6]
             txt += (f" | Spot grid every {np.median(new):.2f} s" if new.size else " | Spot grid never new") \
-                + f", {int(np.sum(dt <= 1e-6))} read twice out of {dt.size}" \
-                + (f" ({self.skipped} not processed)" if self.skipped else "")
-        g = getattr(self.local_grid, 'ground_from_grid', None)
-        if g:
-            txt += f" | ground height from the grid {g['grid']}, from a robot state request {g['robot_state']}"
+                + f", {int(np.sum(dt <= 1e-6))} read twice out of {dt.size}"
         return txt
 
     # ADD 26-11: diagnostic of the robot spinning on the spot with the frontier goals (26-11 17:14,

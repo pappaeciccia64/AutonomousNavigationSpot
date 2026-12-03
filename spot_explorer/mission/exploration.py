@@ -55,7 +55,6 @@ class Mission:
         # line, points of the mission rectangle for the seen area.
         self._t0 = None
         self.rules = None           # the goal source (frontier.FrontierMission._explore_frontier)
-        self._attempt_count = 0               # attempts on a goal
         self._goals_done = 0
         self._goals_logged = None
         self._area_points = None
@@ -72,7 +71,6 @@ class Mission:
             mobility_kwargs=self.mobility_kwargs)
         HANDOFF.mark("end of the attempt")
         self.visualization_counter += 1
-        self._attempt_count += 1
         return check
 
     def _on_visited(self, goal_xy, x, y):

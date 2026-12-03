@@ -932,11 +932,6 @@ def cruise_main_thread_timing(turn_t, poll_s, send_s):
               f"({len(turn_t)} turns, {len(send_s)} sends timed)")
 
 
-def cruise_state_client_summary(c):
-    if enabled('CRUISE'):
-        print(f"[CRUISE] {c.state_client.summary()}")
-
-
 def cruise_stall_give_up(self, CRUISE_STALL_M):
     if enabled('STALL'):
         print(f"[STALL] {self.cruise_stalls} cruises in a row of less than "

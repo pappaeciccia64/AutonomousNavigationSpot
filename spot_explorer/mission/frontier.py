@@ -150,9 +150,6 @@ class FrontierRules:
                     best, best_along = v, along
         return best
 
-    def explain_end(self, attempts):
-        pass
-
 
 class FrontierMission(exploration.Mission):
     """exploration.Mission with the goals from the frontier (see the module docstring). The goal
