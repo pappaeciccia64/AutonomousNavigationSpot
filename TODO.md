@@ -29,16 +29,22 @@ over the 8 m threshold), frontier 6.6 min (13:57).
 1. *The goal is a point*: **done 03-12 (step B, CHANGELOG)**, Isaac 14:34 OK (8.0 min, 99%).
 2. *The mission area is a rectangle*: **done 03-12 evening (step C, CHANGELOG)**, with steps 3
    (waypoints by position only) and most of 4 (viewers, summary, mission_report, progress in
-   goals done and area seen). The lattice graph went with it (git `af95d6d`). Isaac to run:
-   serpentine and frontier, `--length 14 --width 14 --seed 177747119 --density 5`.
-3. *Names and messages*: `cell_attempt.py` / `CellAttempt`, the `cell_attempt_*` log functions,
-   `legacy.py` keeps the old log tags for the tools.
+   goals done and area seen). The lattice graph went with it (git `af95d6d`). Isaac 16:06
+   (serpentine) and 16:26 (frontier) OK; still to see: odd sides, `--start centre` with the
+   frontier, the bosco_fitto world.
+3. *Names and messages*: **done 03-12 evening (step D)**; the only "cell" left are the grid
+   cells of the scans and the history in comments.
 4. *Long tests* (`test_mission`, `test_e2e_loop`, `test_cruise`, `test_any_goal`, `test_replay`):
    built on the cell mode, broken since step A; to adapt to the serpentine (the general
    mechanics: cruise, rotations, blocks) or drop the parts about cell rules. `test_mission.run`
    already takes `--length/--width` (the fast tests use it); `test_replay.mission_setup` and
    `mission_area` read old and new logs, its replay loop still uses cells (`node_cells`,
    allowed cells). `behaviour_snapshot --parts replay` goes through it.
+
+**Next, decided 03-12**: "seen" for coverage, goal skip and end only within ~1.5 m of the robot
+(the occupancy map keeps the whole window). Real scans of October: an obstacle seen as free 16-17%
+up to 1.5 m, 29% at 1.75-2.0 m, 38-50% in the window corners; valid cells 99% up to 1.5 m, 92%
+at 1.75-2.0. Isaac cannot show the gain (synthetic sensor, valid everywhere), only the cost.
 
 **Found 03-12, to discuss after the cleanup**
 - GraphNav threshold: on a 14 m area the change of row falls at 8-9 m, right at

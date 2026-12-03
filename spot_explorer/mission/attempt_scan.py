@@ -1,4 +1,4 @@
-"""The attempt start, the part of CellAttempt (see cell_attempt.py) that looks at the world:
+"""The attempt start, the part of GoalAttempt (see goal_attempt.py) that looks at the world:
 the scan into the PRM and the edge update, the robot node, the goal node and the first
 path (run in the planning thread by attempt_cruise._start_in_thread)."""
 import os
@@ -15,7 +15,7 @@ from spot_explorer.records import HANDOFF, timing_add, visualize_grid_with_candi
 from spot_explorer import missionLog as ML
 
 class ScanSteps:
-    """Mixin of CellAttempt: the state is CellAttempt's, see its docstring for the map of the phases."""
+    """Mixin of GoalAttempt: the state is GoalAttempt's, see its docstring for the map of the phases."""
 
     def _ensure_global_maps(self, cell_size=0.03):
         """GLOBAL MAPS: created at the first attempt (resolution of the local grid, 3 cm), then

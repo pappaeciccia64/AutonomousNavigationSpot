@@ -1,13 +1,13 @@
 """Outcomes of an attempt's cruise, the "goal already seen" test and the battery checks it shares
-(see cell_attempt.py)."""
+(see goal_attempt.py)."""
 import numpy as np
 
 from spot_explorer.records import MISSION_CTX
 
 
-# Outcomes of a cruise (attempt_cruise._cruise, read by CellAttempt.run).
+# Outcomes of a cruise (attempt_cruise._cruise, read by GoalAttempt.run).
 CONTINUE = "continue"   # the cruise ended for an exception: a new cruise from here
-STOP = "stop"           # the attempt ends: the final position decides (CellAttempt._finish)
+STOP = "stop"           # the attempt ends: the final position decides (GoalAttempt._finish)
 FAILED = "failed"       # the attempt failed
 
 # What a goal was chosen to see (goal_seen_fraction), seen for at least this share in the

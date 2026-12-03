@@ -8,7 +8,7 @@ hangs. Independent of how the goals are chosen (cells, serpentine, frontier).
 For each world a fake mission in cruise (tests/test_mission.run), where the exploration is
 replaced by a sequence of goals drawn at random among ALL the nodes of the mission graph:
 seen or never seen, in the open, next to boxes, inside boxes, behind walls. Each goal is one
-attempt of the real code (cell_attempt -> cruise), with the goal forced on the node, and no
+attempt of the real code (goal_attempt -> cruise), with the goal forced on the node, and no
 next cell chained (env._goal_rules = None): the robot goes to that node and stops.
 
 The truth comes from the fake world: a node is reachable if a disk of radius

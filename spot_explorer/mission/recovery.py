@@ -23,7 +23,7 @@ def retreat_along_traveled_path(env, robot_state_client, command_client,
                                 pts=None, obstacle_mask=None):
     """
     Retreat: go back over its own steps walking BACKWARDS, without ever turning. After a
-    fall (cell_attempt).
+    fall (goal_attempt).
 
     When the robot gets into a narrow space and there is no longer a path towards the goal
     from there, turning around is not a way out -- it needs space that is not there at that

@@ -29,7 +29,7 @@ sys.path[:0] = [os.path.dirname(HERE), HERE]
 
 import test_e2e_loop as e2e                                                    # noqa: E402
 from spot_explorer import config, records                                      # noqa: E402
-from spot_explorer.mission import attempt_common, attempt_cruise, cell_attempt, cells, planning_cycle, travel  # noqa: E402
+from spot_explorer.mission import attempt_common, attempt_cruise, goal_attempt, cells, planning_cycle, travel  # noqa: E402
 from spot_explorer.perception import geometry                                  # noqa: E402
 from spot_explorer.planning import edge_evaluation, mission_graph, roadmap, safe_frontier   # noqa: E402
 from spot_explorer.perception import low_obstacles   # noqa: E402
@@ -90,7 +90,7 @@ def run(name, rects, start, cells_seq, on_step=None, env=None):
     with contextlib.redirect_stdout(out):
         try:
             for k, cell in enumerate(cells_seq):
-                ok = cell_attempt.attempt_enter_cell_from_position(
+                ok = goal_attempt.attempt_enter_cell_from_position(
                     e2e.FakeLocalGrid(), gg, spot, spot, env, cell[0], cell[1], e2e.FakeSampler(), prm,
                     mission_folder=folder, iteration=k, recordingInterface=None, verification_tracker=tracker)
                 oks.append(bool(ok))

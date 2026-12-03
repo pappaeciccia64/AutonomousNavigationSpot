@@ -8,6 +8,20 @@ Until 29-10-2026 the code was a flat set of Italian-named modules (`easy_walk.py
 
 ---
 
+## 2026-12-03 evening (the cells out, step D: names and counters)
+
+- `mission/cell_attempt.py` -> `mission/goal_attempt.py`, `CellAttempt` -> `GoalAttempt`, the log
+  functions `cell_attempt_*` -> `goal_attempt_*` (log lines unchanged).
+- Summary, the goals line: the goals done while walking and the goals left while walking without
+  a path are counted apart (`cruise_goals_done`, `cruise_goals_left`). Before, one count of both
+  (`cruise_switches`) said "done while walking": 44 at 16:06 for 38 done and 6 left.
+- `[PROGRESS]`: a line for every goal done, also the ones done while walking (before only at
+  the attempt starts: 4 lines in the 16:06 mission for 39 goals).
+- Isaac, boscaglia 14 x 14, seed 177747119, after step C: serpentine 16:06 the same as 14:34
+  (99% in 7.6 min against 8.0, same graph, same 7 goals excluded, 130 waypoints); frontier 16:26
+  100% in 7.4 min (6.6 and 7.9 with the cells), every goal with its own waypoint (13:57: 135
+  goals done outside their cell, without one), return to wp_0 159 s against 218 s.
+
 ## 2026-12-03 evening (the cells out, step C: the mission area is a rectangle)
 
 The area was still a grid of 2 m cells inside (`mission/cells.py`), even with `--length/--width`.

@@ -111,7 +111,7 @@ class PRM(EdgeEvaluation, EdgeStats):
         self.robot_node = None
         self.robot_node_ignore_m = 0.0
         # Set when an edge is discarded during the loop: the next turn refreshes the edges
-        # (see mark_edge_blocked_soft and CellAttempt._scan_and_graph).
+        # (see mark_edge_blocked_soft and GoalAttempt._scan_and_graph).
         self.needs_refresh = False
 
         # Cost layer: what is learned during the mission does not remove edges from the graph,
@@ -473,7 +473,7 @@ def mark_edge_blocked_soft(prm, idx1, idx2):
     """
     key = (min(idx1, idx2), max(idx1, idx2))
     # Discarding an edge changes the plan, so at the next turn the edge refresh must be
-    # done (see event refresh in cell_attempt.CellAttempt._scan_and_graph).
+    # done (see event refresh in goal_attempt.GoalAttempt._scan_and_graph).
     prm.needs_refresh = True
     prm.edge_validity[key] = False
     prm.traversed_edges.discard(key)

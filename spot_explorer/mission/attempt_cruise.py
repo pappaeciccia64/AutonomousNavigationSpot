@@ -1,5 +1,5 @@
 """
-The cruise of CellAttempt (see cell_attempt.py), the only way the robot moves in an attempt:
+The cruise of GoalAttempt (see goal_attempt.py), the only way the robot moves in an attempt:
 the robot walks along the path without stopping at the nodes, while the frontier thread runs
 the whole planning cycle (planning_cycle.CruisePlanner) and the main thread sends it the
 stretch confirmed free of every new plan (motion.PathCommand).
@@ -17,7 +17,7 @@ stretch confirmed free of every new plan (motion.PathCommand).
         path); no new plan for plan_stale_s(); fall (checked every CRUISE_FALL_CHECK_S);
         low battery; no progress towards the goal for CRUISE_NO_PROGRESS_S (a failure of the
         goal, no new cruise). After an exception the attempt starts a new cruise from where the
-        robot is (cell_attempt.MAX_CRUISE_RESTARTS, in a row without progress).
+        robot is (goal_attempt.MAX_CRUISE_RESTARTS, in a row without progress).
 
 While the thread plans the main thread does not touch graph and maps: it sends commands,
 reads plans and the robot state. It takes them back after stop_planning().
@@ -335,7 +335,7 @@ class _CruiseRun:
 
 
 class CruiseSteps:
-    """Mixin of CellAttempt: the state is CellAttempt's, see its docstring for the map of the phases."""
+    """Mixin of GoalAttempt: the state is GoalAttempt's, see its docstring for the map of the phases."""
 
     def _cruise_bundle_info(self):
         """Where and how the planner names its scan bundles (CruisePlanner.bundle)."""
@@ -680,7 +680,7 @@ class CruiseSteps:
         if c.reason is not None:
             return
         # Fall: the cruise ends, the attempt gets the robot up and backs away before the
-        # next cruise (CellAttempt.run, _prepare_for_thread).
+        # next cruise (GoalAttempt.run, _prepare_for_thread).
         if now - c.last_fall_t >= CRUISE_FALL_CHECK_S:
             c.last_fall_t = now
             try:
@@ -1079,7 +1079,8 @@ class CruiseSteps:
                     f"({sw['why']}: not failed, unreachable now)")
         self.tried_goals = []
         self.env._chain_choice = sw['choice']
-        MISSION_STATS['cruise_switches'] = MISSION_STATS.get('cruise_switches', 0) + 1
+        key = 'cruise_goals_done' if done is not None else 'cruise_goals_left'
+        MISSION_STATS[key] = MISSION_STATS.get(key, 0) + 1
         HANDOFF.mark("next goal prepared")
         ML.cruise_next_goal_prepared(what, sw)
 

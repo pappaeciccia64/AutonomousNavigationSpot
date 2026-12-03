@@ -9,7 +9,7 @@ area, seen free in the global map, with a valid edge towards a node never seen. 
 its distance to the obstacles is known: the cheapest frontier node is not one squeezed
 against a box.
 
-The attempt (cell_attempt -> cruise) goes to the node: FrontierRules.choose gives it as a
+The attempt (goal_attempt -> cruise) goes to the node: FrontierRules.choose gives it as a
 travel.Choice. In cruise the planning thread prepares the next goal with the same choose(),
 and the robot goes from one frontier goal to the next without stopping. A goal with no path
 is refused for the rest of the mission (refuse, from attempt_cruise._on_no_path too).

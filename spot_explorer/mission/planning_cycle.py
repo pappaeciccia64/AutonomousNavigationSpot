@@ -575,7 +575,7 @@ class CruisePlanner:
                     self.prm._set_edge(*edge, None)
                 else:
                     # Out for the attempt: the refresh may put the edge back, its penalty keeps
-                    # it out of the paths (as cell_attempt._drop_edge 'attempt').
+                    # it out of the paths (as goal_attempt._drop_edge 'attempt').
                     roadmap.mark_edge_blocked_soft(self.prm, *edge)
                     self.prm.edge_penalty_persistent[(min(edge), max(edge))] = self.prm._ATTEMPT_MARK
                 MISSION_STATS['cruise_edge_drops'] = MISSION_STATS.get('cruise_edge_drops', 0) + 1

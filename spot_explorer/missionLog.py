@@ -1093,27 +1093,27 @@ def attempt_scan_no_path_to_goal(self):
 
 
 # =========================================================================================
-# mission/cell_attempt.py 
+# mission/goal_attempt.py
 # =========================================================================================
 
-def cell_attempt_start(self):
+def goal_attempt_start(self):
     if enabled('ATTEMPT'):
         print(f"\n[ATTEMPT] Towards the goal ({self.target_x:.2f}, {self.target_y:.2f}) from the current "
               f"position (start in the planning thread)...")
 
 
-def cell_attempt_battery(self):
+def goal_attempt_battery(self):
     if enabled('BATTERY'):
         print(f"[BATTERY] Interrupting the attempt on the goal ({self.target_x:.2f}, {self.target_y:.2f}) "
               f"for the low-battery return.")
 
 
-def cell_attempt_failed(self):
+def goal_attempt_failed(self):
     if enabled('ATTEMPT'):
         print(f"[ATTEMPT] Goal ({self.target_x:.2f}, {self.target_y:.2f}): {self.env._attempt_fail_why}.")
 
 
-def cell_attempt_no_path_from_thread(k):
+def goal_attempt_no_path_from_thread(k):
     if enabled('ATTEMPT'):
         from spot_explorer.mission import attempt_cruise
         print(f"[ATTEMPT] No path from the planning thread within {attempt_cruise.START_PLAN_WAIT_S:.0f} s "
@@ -1124,13 +1124,13 @@ def cell_attempt_no_path_from_thread(k):
 
 
 
-def cell_attempt_cruise_ended_new_cruise(why, restarts, MAX_CRUISE_RESTARTS):
+def goal_attempt_cruise_ended_new_cruise(why, restarts, MAX_CRUISE_RESTARTS):
     if enabled('ATTEMPT'):
         print(f"[ATTEMPT] The cruise ended ({why}): a new cruise from here "
               f"({restarts} of {MAX_CRUISE_RESTARTS}).")
 
 
-def cell_attempt_no_start_from_thread(self, why):
+def goal_attempt_no_start_from_thread(self, why):
     if enabled('ATTEMPT'):
         from spot_explorer.mission import attempt_cruise
         print(f"[ATTEMPT] Goal ({self.target_x:.2f}, {self.target_y:.2f}): no start from the planning thread "
@@ -1422,11 +1422,12 @@ def summary_cruises_and_goals():
               f"path from the robot (edge walked closed) {g('cruise_from_robot', 0)}, "
               f"edges closed by the frontier {g('cruise_edge_drops', 0)}, "
               f"plans skipped (more than 20 cm from the robot) {g('cruise_stale_plans', 0)}")
-        print(f"Goals: GraphNav trips {g('graphnav_trips', 0)}; "
-              f"done while walking with the next one prepared in the planning thread {g('cruise_switches', 0)} "
-              f"(waits at the goal {g('cruise_switch_waits_at_goal', 0)}, next goal late beyond the wait "
-              f"{g('cruise_switch_timeouts', 0)}), hand-offs to the next attempt {g('cruise_handoffs', 0)}; "
-              f"left because seen while walking {g('cruise_seen_handoffs', 0)}")
+        print(f"Goals: GraphNav trips {g('graphnav_trips', 0)}; with the next one prepared in the planning "
+              f"thread: done while walking {g('cruise_goals_done', 0)} (of which because their surroundings "
+              f"were seen {g('cruise_seen_handoffs', 0)}), left while walking without a path "
+              f"{g('cruise_goals_left', 0)} (waits at the goal {g('cruise_switch_waits_at_goal', 0)}, next goal "
+              f"late beyond the wait {g('cruise_switch_timeouts', 0)}); hand-offs to the next attempt "
+              f"{g('cruise_handoffs', 0)}")
         print(f"Attempt starts from the planning thread: {g('thread_first_turns', 0)}, no start in cruise "
               f"{g('thread_first_turn_fallbacks', 0)}, failed {len(g('start_failures', []))}; "
               f"cruises that did not walk {g('cruise_stalls', 0)}; goals refused {g('goals_refused', 0)}")

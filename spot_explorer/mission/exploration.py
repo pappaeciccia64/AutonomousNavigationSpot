@@ -15,7 +15,7 @@ from spot_explorer.robot.errors import optional
 
 from spot_explorer import config as P
 from spot_explorer.records import HANDOFF, MISSION_STATS, append_csv, visualize_grid_with_candidates
-from spot_explorer.mission import attempt_common, cell_attempt
+from spot_explorer.mission import attempt_common, goal_attempt
 from spot_explorer.mission import travel
 from spot_explorer import missionLog as ML
 
@@ -64,7 +64,7 @@ class Mission:
 
     def _attempt(self, choice):
         """One attempt on the goal of choice (travel.Choice) from the current position."""
-        check = cell_attempt.attempt_goal_from_position(
+        check = goal_attempt.attempt_goal_from_position(
             self.local_grid, self.global_grid, self.robot_state_client, self.command_client,
             self.env, choice.node_xy, self.prm, self.mission_folder,
             self.visualization_counter, self.recordingInterface, self.verification_tracker,
@@ -86,13 +86,12 @@ class Mission:
             ML.exploration_goal_seen_from_afar(goal_xy[0], goal_xy[1], d)
         self._goals_done += 1
         HANDOFF.mark("waypoint of the goal done")
-        # Goals done while walking: the coverage line without waiting for the end of the
-        # attempt (a log line only: the map may be in the middle of an update by the planning
-        # thread).
-        t0 = getattr(self, '_t0', None)
-        if t0 is not None:
-            with optional("[COVERAGE] coverage line while walking"):
-                self._log_coverage(self._seen_area_pct(), (time.time() - t0) / 60.0)
+        # Goals done while walking: the progress and coverage lines without waiting for the end
+        # of the attempt (log lines only: the map may be in the middle of an update by the
+        # planning thread).
+        if getattr(self, '_t0', None) is not None:
+            with optional("[PROGRESS] progress line while walking"):
+                self._log_progress()
 
     def _go(self, choice):
         """The attempt on choice, in cruise from here or after GraphNav to a waypoint: the one

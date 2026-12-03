@@ -1,6 +1,6 @@
 """
 End-to-end test of the REAL attempt (attempt_enter_cell_from_position in
-mission/cell_attempt.py, the cruise) against a fake robot in a synthetic world.
+mission/goal_attempt.py, the cruise) against a fake robot in a synthetic world.
 
 What is fake: the robot (RTSpot: fake_spot.FakeSpot on the real-time clock, walking the
 trajectories the cruise sends), the local grid (128x128 window of 3 cm following the robot,
@@ -33,7 +33,7 @@ import matplotlib  # noqa: E402
 matplotlib.use("Agg")
 from bosdyn.client.frame_helpers import BODY_FRAME_NAME     # noqa: E402
 from fake_spot import FakeSpot     # noqa: E402
-from spot_explorer.mission import attempt_cruise, attempt_scan, cell_attempt, planning_cycle     # noqa: E402
+from spot_explorer.mission import attempt_cruise, attempt_scan, goal_attempt, planning_cycle     # noqa: E402
 from spot_explorer import config
 from spot_explorer import records
 from spot_explorer.perception import geometry
@@ -478,7 +478,7 @@ def run(name, rects, start, target_cell, ghosts=True, dynamic=None, fall=None, s
     t0 = time.time()
 
     def attempt(k):
-        return cell_attempt.attempt_enter_cell_from_position(
+        return goal_attempt.attempt_enter_cell_from_position(
             FakeLocalGrid(), gg, spot, spot, env, target_cell[0], target_cell[1],
             FakeSampler(), prm, mission_folder=folder, iteration=k,
             recordingInterface=None, verification_tracker=tracker)

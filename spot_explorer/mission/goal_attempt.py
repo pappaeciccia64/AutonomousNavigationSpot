@@ -1,4 +1,4 @@
-"""One attempt on a goal point: CellAttempt, the cruise towards it."""
+"""One attempt on a goal point: GoalAttempt, the cruise towards it."""
 import numpy as np
 
 from spot_explorer import config as P
@@ -21,12 +21,12 @@ MAX_CRUISE_RESTARTS = 3
 
 
 # =========================================================================
-# One attempt on a goal (CellAttempt)
+# One attempt on a goal (GoalAttempt)
 # =========================================================================
 
 
 
-class CellAttempt(ScanSteps, CruiseSteps):
+class GoalAttempt(ScanSteps, CruiseSteps):
     """Go to the goal point goal_xy from the robot's current position, in cruise. True if the robot ends within GOAL_REACHED_TOLERANCE_M of the goal, or
     the goal is done while walking (hand-off: arrived or nothing left to see there).
 
@@ -73,7 +73,7 @@ class CellAttempt(ScanSteps, CruiseSteps):
             if not self._can_start_in_thread():
                 self.env._attempt_fail_why = ("no planning thread (the frontier tracker has no planning mode): "
                                               "the cruise cannot run")
-                ML.cell_attempt_failed(self)
+                ML.goal_attempt_failed(self)
                 return False
             # The attempt start is the first cycle of the planning thread: the main thread
             # only gets up if fallen and starts the planner (attempt_cruise._start_in_thread).
@@ -84,7 +84,7 @@ class CellAttempt(ScanSteps, CruiseSteps):
                 started = self._cruise_from_start()
                 if started is not None or self.path_waypoints:
                     break
-                ML.cell_attempt_no_path_from_thread(k)
+                ML.goal_attempt_no_path_from_thread(k)
             # A cruise that ended for an exception (not arrived, no hand-off, no block that
             # leaves the goal): the attempt goes on with a new cruise from where the robot is,
             # the start in the planning thread again. A fall (the robot gets up and backs
@@ -106,15 +106,15 @@ class CellAttempt(ScanSteps, CruiseSteps):
                     # Every goal needs a way the robot cannot take from where it stands: a new
                     # cruise from here would find the same.
                     self.env._attempt_fail_why = f"cruise ended {why}"
-                    ML.cell_attempt_failed(self)
+                    ML.goal_attempt_failed(self)
                     return False
                 if why.startswith(attempt_cruise.NO_PROGRESS):
                     # The cruise replanned all along: a new one from here would do the same.
                     self.env._attempt_fail_why = f"cruise ended: {why}"
-                    ML.cell_attempt_failed(self)
+                    ML.goal_attempt_failed(self)
                     return False
                 if battery_return_due():
-                    ML.cell_attempt_battery(self)
+                    ML.goal_attempt_battery(self)
                     return False
                 # Counted in a row without progress: a cruise that got closer to its goal,
                 # arrived or handed off starts the count again.
@@ -122,10 +122,10 @@ class CellAttempt(ScanSteps, CruiseSteps):
                 if restarts > MAX_CRUISE_RESTARTS:
                     self.env._attempt_fail_why = (f"{MAX_CRUISE_RESTARTS} cruises in a row ended early "
                                                   f"without progress (the last: {why})")
-                    ML.cell_attempt_failed(self)
+                    ML.goal_attempt_failed(self)
                     return False
                 MISSION_STATS['cruise_restarts'] = MISSION_STATS.get('cruise_restarts', 0) + 1
-                ML.cell_attempt_cruise_ended_new_cruise(why, restarts, MAX_CRUISE_RESTARTS)
+                ML.goal_attempt_cruise_ended_new_cruise(why, restarts, MAX_CRUISE_RESTARTS)
                 self._prepare_for_thread()
                 self.loop_iter = 1
                 started = self._cruise_from_start()
@@ -141,14 +141,14 @@ class CellAttempt(ScanSteps, CruiseSteps):
                 self.env._attempt_fail_why = f"start in the planning thread failed: {why}"
                 MISSION_STATS.setdefault('start_failures', []).append(
                     dict(goal=[self.target_x, self.target_y], reason=why))
-                ML.cell_attempt_no_start_from_thread(self, why)
+                ML.goal_attempt_no_start_from_thread(self, why)
                 return False
             if started is None:
                 # The first plan did not allow to start, and no other goal did in time
                 # (attempt_cruise._first_plan: a block at once): the goal fails.
                 self.env._attempt_fail_why = (f"no start in cruise: "
                                               f"{getattr(self, 'start_failure_reason', None) or 'no plan'}")
-                ML.cell_attempt_failed(self)
+                ML.goal_attempt_failed(self)
                 return False
             return self._finish()
         finally:
@@ -162,7 +162,7 @@ class CellAttempt(ScanSteps, CruiseSteps):
         """Attempt start in the planning thread: what stays in the main thread before the planner starts -- get up if
         fallen (and leave the spot of the fall), global maps created if this is the first attempt."""
         self.mobility_kwargs = self.mobility_kwargs or {}
-        ML.cell_attempt_start(self)
+        ML.goal_attempt_start(self)
         if motion.check_and_recover_fall(self.robot_state_client, self.command_client,
                                          self.global_grid.global_occupancy_map, "at the start of the attempt") is not None:
             recovery.retreat_along_traveled_path(self.env, self.robot_state_client, self.command_client,
@@ -205,8 +205,8 @@ class CellAttempt(ScanSteps, CruiseSteps):
 def attempt_goal_from_position(local_grid, global_grid, robot_state_client, command_client,
                                env, goal_xy, prm_graph, mission_folder=None, iteration=0,
                                recordingInterface=None, verification_tracker=None, mobility_kwargs=None):
-    """One attempt on the goal point goal_xy: see CellAttempt."""
-    return CellAttempt(local_grid, global_grid, robot_state_client, command_client,
+    """One attempt on the goal point goal_xy: see GoalAttempt."""
+    return GoalAttempt(local_grid, global_grid, robot_state_client, command_client,
                        env, goal_xy, prm_graph, mission_folder,
                        iteration, recordingInterface, verification_tracker,
                        mobility_kwargs).run()

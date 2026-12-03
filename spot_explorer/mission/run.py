@@ -269,7 +269,7 @@ def easy_walk(options):
             # --- Gait for the whole mission ---
             # Empty: gait, step height and ground_mu_hint are chosen leg by leg based on the
             # terrain (see motion.select_mobility_params). To force a fixed profile
-            # (for example in a test) a non-empty dict here is enough: CellAttempt uses it for all
+            # (for example in a test) a non-empty dict here is enough: GoalAttempt uses it for all
             # legs and skips the automatic choice. Example:
             #   mobility_kwargs = dict(
             #       locomotion_hint=spot_command_pb2.HINT_CRAWL,
@@ -287,7 +287,7 @@ def easy_walk(options):
 
             # PRM nodes: the mission graph (see mission_prm.build_mission_prm). The points of the
             # area (the power-on point is one of them) are graph nodes. The EDGES are not
-            # created here: there is no terrain or occupancy data yet. CellAttempt creates them
+            # created here: there is no terrain or occupancy data yet. GoalAttempt creates them
             # at the first scan (see mission_prm.rebuild_prm_edges).
             prm = mission_prm.build_mission_prm(env)
             MISSION_CTX['prm'] = prm  # for the end-of-mission summary (even if interrupted)

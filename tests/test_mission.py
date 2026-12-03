@@ -62,10 +62,10 @@ from spot_explorer.planning import safe_frontier
 from spot_explorer.perception import low_obstacles   # noqa: E402
 from spot_explorer.perception import slopes   # noqa: E402
 from spot_explorer.mission import mission_prm   # noqa: E402
-from spot_explorer.mission import cell_attempt as _cell_attempt   # noqa: E402
+from spot_explorer.mission import goal_attempt as _goal_attempt   # noqa: E402
 from spot_explorer.mission import attempt_common   # noqa: E402
 from spot_explorer.robot import battery
-from spot_explorer.mission import attempt_cruise, cell_attempt, exploration
+from spot_explorer.mission import attempt_cruise, goal_attempt, exploration
 from spot_explorer.mission import run as mission_run
 from spot_explorer.robot import motion
 from spot_explorer.graphnav import map_recording
@@ -341,7 +341,7 @@ def _with_failures():
     """Forced failures, always the same: the 1st, 4th, 7th... attempt and the 2nd fail
     without moving the robot, the first GraphNav move ends with a fall (fake: the robot is
     already standing)."""
-    real_attempt = cell_attempt.attempt_enter_cell_from_position
+    real_attempt = goal_attempt.attempt_enter_cell_from_position
     real_fall = motion.check_and_recover_fall
     n = {'attempts': 0, 'goals': 0, 'trips': 0}
 
@@ -360,12 +360,12 @@ def _with_failures():
                 return 'fallen'
         return real_fall(rsc, cc, gm, why, *a, **k)
 
-    cell_attempt.attempt_enter_cell_from_position = attempt
+    goal_attempt.attempt_enter_cell_from_position = attempt
     motion.check_and_recover_fall = fall
     try:
         yield n
     finally:
-        cell_attempt.attempt_enter_cell_from_position = real_attempt
+        goal_attempt.attempt_enter_cell_from_position = real_attempt
         motion.check_and_recover_fall = real_fall
 
 
@@ -545,7 +545,7 @@ def _check_emergency():
     # At the second attempt: in cruise world A takes two (the cells are chained in one cruise).
     for how, err in (("exception", RuntimeError("fake failure")), ("Ctrl+C", KeyboardInterrupt())):
         print(f"\nWhole mission in world F: interrupted by {how} at the second attempt.")
-        real = cell_attempt.attempt_enter_cell_from_position
+        real = goal_attempt.attempt_enter_cell_from_position
         n = {'k': 0}
 
         def attempt(*a, _err=err, **k):
@@ -553,7 +553,7 @@ def _check_emergency():
             if n['k'] == 2:
                 raise _err
             return real(*a, **k)
-        cell_attempt.attempt_enter_cell_from_position = attempt
+        goal_attempt.attempt_enter_cell_from_position = attempt
         try:
             try:
                 r = run(WORLDS['A'], f"MISSION_F_{'exception' if how == 'exception' else 'ctrlc'}")
@@ -561,7 +561,7 @@ def _check_emergency():
             except KeyboardInterrupt:
                 rise, r = True, None
         finally:
-            cell_attempt.attempt_enter_cell_from_position = real
+            goal_attempt.attempt_enter_cell_from_position = real
         if r is None:      # Ctrl+C: the log is in the mission folder
             logs = sorted(glob.glob(os.path.join(RUN_DIR, "fake_mission_*", "MissionLogs",
                                                  "*", "mission_log.txt")), key=os.path.getmtime)
