@@ -6,7 +6,9 @@ strips STRIP_M apart, parallel to the robot's heading at power-on, walked back a
 starting from the side of the area nearest to the robot, one point every STEP_M along each strip.
 The next goal is the first point, in that order, whose surroundings (a disc of half a strip
 around it) are still not seen for SEEN_FRACTION: a point whose area the robot has already seen
-while walking is skipped, so the goal never goes to a place with nothing left to see. The goal is
+while walking is skipped, so the goal never goes to a place with nothing left to see. The same
+test holds while the robot walks to the goal (goal_area, cells.goal_seen_fraction): as soon as
+the disc is seen the goal is left and the next one prepared, as a cell seen is with the cells. The goal is
 the graph node nearest to the point within SNAP_M that the robot can reach (a point inside an
 obstacle moves to the free node beside it); with none the point is left for now and tried again
 at the next choice.
@@ -21,7 +23,7 @@ frontier.FRONTIER_END_SEEN.
 """
 import numpy as np
 
-from spot_explorer.mission import attempt_common, cell_rules, frontier
+from spot_explorer.mission import attempt_common, cell_rules, cells, frontier
 from spot_explorer.perception import geometry
 from spot_explorer.planning import edge_evaluation, roadmap
 from spot_explorer.records import MISSION_STATS
@@ -69,16 +71,9 @@ def serpentine_points(env, strip_m=STRIP_M, step_m=STEP_M):
     return pts
 
 
-def seen_fraction(global_map, x, y, radius, step=0.1):
-    """Share of the disc of `radius` around (x, y) already observed in the global map (free or
-    occupied); 0 without a map."""
-    if global_map is None:
-        return 0.0
-    u = np.arange(-radius + step / 2.0, radius, step)
-    U, V = np.meshgrid(u, u)
-    inside = U ** 2 + V ** 2 <= radius ** 2
-    xs, ys = x + U[inside], y + V[inside]
-    return float(np.mean(global_map.known_many(xs, ys)))
+def seen_fraction(global_map, x, y, radius):
+    """Share of the disc of `radius` around (x, y) already observed (cells.disc_seen_fraction)."""
+    return cells.disc_seen_fraction(global_map, x, y, radius)
 
 
 class SerpentineRules:
@@ -90,6 +85,13 @@ class SerpentineRules:
         self.first = 0                     # points before this are seen: never looked at again
         self.refused = []                  # (x, y) of the goals that failed
         self.last = None
+        self.areas = {}                    # (x, y) of a goal node, rounded to the cm -> its point's disc
+
+    def goal_area(self, x, y):
+        """(x, y, radius) of the disc whose seen share chose the goal at (x, y) (its serpentine
+        point and half a strip), None for a goal not chosen here: the same test decides, while
+        walking, that the goal has nothing left to see (cells.goal_seen_fraction)."""
+        return self.areas.get((round(float(x), 2), round(float(y), 2)))
 
     def refuse(self, x, y):
         self.refused.append((float(x), float(y)))
@@ -141,6 +143,7 @@ class SerpentineRules:
             if (row, col) in excl:
                 continue
             env._forced_goal = (row, col, gx, gy)
+            self.areas[(round(gx, 2), round(gy, 2))] = (float(px), float(py), radius)
             self.last = (node, gx, gy, float(dist[node]), k)
             MISSION_STATS['serpentine_goals'] = MISSION_STATS.get('serpentine_goals', 0) + 1
             print(f"[SERPENTINE] Goal: point {k + 1} of {len(self.points)} ({px:.2f}, {py:.2f}), node {node} at "

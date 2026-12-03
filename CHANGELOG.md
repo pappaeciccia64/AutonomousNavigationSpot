@@ -8,6 +8,27 @@ Until 29-10-2026 the code was a flat set of Italian-named modules (`easy_walk.py
 
 ---
 
+## 2026-12-03 (one test for "goal already seen"; Isaac validation of 30-11 evening)
+
+- **One test for "the goal has nothing left to see"**, at the choice and while walking
+  (`cells.goal_seen_fraction`): the goal source says what its goal was chosen to see
+  (`SerpentineRules.goal_area`: the disc of the serpentine point, the same test that chose it);
+  without one it is the cell, as before. In cruise the goal is left and the next one prepared as
+  soon as that is seen for `CELL_SEEN_FRACTION` (90%). Before, only the cells had it: with the
+  serpentine the robot walked up to every point (Isaac 03-12 11:24: 0 goals left because seen,
+  against 1125 "cell seen" lines with the cells). The frontier goals keep no area (a node next
+  to the unseen): for them the equivalent would be "no longer a frontier node", to decide.
+  Plan lines say "goal area seen", the hand-off "goal surroundings seen" with the serpentine.
+- Isaac 03-12 (boscaglia, 14 x 14 m, seed 177747119, density 5): `--length/--width` with cells
+  (11:15) gives the same mission as `--rows/--cols` at 18:02 (49/49, 7.2 min); serpentine 11:24
+  8.7 min (99% seen), frontier 11:38 7.9 min (75% seen at 3.7 min, then 4.2 min and two GraphNav
+  trips for the pockets left behind; the cruise/GraphNav decision of 30-11 holds: every GraphNav
+  said was made); serpentine with the one test (12:39): **7.0 min**, 99% seen, 40 goals left
+  because seen, no GraphNav, 24 s turning on the spot (34 at 11:24).
+- Seen at 12:40:17: the planning thread said GraphNav (way 8.7 m from the node ahead), the cruise
+  ended, the mission loop then chose from the robot (way under 8 m) and went on in cruise. Two
+  places measuring the way from two starts: with the plan point "planning from the node reached".
+
 ## 2026-11-30 late evening (the cells out, step 1: the mission area in metres)
 
 - **`--goals serpentine`** (`mission/serpentine.py`, step 2): the goals are points of a serpentine

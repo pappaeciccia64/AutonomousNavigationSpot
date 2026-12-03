@@ -372,8 +372,9 @@ class CruisePlanner:
         self._bundle_xy = None
         self._bundle_why = None          # (frontier reason, time) of the last bundle saved
         self.bundle_seq = 0              # added to the cycle number in the bundle names
-        # (env, row, col) of the target cell: every plan says how much of it the global map
-        # has seen ('cell_seen', see cells.cell_seen_fraction). None = not computed.
+        # (env, row, col) of the target cell: every plan says how much the global map has seen
+        # of what the goal is for ('cell_seen', see cells.goal_seen_fraction: the cell, or the
+        # area the goal source gave the goal). None = not computed.
         self.seen_cell = None
         # The next cell is prepared here, in the planning thread (see attempt_cruise):
         # the main thread sets switch_job (a callable job(planner, scan, robot) -> dict), the
@@ -621,7 +622,8 @@ class CruisePlanner:
         self._diag_heading(robot, confirmed, backward, remainder, prev_id, next_id, from_robot)  # ADD 26-11: diagnostic
         self._save_bundle(scan, snap, robot, polyline, remainder, next_id, frontier, advance, confirmed)
         terrain = self._terrain(confirmed, remainder)
-        cell_seen = (cells.cell_seen_fraction(self.seen_cell[0], self.global_map, *self.seen_cell[1:])
+        cell_seen = (cells.goal_seen_fraction(self.seen_cell[0], self.global_map, *self.seen_cell[1:],
+                                              goal_xy=self.prm.get_node_position(self.goal_id))
                      if self.seen_cell is not None and self.global_map is not None else None)
         ph['other'] = time.perf_counter() - t
         for k, v in ph.items():

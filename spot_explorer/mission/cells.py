@@ -409,6 +409,32 @@ def cell_border_distance(env, row, col, x, y):
 POINT_GOAL_MODES = ('frontier', 'serpentine')
 
 
+def disc_seen_fraction(global_map, x, y, radius, step=0.1):
+    """Share of the disc of `radius` around (x, y) already observed in the global map (free or
+    occupied); 0 without a map."""
+    if global_map is None:
+        return 0.0
+    u = np.arange(-radius + step / 2.0, radius, step)
+    U, V = np.meshgrid(u, u)
+    inside = U ** 2 + V ** 2 <= radius ** 2
+    return float(np.mean(global_map.known_many(x + U[inside], y + V[inside])))
+
+
+def goal_seen_fraction(env, global_map, row, col, goal_xy=None):
+    """Share already seen of what the goal at goal_xy (in cell row, col) was chosen to see: one
+    test for the choice and for the walk towards it (attempt_cruise._handoff_why: the goal is
+    left, the next one prepared, as soon as this reaches attempt_common.CELL_SEEN_FRACTION).
+    The goal source says it (env._cell_rules.goal_area(x, y) -> (x, y, radius) of a disc, as
+    the serpentine points); without one it is the cell (cell_seen_fraction). None if neither
+    applies (the frontier goals: a node next to the unseen, no area of its own)."""
+    rules = getattr(env, '_cell_rules', None)
+    if goal_xy is not None and hasattr(rules, 'goal_area'):
+        area = rules.goal_area(float(goal_xy[0]), float(goal_xy[1]))
+        if area is not None:
+            return disc_seen_fraction(global_map, *area)
+    return cell_seen_fraction(env, global_map, row, col)
+
+
 def cell_seen_fraction(env, global_map, row, col, step=0.05):
     """Share of cell (row, col) already observed in the global map (free or occupied,
     GlobalGrid.is_known), on a lattice of `step` in the rotated grid frame. None if the cell

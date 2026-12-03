@@ -831,8 +831,8 @@ class CruiseSteps:
     def _handoff_why(self, plan, rx, ry, ahead):
         """(why, where): why the cell is done and the next one can be prepared while walking,
         None if not yet; where = "in the cell, " if the robot is inside the target cell.
-        The cell seen enough (CELL_SEEN_FRACTION of it in the global map), wherever the robot
-        is; or the goal confirmed and within CRUISE_HANDOFF_M; or the frontier stopping for an
+        The cell seen enough (CELL_SEEN_FRACTION of it in the global map; with the serpentine
+        the disc of the goal's point, cells.goal_seen_fraction), wherever the robot is; or the goal confirmed and within CRUISE_HANDOFF_M; or the frontier stopping for an
         obstacle (roughness, slope) with the goal within GOAL_REACHED_TOLERANCE_M along the
         path, the arrival accepted with the robot standing too."""
         to_go = (sum(float(np.hypot(b[0] - a[0], b[1] - a[1]))
@@ -841,7 +841,8 @@ class CruiseSteps:
         seen = plan.get('cell_seen')
         if seen is not None and seen >= attempt_common.CELL_SEEN_FRACTION:
             MISSION_STATS['cruise_seen_handoffs'] = MISSION_STATS.get('cruise_seen_handoffs', 0) + 1
-            return (f"cell seen {100 * seen:.0f}% (threshold {100 * attempt_common.CELL_SEEN_FRACTION:.0f}%), "
+            what = "goal surroundings" if getattr(self.env, 'goal_mode', 'cells') in POINT_GOAL_MODES else "cell"
+            return (f"{what} seen {100 * seen:.0f}% (threshold {100 * attempt_common.CELL_SEEN_FRACTION:.0f}%), "
                     f"{to_go:.2f} m from the goal"), ""
         # The arrival is the distance from the goal, inside the target cell or not: a goal on
         # the cell border with an obstacle just beyond it leaves the robot outside the cell for
@@ -997,7 +998,7 @@ class CruiseSteps:
               # how long the plan waited before the main thread read it
               + (f", read after {1000 * (time.time() - plan['time']):.0f} ms" if plan.get('time') else "")
               + f", robot at {100 * r['deviation']:.0f} cm from the line"
-              + (f", cell seen {100 * plan['cell_seen']:.0f}%" if plan.get('cell_seen') is not None else "")
+              + (f", goal area seen {100 * plan['cell_seen']:.0f}%" if plan.get('cell_seen') is not None else "")
               # The terrain the gait is chosen from (first GAIT_LOOKAHEAD_M of the confirmed
               # stretch): worst slope (90th percentile of the plane, along or across) and
               # roughness -- to compare with the ground under the feet (gpe, trajectory.csv).
