@@ -23,7 +23,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.dirname(HERE), HERE]
 
 import numpy as np                                                   # noqa: E402
-from spot_explorer.mission import cell_rules, frontier, travel       # noqa: E402
+from spot_explorer.mission import frontier, travel       # noqa: E402
 from spot_explorer.planning import goal, roadmap                     # noqa: E402
 
 FAILS = []
@@ -125,7 +125,7 @@ def travel_rule():
     print("\n== Cruise or GraphNav: one decision (travel.graphnav_waypoint) ==")
 
     def choice(length, goal):
-        return cell_rules.Choice(0, 0, 0, length, None, None, 1, goal)
+        return travel.Choice(0, 0, 0, length, None, None, 1, goal)
 
     wps = [dict(name='wp_0', x=0.0, y=0.0), dict(name='wp_7', x=9.0, y=0.0), dict(name='wp_98', x=3.0, y=4.0)]
     near = travel.GRAPHNAV_MIN_WAY_M - 0.5

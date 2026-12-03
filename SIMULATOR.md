@@ -5,7 +5,7 @@ brought onto this code on 26-11: **`sim/README_SIM.md`** says how to start it. I
 
     python3 sim/kinematic_server.py --world sim/worlds/boxes.json     # no physics, any computer
     sim/run_isaac.sh woods                                            # Isaac Sim
-    python3 run_mission.py --sim --rows 2 --cols 3 [--goals frontier]
+    python3 run_mission.py --sim --length 6 --width 4 [--goals frontier]
 
 `run_mission.py --sim` runs the unchanged mission against a simulated Spot
 (`spot_explorer/sim/robot.py`: fake SDK clients, real SDK messages, talking to the simulator
@@ -52,10 +52,10 @@ published, main thread turn. The network
 latency of a simulator is not the robot's: the order of the gains counts, not the absolute
 numbers.
 
-**4. Where the goal comes from**: cells against frontier, the mission option
-`run_mission.py --sim --goals cells|frontier`, same scenes and
-seeds. Expected with Spot's 3.84 m grid: as good as the cells in the open, slower among walls
-(goals ~1 m apart). If the simulator can give a wider grid (a simulated lidar: more cells, the
+**4. Where the goal comes from**: serpentine against frontier, the mission option
+`run_mission.py --sim --goals serpentine|frontier`, same scenes and seeds (the cells were
+deleted on 03-12: CHANGELOG). Isaac 03-12, boscaglia 14 x 14 m: serpentine 7.0 min, frontier
+7.9 min (faster to 75% seen, then pockets left behind). If the simulator can give a wider grid (a simulated lidar: more cells, the
 code reads the size from the protos), run the frontier with it: there it should pull ahead.
 
 **5. Terrain and gait** on the slope and on a step of 10-20 cm: gait levels chosen

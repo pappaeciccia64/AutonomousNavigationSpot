@@ -59,8 +59,8 @@ python3 tools/sim_viewer.py                             # terminal 4: truth, LiD
 python3 tools/sim_sensor_viewer.py                      # cameras, depth, lidar, IMU (Isaac Sim)
 ```
 
-Where the goals come from: `--goals cells` (default) or `--goals frontier`, to compare the two
-(see the main README). Start small (`--rows 2 --cols 3`): the default grid is 16 x 14 m. Restart the simulator
+Where the goals come from: `--goals serpentine` (default) or `--goals frontier`, to compare the two
+(see the main README). Start small (`--length 6 --width 4`): the default area is 14 x 16 m. Restart the simulator
 before every mission, so the robot is back at the origin.
 
 ## Checks

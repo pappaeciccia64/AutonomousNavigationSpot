@@ -114,10 +114,6 @@ class PRM(EdgeEvaluation, EdgeStats):
         # (see mark_edge_blocked_soft and CellAttempt._scan_and_graph).
         self.needs_refresh = False
 
-        # Path search: nodes it may pass through (None = all; used to keep planning inside
-        # the cells already visited, see set_allowed_nodes).
-        self.allowed_nodes = None
-
         # Cost layer: what is learned during the mission does not remove edges from the graph,
         # it adds a cost (possibly infinite) that Dijkstra adds to the edge weight. Today it is used
         # for the edges of a trap, forbidden for the current attempt only (_ATTEMPT_MARK).
@@ -235,13 +231,6 @@ class PRM(EdgeEvaluation, EdgeStats):
         self.robot_node = node_id
         self.robot_node_ignore_m = float(ignore_map_within_m)
 
-    def set_allowed_nodes(self, node_ids=None):
-        """
-        Limit the path search to these nodes (None = no limit). Start and end are always
-        allowed. Used by mission_prm.restrict_planning_to_explored_cells.
-        """
-        self.allowed_nodes = None if node_ids is None else set(node_ids)
-
 
     def anchor_node(self, x: float, y: float, global_map=None, edge_safety_margin: float = 0.0,
                     ignore_near_m: float = 0.0, connected_first: bool = False) -> Optional[int]:
@@ -356,7 +345,7 @@ class PRM(EdgeEvaluation, EdgeStats):
                             margin: float = 0.0,
                             ignore_penalties: bool = False) -> Optional[List[int]]:
         """
-        Shortest path between two nodes (Dijkstra), inside allowed_nodes. None if there is none:
+        Shortest path between two nodes (Dijkstra). None if there is none:
         however long the way round, a path that exists is returned (whether a goal is worth
         it is for the goal choice to say).
 
@@ -368,34 +357,25 @@ class PRM(EdgeEvaluation, EdgeStats):
         """
         if start_idx not in self.nodes or goal_idx not in self.nodes:
             return None
-        allowed = self.allowed_nodes
-        _ , parents, end = self.costs_from(
-            start_idx, allowed=None if allowed is None else (lambda v: v in allowed or v == goal_idx),
-            stop=lambda u: u == goal_idx, ignore_penalties=ignore_penalties,
-            heuristic=None, route=True)
-        if end is None:
-            new_path = None
-        else:
-            new_path = self.path_to(parents,end)
+        _dist, parents, end = self.costs_from(start_idx, stop=lambda u: u == goal_idx,
+                                              ignore_penalties=ignore_penalties, route=True)
+        new_path = None if end is None else self.path_to(parents, end)
         if current_path_ids is None or margin <= 0.0:
             return new_path
         return self._stable_plan(current_path_ids, new_path, margin)
 
-    def costs_from(self, start_idx, allowed=None, stop=None, ignore_penalties=False, heuristic=None, route=False):
+    def costs_from(self, start_idx, stop=None, ignore_penalties=False, route=False):
         """
         The search on the graph (Dijkstra) from start_idx, on the edges of finite cost: geometric
-        weight + cost layer (effective_weight; ignore_penalties: the weight only). allowed(v):
-        may node v be entered (None: every node). stop(u): the search ends at the first node
+        weight + cost layer (effective_weight; ignore_penalties: the weight only). stop(u): the
+        search ends at the first node
         settled for which it is true. Returns (dist, parents, the node it stopped at or None):
         dist has every node reached (settled or not), parents the way back.
-        Used by the path (find_path_dijkstra), by reachable_count and by the cell rules.
-        heuristic(v): a lower bound of the cost from v to the target (A*); the queue is ordered
-        by cost + heuristic, dist stays the real cost. route: add the distance
-        added by _route_cost (the path search only).
+        Used by the path (find_path_dijkstra), by reachable_count and by the goal sources.
+        route: add the distance added by _route_cost (the path search and the goal choice).
         """
         dist, parents = {start_idx: 0.0}, {start_idx: None}
-        h = heuristic if heuristic is not None else (lambda _v: 0.0)
-        pq, done = [(h(start_idx), start_idx)], set()
+        pq, done = [(0.0, start_idx)], set()
         while pq:
             _f, u = heapq.heappop(pq)
             if u in done:
@@ -405,7 +385,7 @@ class PRM(EdgeEvaluation, EdgeStats):
             if stop is not None and stop(u):
                 return dist, parents, u
             for v, weight in self.edges.get(u, []):
-                if v in done or (allowed is not None and not allowed(v)):
+                if v in done:
                     continue
                 # Cost = geometric + cost layer: an impassable edge or node has infinite
                 # penalty and the search does not cross it.
@@ -415,7 +395,7 @@ class PRM(EdgeEvaluation, EdgeStats):
                 nd = d + w
                 if nd < dist.get(v, float('inf')):
                     dist[v], parents[v] = nd, u
-                    heapq.heappush(pq, (nd + h(v), v))
+                    heapq.heappush(pq, (nd, v))
         return dist, parents, None
 
     @staticmethod
@@ -427,49 +407,20 @@ class PRM(EdgeEvaluation, EdgeStats):
             node = parents[node]
         return path[::-1]
 
-    def why_no_path(self, start_idx, goal_idx):
-        """Why find_path_dijkstra(start_idx, goal_idx) is None, for the log: the path exists only
-        through nodes outside allowed_nodes (cells not explored, mission_prm.planning_cells),
-        or the graph is really split (every connecting edge out: occupancy, slope, live scan,
-        blocked)."""
-        if start_idx not in self.nodes or goal_idx not in self.nodes:
-            return "a node does not exist"
-        if self.allowed_nodes is not None:
-            allowed, self.allowed_nodes = self.allowed_nodes, None
-            try:
-                free = self.find_path_dijkstra(start_idx, goal_idx)
-            finally:
-                self.allowed_nodes = allowed
-            if free is not None:
-                xy = np.array([self.nodes[i] for i in free], dtype=np.float64)
-                length = float(np.sum(np.hypot(np.diff(xy[:, 0]), np.diff(xy[:, 1]))))
-                return f"a path exists only through cells not explored ({len(free) - 1} edges, {length:.1f} m)"
-        return ("the graph is split between the two: every connecting edge is out (occupancy, slope, "
-                "live scan or blocked)")
-
-
     def reachable_from(self, start_idx, global_map=None, edge_safety_margin=0.0):
         """
         reachable(x, y) -> bool: has the node (x, y) is attached to (anchor_node) a path from
-        start_idx, as find_path_dijkstra(start_idx, node) would answer -- inside allowed_nodes --
-        with one search for all the points asked (the goal choice asks
-        dozens of points of a cell; with no reachable point, every one cost a whole Dijkstra).
-        The path to a node from a search run to the end is the one a search stopped at that
-        node finds. A node outside allowed_nodes (the goal is always allowed) gets its own search.
+        start_idx, as find_path_dijkstra(start_idx, node) would answer, with one search for all
+        the points asked. The path to a node from a search run to the end is the one a search
+        stopped at that node finds.
         """
-        allowed = self.allowed_nodes
         if start_idx not in self.nodes:
             return lambda px, py: False
-        _dist, parents, _end = self.costs_from(
-            start_idx, allowed=None if allowed is None else (lambda v: v in allowed))
+        _dist, parents, _end = self.costs_from(start_idx)
 
         def reachable(px, py):
             nid = self.anchor_node(px, py, global_map, edge_safety_margin)
-            if nid is None:
-                return False
-            if allowed is not None and nid not in allowed and nid != start_idx:
-                return self.find_path_dijkstra(start_idx, nid) is not None
-            return nid in parents
+            return nid is not None and nid in parents
         return reachable
 
 
@@ -490,17 +441,17 @@ class PRM(EdgeEvaluation, EdgeStats):
     def reachable_count(self, start_idx: int, limit: int) -> int:
         """
         How many nodes are reachable from start_idx with the same rules as find_path_dijkstra
-        (edges with finite cost, inside allowed_nodes), stopping at `limit`. Used to understand,
+        (edges with finite cost), stopping at `limit`. Used to understand,
         when a goal no longer has a path, whether the goal or the robot is isolated.
         """
         if start_idx not in self.nodes:
             return 0
-        allowed, settled = self.allowed_nodes, [0]
+        settled = [0]
 
         def enough(_u):
             settled[0] += 1
             return settled[0] >= limit
-        self.costs_from(start_idx, allowed=None if allowed is None else (lambda v: v in allowed), stop=enough)
+        self.costs_from(start_idx, stop=enough)
         return min(settled[0], limit)
 
 

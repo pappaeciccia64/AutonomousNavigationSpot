@@ -73,7 +73,6 @@ METHODS = [
     ("spot_explorer.planning.edge_evaluation", "EdgeEvaluation", "_sync_global_slope_cache"),
     ("spot_explorer.planning.edge_evaluation", "EdgeEvaluation", "_traversed_edge_ok"),
     ("spot_explorer.planning.roadmap", "PRM", "anchor_node"),
-    ("spot_explorer.planning.roadmap", "PRM", "set_allowed_nodes"),
     ("spot_explorer.planning.edge_evaluation", "EdgeEvaluation", "update_local_grid_data"),
     ("spot_explorer.planning.roadmap", "PRM", "compute_path_cost"),
     ("spot_explorer.planning.safe_frontier", "ArcVerificationTracker", "update_path"),

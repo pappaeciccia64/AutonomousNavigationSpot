@@ -105,8 +105,6 @@ def replay_goals(name):
                 tr.mission_prm.rebuild_prm_edges(prm, gm)
                 if node_cells is None:
                     node_cells = tr.mission_prm.node_cells(prm, env)
-                cells = set(done_cells) | {(rr, cc)} | {tuple(int(v) for v in env.get_cell_from_world(rx, ry))}
-                prm.set_allowed_nodes([n for n, c in node_cells.items() if c in cells])
                 robot_node = prm.anchor_node(rx, ry, gm, geometry.PRM_EDGE_SAFETY_MARGIN_M,
                                              ignore_near_m=prm_graph_ignore())
                 prm.set_robot_node(robot_node, 0.0)
@@ -123,7 +121,6 @@ def replay_goals(name):
                            old=dict(xy=(mx, my), reach=reach(mx, my), od=[]),
                            new=dict(xy=None if nx_ is None else (float(nx_), float(ny_)),
                                     reach=(nx_ is not None and reach(nx_, ny_)), od=[]))
-                prm.set_allowed_nodes(None)
             attempts.append(cur)
             done_cells.append((rr, cc))
         for k in ('old', 'new'):

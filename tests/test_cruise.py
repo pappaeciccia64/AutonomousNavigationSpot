@@ -319,12 +319,12 @@ def main():
     # robot is (06-11): open field, two cells in a row. The cells
     # here are 5 m and the scan window 3.84 m: before arriving the robot sees ~55% of the cell,
     # so the threshold is 50% here (90% in the mission, cells of 2 m).
-    fake_seen, frac0 = cells.cell_seen_fraction, attempt_common.CELL_SEEN_FRACTION
-    cells.cell_seen_fraction, attempt_common.CELL_SEEN_FRACTION = e2e.REAL_CELL_SEEN_FRACTION, 0.50
+    fake_seen, frac0 = cells.goal_seen_fraction, attempt_common.GOAL_SEEN_FRACTION
+    cells.goal_seen_fraction, attempt_common.GOAL_SEEN_FRACTION = e2e.REAL_GOAL_SEEN_FRACTION, 0.50
     try:
         r = run("open field, two cells: the cell is done when seen", [], (2.0, 2.0, 0.785), [(0, 1), (1, 1)])
     finally:
-        cells.cell_seen_fraction, attempt_common.CELL_SEEN_FRACTION = fake_seen, frac0
+        cells.goal_seen_fraction, attempt_common.GOAL_SEEN_FRACTION = fake_seen, frac0
     seen_ends = [e for e in r['ends'] if e.startswith('cell seen')]
     check(r['oks'] == [True, True], f"two cells done ({r['oks']})")
     check(len(seen_ends) >= 1, f"hand-off because the cell is seen ({r['ends']})")

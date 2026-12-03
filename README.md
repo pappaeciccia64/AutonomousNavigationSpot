@@ -45,7 +45,7 @@ python3 run_mission.py --start centre              # the robot in the middle of 
 python3 run_mission.py --start bottom-left         # grid ahead and to the RIGHT of the robot
 python3 run_mission.py --start 3,2                 # any cell (row,column)
 ```
-The visiting order (`--order`, `config.MISSION_VISIT_ORDER`) is `auto`: a serpentine from the robot's corner, or rings around the start if the robot is not in a corner; `serpentine` or `rings` can be forced. The `[CONFIG] Start` and `[CONFIG] Visiting order` lines of the log give the cell, how far the grid goes ahead, behind, left and right, and the first cells in order. An invalid start (cell outside the grid, unknown name): the mission does not start.
+The goals come from `--goals serpentine` (default: the points of a serpentine over the area, from the side nearest to the robot) or `--goals frontier`. The `[CONFIG] Start` line of the log gives the cell, how far the grid goes ahead, behind, left and right. An invalid start (cell outside the grid, unknown name): the mission does not start.
 
 In a simulator (Isaac Sim, or a kinematic one without physics): `run_mission.py --sim`, see `sim/README_SIM.md` and `SIMULATOR.md`.
 

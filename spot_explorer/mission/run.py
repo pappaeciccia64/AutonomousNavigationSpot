@@ -113,8 +113,7 @@ def _mission_folders():
 
 
 # Where the goals come from (--goals, config.MISSION_GOALS): the mission class of each mode.
-GOAL_MODES = {'cells': exploration.Mission, 'frontier': frontier.FrontierMission,
-              'serpentine': serpentine.SerpentineMission}
+GOAL_MODES = {'serpentine': serpentine.SerpentineMission, 'frontier': frontier.FrontierMission}
 
 
 def _grid_size(options, verbose=True):
@@ -407,12 +406,9 @@ def _parse_args(argv=None):
     p.add_argument('--start', default=None,
                    help=f"starting cell of the robot in the grid: {', '.join(cells.START_POSITIONS)}, "
                         f"or 'row,column' (default {P.MISSION_START_POSITION})")
-    p.add_argument('--order', choices=cells.VISIT_ORDERS, default=None,
-                   help=f"visiting order of the cells (default {P.MISSION_VISIT_ORDER})")
     p.add_argument('--goals', choices=tuple(GOAL_MODES), default=None,
-                   help=f"where the goals come from: the next cell of the visit, the cheapest "
-                        f"frontier node, or the points of a serpentine over the area with something "
-                        f"left to see (default {P.MISSION_GOALS})")
+                   help=f"where the goals come from: the points of a serpentine over the area with "
+                        f"something left to see, or the cheapest frontier node (default {P.MISSION_GOALS})")
     p.add_argument('--frontier-beyond', type=float, default=None, metavar='M',  # ADD 26-11
                    help="with --goals frontier: the goal up to M m beyond the frontier node, into the "
                         f"unseen (default {frontier.FRONTIER_BEYOND_M:g} = the frontier node itself; tried: 1.0)")
@@ -498,8 +494,6 @@ def main():
     options.grid_cell = args.cell
     options.length_m, options.width_m = args.length, args.width
     options.start_position = args.start
-    if args.order is not None:
-        P.MISSION_VISIT_ORDER = args.order
     if args.goals is not None:
         P.MISSION_GOALS = args.goals
     if args.frontier_beyond is not None:  # ADD 26-11
@@ -510,13 +504,10 @@ def main():
         if args.plan_period <= 0:
             sys.exit("--plan-period must be more than 0")
         planning_cycle.PLAN_PERIOD_S = args.plan_period
-    # Start and order are checked here, before connecting to the robot.
+    # The start is checked here, before connecting to the robot.
     _rows, _cols, _cell, _src = _grid_size(options, verbose=False)
     try:
         _start_cell(options, _rows, _cols)
-        if P.MISSION_VISIT_ORDER not in cells.VISIT_ORDERS:
-            raise ValueError(f"MISSION_VISIT_ORDER {P.MISSION_VISIT_ORDER!r} unknown: one of "
-                             f"{cells.VISIT_ORDERS}")
     except ValueError as e:
         ML.run_config_grid_not_valid(e, _rows, _cols, _src)
         sys.exit(2)

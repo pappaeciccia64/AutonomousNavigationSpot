@@ -1125,7 +1125,8 @@ def attempt_scan_no_path_to_goal(self):
     if enabled('NO PATH'):
         print(
             f"[NO PATH] No path in the graph from node {self.robot_node_id} to the goal node "
-            f"{self.goal_id}: {self.prm_graph.why_no_path(self.robot_node_id, self.goal_id)}.")
+            f"{self.goal_id}: the graph is split between the two (every connecting edge out: occupancy, "
+            f"slope, live scan or blocked).")
 
 
 # =========================================================================================
@@ -1179,30 +1180,6 @@ def cell_attempt_no_start_from_thread(self, why):
         from spot_explorer.mission import attempt_cruise
         print(f"[ATTEMPT] Cell ({self.target_row},{self.target_col}): no start from the planning thread "
               f"after {attempt_cruise.START_TRIES} tries ({why}): a failure of the cell, retried later.")
-
-
-def cell_attempt_cell_already_seen(self, frac):
-    if enabled('SEEN'):
-        from spot_explorer.mission import attempt_common
-        print(f"[SEEN] Cell ({self.target_row},{self.target_col}): {100 * frac:.0f}% of it already in the "
-              f"global map (threshold {100 * attempt_common.CELL_SEEN_FRACTION:.0f}%): explored without entering it.")
-
-
-# =========================================================================================
-# mission/cell_rules.py 
-# =========================================================================================
-
-def cell_rules_cell_blocked_candidates_inside(r, c):
-    if enabled('CELL RULES'):
-        print(f"[CELL RULES] Cell ({r},{c}) blocked: every candidate point is inside "
-              f"an obstacle seen in the global map.")
-
-
-def cell_rules_cell_failed(choice, why, n, MAX_FAILURES):
-    if enabled('CELL RULES'):
-        print(f"[CELL RULES] Cell ({choice.row},{choice.col}) failed ({why}), {choice.describe_entry()}"
-              + f": {n} failure{'s' if n > 1 else ''}"
-              + (f", set aside until a way enters it elsewhere." if n >= MAX_FAILURES else "."))
 
 
 # =========================================================================================
@@ -1275,24 +1252,6 @@ def cells_line_2():
 # =========================================================================================
 
 
-def exploration_battery_end_exploration_low_battery(left):
-    if enabled('BATTERY'):
-        print(f"[BATTERY] End of exploration for low battery: {len(left)} cells not done.")
-
-
-def exploration_end_cell_reachable_start_attempts(attempts):
-    if enabled('END'):
-        print(f"[END] No cell reachable from the start: {attempts} attempts on the neighbouring "
-              f"cells, no way in the graph (obstacles all around: see the [CELL RULES] lines). "
-              f"Move the robot onto free terrain and try again.")
-
-
-def exploration_end_exploration_finished_cells_closed(left, groups):
-    if enabled('END'):
-        print(f"[END] Exploration finished with {len(left)} cells not done: "
-              + "; ".join(f"{k} {', '.join(f'({r},{c})' for r, c in v)}" for k, v in groups.items()) + ".")
-
-
 def exploration_progress_end_exploration_cells_closed(closed, total, pct, visited, blocked, area_txt, time_txt, bat_txt, final):
     if enabled('PROGRESS'):
         print(f"[PROGRESS] {'End of exploration: ' if final else ''}{closed}/{total} cells closed "
@@ -1320,40 +1279,10 @@ def exploration_final_scan_done_last_scan_global():
         print("[FINAL SCAN] Done: the last scan is in the global maps.")
 
 
-def exploration_visiting_order(env, self):
-    if enabled('CONFIG'):
-        from spot_explorer import config as P
-        print(f"[CONFIG] Visiting order: {env.visit_order_name(P.MISSION_VISIT_ORDER)} "
-              f"(from {P.MISSION_VISIT_ORDER}), first cells "
-              + " ".join(f"({r},{c})" for r, c in self.path[:8])
-              + (" ..." if len(self.path) > 8 else ""))
-
-
 def exploration_visited_seen_from_outside(row, col, border):
     if enabled('VISITED'):
         print(f"[VISITED] Cell ({row},{col}) seen from {-border:.1f} m outside: no GraphNav "
               f"waypoint of its own.")
-
-
-def exploration_cell_rules_next(choice):
-    if enabled('CELL RULES'):
-        print(f"[CELL RULES] Next: {choice.describe()}.")
-
-
-def exploration_cell_unreachable_now(choice):
-    if enabled('CELL RULES'):
-        print(f"[CELL RULES] Cell ({choice.row},{choice.col}) unreachable now (no goal with a "
-              f"path): not a failure, skipped at the next choice.")
-
-
-def exploration_cell_already_seen(r, c, frac, here, dist):
-    if enabled('SEEN'):
-        from spot_explorer.mission import attempt_common
-        print(f"[SEEN] Cell ({r},{c}): {100 * frac:.0f}% of it already in the global map "
-              f"(threshold {100 * attempt_common.CELL_SEEN_FRACTION:.0f}%) before moving there: "
-              f"explored without going, "
-              + ("the robot is in it: its GraphNav waypoint here." if here else
-                 f"centre {dist:.1f} m from the robot: no GraphNav waypoint of its own."))
 
 
 def exploration_coverage(final, area, parts):
@@ -1398,17 +1327,6 @@ def frontier_end_exploration(tag, stat, why_end):
 def frontier_first_scan(tag, row, col):
     if enabled(tag):
         print(f"[{tag}] First scan: attempt on the cell of the robot ({row},{col}), goal on the robot.")
-
-
-# =========================================================================================
-# mission/mission_prm.py 
-# =========================================================================================
-
-def mission_prm_plan_paths_allowed_only_cells(cells, allowed, prm):
-    if enabled('PLAN'):
-        print(f"[PLAN] Paths allowed only in cells {sorted(cells)}: {len(allowed)} nodes out of "
-              f"{len(prm.nodes)}. If a non-visited cell must be crossed, I give up this "
-              f"side and move to another cell.")
 
 
 # =========================================================================================

@@ -1,7 +1,6 @@
 """One attempt to enter a cell: CellAttempt, the cruise towards a goal in the cell."""
 from spot_explorer.robot import motion
 from spot_explorer.perception import geometry
-from spot_explorer.mission import cells
 from spot_explorer.robot import connection
 
 from spot_explorer.records import HANDOFF, MISSION_STATS
@@ -69,7 +68,6 @@ class CellAttempt(ScanSteps, CruiseSteps):
     def run(self):
         """True if the robot ends up inside the cell (or accepted just outside, see _finish)."""
         self._handoff = False
-        self._seen_only = False
         HANDOFF.mark("choice of the next cell")
         HANDOFF.start("attempt start (robot standing) -> first command", restart=False)
         try:
@@ -135,7 +133,7 @@ class CellAttempt(ScanSteps, CruiseSteps):
             if started is FAILED:
                 return False
             if started is STOP:
-                return True if self._seen_only else self._finish()
+                return self._finish()
             if started is None and not self.path_waypoints:
                 # Not "unreachable now": that is a fact of the graph, this may be a slow or
                 # stuck computer. A failure of the cell (retried later, set aside after
@@ -173,26 +171,6 @@ class CellAttempt(ScanSteps, CruiseSteps):
                                                  mobility_kwargs=self.mobility_kwargs)
         self._ensure_global_maps()
         self.path_waypoints = []
-
-    def _cell_already_seen(self):
-        """
-        The cell counts as explored without entering it when at least
-        attempt_common.CELL_SEEN_FRACTION of it is already in the global map (seen free or obstacle, after the
-        first scan of this attempt). The robot stays where it is (still walking after a
-        hand-off: like an attempt that ends before its loop) and the mission marks the cell
-        visited, its GraphNav waypoint where the robot is. A cell seen from outside does not need
-        to be entered, and entering it (often towards a goal against furniture) costs back-offs,
-        refused rotations and returns with GraphNav.
-        """
-        if self.global_map is None:
-            return False
-        frac = cells.cell_seen_fraction(self.env, self.global_map, self.target_row, self.target_col)
-        if frac is None or frac < attempt_common.CELL_SEEN_FRACTION:
-            return False
-        ML.cell_attempt_cell_already_seen(self, frac)
-        MISSION_STATS['cells_seen_only'] = MISSION_STATS.get('cells_seen_only', 0) + 1
-        self._seen_only = True
-        return True
 
     def _reset_counters(self):
         """Counters and memories of the attempt, before the first command."""

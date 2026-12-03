@@ -1,4 +1,5 @@
-"""The mission cell by cell: Mission, choice of the cell to attempt, trips with GraphNav."""
+"""What every mission shares, whatever the goal source: the attempt, the GraphNav trips, coverage and
+progress, the final scan (Mission; the loops are frontier.FrontierMission and its subclasses)."""
 import os
 import time
 import numpy as np
@@ -16,13 +17,12 @@ from spot_explorer.robot.errors import optional
 from spot_explorer import config as P
 from spot_explorer.records import HANDOFF, MISSION_STATS, append_csv, visualize_grid_with_candidates
 from spot_explorer.mission import attempt_common, cell_attempt
-from spot_explorer.mission import cell_rules
 from spot_explorer.mission import travel
 from spot_explorer import missionLog as ML
 
 
 # =========================================================================
-# The mission: the cell-by-cell loop, start-up and closure
+# The mission: what the goal sources share
 # =========================================================================
 
 
@@ -33,14 +33,10 @@ COVERAGE_STEP = 0.05
 COVERAGE_TARGET = 0.95
 
 class Mission:
-    """The mission cell by cell, after start-up (see run.py): explore() with the cell rules
-    (cell_rules): at every turn the cells already seen are closed, then the next cell is the
-    first in the visiting order with a near way (attempt from here, in cruise; the cruise goes
-    on into the next cells), otherwise the first with any way (GraphNav, then the attempt).
-
-    On low battery (see battery.py) exploration stops even with cells left: the saved state
-    tells what was left to explore.
-    """
+    """The pieces of the mission after start-up (see run.py) that every goal source uses: the
+    attempt on a goal (_go: cruise from here or GraphNav first, travel.graphnav_waypoint), the
+    goal visited, coverage and progress, the final scan. explore() is the goal source's
+    (frontier.FrontierMission and its subclasses)."""
 
     def __init__(self, robot_state_client, command_client, recordingInterface, local_grid,
                  global_grid, env, prm, sampler, verification_tracker, mission_folder,
@@ -56,8 +52,6 @@ class Mission:
         self.verification_tracker = verification_tracker
         self.mission_folder = mission_folder
         self.mobility_kwargs = mobility_kwargs
-        self.path = env.generate_visit_path(P.MISSION_VISIT_ORDER, start_cell=env.start_cell)
-        ML.exploration_visiting_order(env, self)
         self.visualization_counter = 0   # running number of the saved images
         # Progress (see _log_progress): start instant, closed cells at the start and
         # at the last printed line, points of the mission rectangle for the seen area.
@@ -103,70 +97,6 @@ class Mission:
         if t0 is not None:
             with optional("[COVERAGE] coverage line while walking"):
                 self._log_coverage(self._seen_area_pct(), (time.time() - t0) / 60.0)
-
-    def explore(self):
-        """
-        The cells with the general rules (see cell_rules): at every turn the cells already
-        seen are closed, then the next cell is the first in the visiting order with a way of
-        at most travel.GRAPHNAV_MIN_WAY_M in the graph of now, otherwise the first with any
-        way; how it is reached (cruise, or GraphNav first): _go.
-        A real failure counts against the cell with its entry; no candidate = the end.
-        """
-        rules = self.rules = cell_rules.CellRules(self.env, self.prm, self.path)
-        # For the next cell prepared in the cruise (see attempt_cruise).
-        self.env._cell_rules = rules
-        self.env._on_chained_visit = self._on_visited
-        self._t0 = time.time()
-        self._closed_at_start = self._cell_counts()[0]
-        while True:
-            self._log_progress()
-            if attempt_common.battery_return_due():
-                left = [(r, c) for r in range(self.env.rows) for c in range(self.env.cols)
-                        if self.env.map[r][c] == 0]
-                MISSION_STATS['battery_return_cells_left'] = len(left)
-                ML.exploration_battery_end_exploration_low_battery(left)
-                break
-            x, y, _, _ = connection.getPosition(self.robot_state_client)
-            robot_cell = tuple(int(v) for v in self.env.get_cell_from_world(x, y))
-            self._close_seen_cells(lambda: rules.open_cells(robot_cell))
-            HANDOFF.mark("progress and seen cells")
-            x, y, _, _ = connection.getPosition(self.robot_state_client)
-            choice = rules.choose((x, y), self.global_grid.global_occupancy_map, self.sampler,
-                                  waypoints=self.recordingInterface.get_all_manual_waypoints_with_cells())
-            if choice is None:
-                break
-            ML.exploration_cell_rules_next(choice)
-            MISSION_STATS['cell_choices_near' if choice.near else 'cell_choices_far'] = \
-                MISSION_STATS.get('cell_choices_near' if choice.near else 'cell_choices_far', 0) + 1
-            self.env._chain_choice = None
-            self.env._attempt_left_unreachable = False
-            self.env._attempt_fail_why = None
-            self.env._cells_left_unreachable = []
-            ok = self._go(choice)
-            # The cruise may have gone on into other cells (see attempt_cruise): the outcome
-            # is that of the last one.
-            choice = getattr(self.env, '_chain_choice', None) or choice
-            if ok == 'fall':
-                rules.record_failure(choice, "fall during the GraphNav move")
-                continue
-            x, y, _, _ = connection.getPosition(self.robot_state_client)
-            inside = tuple(int(v) for v in self.env.get_cell_from_world(x, y)) == (choice.row, choice.col)
-            if ok or inside:
-                # Failed but the robot is inside the cell anyway: it counts as visited.
-                self._on_visited(choice.row, choice.col, x, y)
-            elif attempt_common.battery_low():
-                continue
-            elif getattr(self.env, '_attempt_left_unreachable', False):
-                # No goal of the cell has a path any more (rule 3): not failed, skipped once.
-                rules.skip_once.add((choice.row, choice.col))
-                ML.exploration_cell_unreachable_now(choice)
-            else:
-                default = "attempt failed" if (choice.near or ok is not None) else "GraphNav did not get there"
-                rules.record_failure(choice, getattr(self.env, '_attempt_fail_why', None) or default)
-            rules.skip_once |= set(map(tuple, getattr(self.env, '_cells_left_unreachable', [])))
-        attempt_cruise.stop_if_moving(self.env, "end of the exploration")
-        rules.explain_end(self._attempt_count)
-        self._log_progress(final=True)
 
     def _go(self, choice):
         """The attempt on choice, in cruise from here or after GraphNav to a waypoint: the one
@@ -214,44 +144,6 @@ class Mission:
             ML.exploration_fall_got_up_after_move()
             return 'fall'
         return 'ok' if ok else 'fail'
-
-    def _close_seen_cells(self, candidates):
-        """Before moving towards a cell (GraphNav trip or attempt): the candidate cells
-        (candidates(): the open cells, in visiting order) already seen for at least
-        attempt_common.CELL_SEEN_FRACTION in the global map become visited where they are; the
-        cells they open are checked too (candidates() asked again after every one). The GraphNav
-        waypoint of a cell is made only if the robot is in it (or just outside,
-        ARRIVAL_OUTSIDE_CELL_M), as after an attempt; a cell seen from afar gets none. This
-        saves GraphNav trips towards cells already seen from where the robot stands. Returns
-        how many."""
-        gmap = self.global_grid.global_occupancy_map
-        if gmap is None:
-            return 0
-        x, y, _, _ = connection.getPosition(self.robot_state_client)
-        closed, changed = 0, True
-        while changed:
-            changed = False
-            for r, c in candidates():
-                r, c = int(r), int(c)
-                if self.env.map[r][c] != 0:
-                    continue
-                frac = cells.cell_seen_fraction(self.env, gmap, r, c)
-                if frac is None or frac < attempt_common.CELL_SEEN_FRACTION:
-                    continue
-                border = cells.cell_border_distance(self.env, r, c, x, y)
-                here = border is not None and -border <= P.ARRIVAL_OUTSIDE_CELL_M
-                center = self.env.get_world_position_from_cell(r, c)
-                dist = float(np.hypot(center[0] - x, center[1] - y))
-                ML.exploration_cell_already_seen(r, c, frac, here, dist)
-                if here:
-                    self._on_visited(r, c, x, y)
-                else:
-                    self.env.mark_cell_visited(r, c)
-                MISSION_STATS['cells_seen_before_moving'] = MISSION_STATS.get('cells_seen_before_moving', 0) + 1
-                closed += 1
-                changed = True
-                break
-        return closed
 
     def _cell_counts(self):
         """(closed, visited, blocked, total): closed = visited or blocked."""

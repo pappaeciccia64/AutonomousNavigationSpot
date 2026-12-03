@@ -2,7 +2,6 @@
 planning, reachability of a cell (see planning/mission_graph.py for the graph itself)."""
 
 from spot_explorer import config as P
-from spot_explorer.mission.cells import POINT_GOAL_MODES
 from spot_explorer.perception import geometry
 from spot_explorer.planning import roadmap
 from spot_explorer.planning.mission_graph import build_mission_graph
@@ -58,44 +57,6 @@ def node_cells(prm, env):
     return cache
 
 
-
-
-def planning_cells(env, target_row, target_col, from_xy):
-    """
-    The cells a path to (target_row, target_col) from from_xy may use: the visited ones, the
-    robot's, the goal's, and the cells next to both the robot's and the goal's
-    (8-neighbourhood): the way around an obstacle on the border between the two cells. Cells
-    never explored are not crossed: if the only way goes through one, the attempt fails and the
-    cell rules try the cell again later. None = every cell, always with the frontier goals
-    (env.goal_mode, mission/frontier.py), whose paths may cross any cell.
-    """
-    if getattr(env, 'goal_mode', 'cells') in POINT_GOAL_MODES:
-        return None
-    target = (int(target_row), int(target_col))
-    here = tuple(int(v) for v in env.get_cell_from_world(from_xy[0], from_xy[1]))
-    cells = {(r, c) for r in range(env.rows) for c in range(env.cols) if env.is_cell_visited(r, c)}
-    cells |= {target, here}
-
-    def around(rc):
-        return {(rc[0] + dr, rc[1] + dc) for dr in (-1, 0, 1) for dc in (-1, 0, 1)}
-    cells |= {rc for rc in around(target) & around(here)
-              if 0 <= rc[0] < env.rows and 0 <= rc[1] < env.cols}
-    return cells
-
-
-def restrict_planning_to_explored_cells(prm, env, target_row, target_col, robot_xy):
-    """
-    Limit the path search to the nodes of the visited cells, of the robot's cell and of the
-    goal cell (see planning_cells). To be called before every cell attempt: the visited cells
-    change from one attempt to the next.
-    """
-    cells = planning_cells(env, target_row, target_col, robot_xy)
-    if cells is None:
-        prm.set_allowed_nodes(None)
-        return
-    allowed = [nid for nid, cell in node_cells(prm, env).items() if cell in cells]
-    prm.set_allowed_nodes(allowed)
-    ML.mission_prm_plan_paths_allowed_only_cells(cells, allowed, prm)
 
 
 def rebuild_prm_edges(prm, global_map, incremental=True):

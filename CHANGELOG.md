@@ -8,6 +8,32 @@ Until 29-10-2026 the code was a flat set of Italian-named modules (`easy_walk.py
 
 ---
 
+## 2026-12-03 evening (the cells out, step A: the cell mode deleted)
+
+Decided 03-12: the cell mode is deleted, not moved to `varianti/` (git history keeps it:
+f11f35e); the serpentine is the default goal source, the frontier stays. Order changed from the
+plan of 30-11: the cell mode first, so the next step (the goal is a point) is made only for the
+two goal sources left.
+
+- **Gone**: `mission/cell_rules.py` (`Choice` moved to `travel.py`), the cell loop of
+  `exploration.Mission` (`explore`, `_close_seen_cells`), `--order` and
+  `config.MISSION_VISIT_ORDER`, `--goals cells`. `config.MISSION_GOALS = 'serpentine'`.
+- **Gone with it, dead for the point goals**: the paths limited to the explored cells
+  (`mission_prm.planning_cells`, `restrict_planning_to_explored_cells`, `PRM.allowed_nodes`,
+  `set_allowed_nodes`, `why_no_path`: the `[NO PATH]` line now only says the graph is split);
+  the "cell already seen" check at the attempt start; `cells.cell_seen_fraction` and
+  `POINT_GOAL_MODES`; the `heuristic` of `costs_from` (A* hook, unused). 11 more log
+  functions without callers.
+- `attempt_common.CELL_SEEN_FRACTION` -> `GOAL_SEEN_FRACTION` (what a goal was chosen to see);
+  `cells.goal_seen_fraction(env, map, goal_xy)`: the goal source's area, None for the frontier.
+- The frontier's route line: the cell centres in serpentine order from the robot's corner, as
+  with the default visiting order before.
+- Still there, for the next steps: the cells as containers of the goals (`env._forced_goal`,
+  `goal.find_best_point_in_cell`, the attempt "into a cell"), the grid (`--rows/--cols/--cell`),
+  waypoints by cell, viewers and summary by cell. The long tests (`test_mission`,
+  `test_e2e_loop`, `test_cruise`, `test_any_goal`, `test_replay`) are built on the cell mode:
+  to be adapted at the end of the cell removal. The fast tests pass.
+
 ## 2026-12-03 afternoon (Gian's missionLog.py brought here; code cleanup starts)
 
 - **All the log lines in `spot_explorer/missionLog.py`** (Gian, `gian-branch` d6a2eca of

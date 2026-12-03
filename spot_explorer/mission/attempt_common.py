@@ -7,10 +7,10 @@ CONTINUE = "continue"   # the cruise ended for an exception: a new cruise from h
 STOP = "stop"           # the attempt ends: the final position decides (CellAttempt._finish)
 FAILED = "failed"       # the attempt failed
 
-# A cell seen for at least this share in the global map (cells.cell_seen_fraction) counts as
-# explored: at the attempt start (CellAttempt._cell_already_seen), in cruise (attempt_cruise),
-# before moving (exploration.Mission._close_seen_cells).
-CELL_SEEN_FRACTION = 0.90
+# What a goal was chosen to see (cells.goal_seen_fraction), seen for at least this share in the
+# global map: nothing left to see there. The serpentine skips such a point at the choice, the
+# cruise leaves such a goal while walking (attempt_cruise._handoff_why).
+GOAL_SEEN_FRACTION = 0.90
 
 
 def battery_return_due(where=None):

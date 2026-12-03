@@ -35,21 +35,13 @@ MISSION_CELL_SIZE_M = 2.0
 # of rows or columns the centre is n//2. From the command line: --start.
 MISSION_START_POSITION = 'bottom-right'
 
-# Order in which the cells are visited:
-#   'serpentine' rows walked back and forth, starting from the robot's corner;
-#   'rings'      wider and wider rings around the starting cell;
-#   'auto'       serpentine if the robot starts in a corner, rings otherwise.
-# From the command line: --order.
-MISSION_VISIT_ORDER = 'auto'
-
-# Where the goals come from (a mission option, to compare the two):
-#   'cells'    the next cell of the visit (serpentine or rings), its goal near the centre;
-#   'frontier' the cheapest frontier node from the robot, with the route of the visit as a cost
-#              (mission/frontier.py); the cells are only containers.
+# Where the goals come from:
 #   'serpentine' the points of a serpentine over the area (strips 2 m apart, a point every 2 m),
-#              in order, skipping those whose surroundings are already seen (mission/serpentine.py).
+#              in order, skipping those whose surroundings are already seen (mission/serpentine.py);
+#   'frontier' the cheapest frontier node from the robot, with the serpentine route as a cost
+#              (mission/frontier.py).
 # From the command line: --goals.
-MISSION_GOALS = 'cells'
+MISSION_GOALS = 'serpentine'
 
 # How the graph nodes are generated (see mission_graph.py):
 #   'lattice' rectangular lattice; the centre of every cell is a node;

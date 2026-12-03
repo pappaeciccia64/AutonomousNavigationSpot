@@ -4,7 +4,7 @@ the robot walks along the path without stopping at the nodes, while the frontier
 the whole planning cycle (planning_cycle.CruisePlanner) and the main thread sends it the
 stretch confirmed free of every new plan (motion.PathCommand).
 
-    attempt start --> the first cycle of the planning thread (_start_in_thread: seen check,
+    attempt start --> the first cycle of the planning thread (_start_in_thread:
         local data into the graph, goal and path), its first plan the first command
         (_first_plan); then _cruise():
         thread: scan, maps, edges, Dijkstra, frontier every PLAN_PERIOD_S (planning_cycle.plan_period)
@@ -27,7 +27,7 @@ PATH_HOLD_S, so the main thread has that long):
   - no way on (goal isolated, plan 'no_path'; or the confirmed stretch ends ahead of the
     robot: a block at once, _block_goal): the planning thread itself chooses another goal in
     the cell, or the next cell (_on_no_path); with none the cruise ends;
-  - the cell done (seen CELL_SEEN_FRACTION, or the goal within CRUISE_HANDOFF_M): the planning
+  - the cell done (seen GOAL_SEEN_FRACTION, or the goal within CRUISE_HANDOFF_M): the planning
     thread prepares the next cell and the same cruise goes on (_prepare_next_cell);
   - the next cell not prepared in cruise (far: GraphNav; none): the hand-off. Inside the
     target cell and within CRUISE_HANDOFF_M of the goal (or within
@@ -50,7 +50,6 @@ import numpy as np
 
 from spot_explorer import config as P
 from spot_explorer.graphnav import map_recording
-from spot_explorer.mission.cells import POINT_GOAL_MODES
 from spot_explorer.mission import planning_cycle
 from spot_explorer.mission import mission_prm
 from spot_explorer.planning import goal as goal_choice
@@ -107,7 +106,7 @@ CRUISE_SETTLE_S = 1.0           # after a stop: wait at most this for the robot 
 # 0.35 m/s). If the next cell cannot be prepared in cruise (far, or none) the hand-off happens
 # here and the next attempt starts with the robot on the last 0.5 m.
 CRUISE_HANDOFF_M = 0.5
-# A cell is also done as soon as attempt_common.CELL_SEEN_FRACTION of it is seen in the global
+# A cell is also done as soon as attempt_common.GOAL_SEEN_FRACTION of it is seen in the global
 # map, wherever the robot is: the goal is only a place to see the cell from.
 # When the target cell is done the cruise goes on. The planning thread (the only one touching
 # graph, maps and cells) marks the cell, chooses the next one with the cell rules (only cells
@@ -122,7 +121,7 @@ CRUISE_SWITCH_WAIT_S = 3.0
 # rotation at the start, forward or backward, is in the plan: CruisePlanner._turns_within).
 # If the plan does not allow to start, a block at once: another goal or cell (_first_plan).
 FIRST_PLAN_WAIT_S = 3.0
-# The attempt start (scan, seen check, local data into the graph, goal, path) is the first cycle
+# The attempt start (scan, local data into the graph, goal, path) is the first cycle
 # of the planning thread (_start_in_thread), so the first plan can take this long. Without a path
 # by then the start is tried once more, then the cell is left as unreachable for now (not a
 # failure).
@@ -262,7 +261,7 @@ class CellSwitch:
 
     def take(self, plan):
         sw = plan.get('switch')
-        if sw is None or sw.get('id') == self.last_id or sw.get('kind') in ('start', 'seen', 'nogoal'):
+        if sw is None or sw.get('id') == self.last_id or sw.get('kind') in ('start', 'nogoal'):
             return None           # none, already applied, or the attempt start (see _first_plan)
         return sw
 
@@ -398,15 +397,12 @@ class CruiseSteps:
         the graph and the edges of the areas with new data, robot node, goal and path (the same
         steps of attempt_scan) -- then the cycle plans on that path. The
         main thread waits for the first plan (_first_plan) and does not touch graph and maps.
-        Returns the 'switch' of the plan: kind 'start' with the path, 'seen', or 'nogoal'.
+        Returns the 'switch' of the plan: kind 'start' with the path, or 'nogoal'.
         """
         t0 = time.perf_counter()
         self.robot_x, self.robot_y, self.robot_yaw = robot
         self.scan = scan
         HANDOFF.mark("first scan of the planning thread")
-        if self._cell_already_seen():
-            return dict(kind='seen')
-        HANDOFF.mark("seen check")
         self._local_data_into_graph(scan)
         if self._goal_and_path(scan) is FAILED or not self.path_waypoints:
             return dict(kind='nogoal')
@@ -453,9 +449,9 @@ class CruiseSteps:
                 self.scan, self.snap = planner.last_scan, planner.last_snap
             self.frontier, self.polyline = plan['frontier'], plan['polyline']
             sw = plan.get('switch')
-            if sw is not None and sw.get('kind') in ('start', 'seen', 'nogoal'):
+            if sw is not None and sw.get('kind') in ('start', 'nogoal'):
                 planner.switch_info = None
-                if sw['kind'] in ('seen', 'nogoal'):
+                if sw['kind'] == 'nogoal':
                     tracker.stop_planning()
                     return sw['kind']
                 sw = None
@@ -553,11 +549,8 @@ class CruiseSteps:
         the new plan of the planning thread, and send its confirmed stretch -- or end the
         cruise (c.reason) for an arrival, a hand-off to the next cell or an exception."""
         plan0 = self._first_plan(planner)
-        # Seen or no goal: only computations, no command of this attempt -- the robot keeps
+        # No goal: only computations, no command of this attempt -- the robot keeps
         # walking if it was (hand-off), as an attempt that ends before its first command.
-        if plan0 == 'seen':
-            self._seen_only, self.loop_iter = True, 0
-            return STOP
         if plan0 == 'nogoal':
             self.loop_iter = 0
             return FAILED
@@ -817,7 +810,7 @@ class CruiseSteps:
     def _handoff_why(self, plan, rx, ry, ahead):
         """(why, where): why the cell is done and the next one can be prepared while walking,
         None if not yet; where = "in the cell, " if the robot is inside the target cell.
-        The cell seen enough (CELL_SEEN_FRACTION of it in the global map; with the serpentine
+        The cell seen enough (GOAL_SEEN_FRACTION of it in the global map; with the serpentine
         the disc of the goal's point, cells.goal_seen_fraction), wherever the robot is; or the goal confirmed and within CRUISE_HANDOFF_M; or the frontier stopping for an
         obstacle (roughness, slope) with the goal within GOAL_REACHED_TOLERANCE_M along the
         path, the arrival accepted with the robot standing too."""
@@ -825,10 +818,9 @@ class CruiseSteps:
                      for a, b in zip(plan['polyline'], plan['polyline'][1:]))
                  - _along(plan['polyline'], rx, ry))
         seen = plan.get('cell_seen')
-        if seen is not None and seen >= attempt_common.CELL_SEEN_FRACTION:
+        if seen is not None and seen >= attempt_common.GOAL_SEEN_FRACTION:
             MISSION_STATS['cruise_seen_handoffs'] = MISSION_STATS.get('cruise_seen_handoffs', 0) + 1
-            what = "goal surroundings" if getattr(self.env, 'goal_mode', 'cells') in POINT_GOAL_MODES else "cell"
-            return (f"{what} seen {100 * seen:.0f}% (threshold {100 * attempt_common.CELL_SEEN_FRACTION:.0f}%), "
+            return (f"goal surroundings seen {100 * seen:.0f}% (threshold {100 * attempt_common.GOAL_SEEN_FRACTION:.0f}%), "
                     f"{to_go:.2f} m from the goal"), ""
         # The arrival is the distance from the goal, inside the target cell or not: a goal on
         # the cell border with an obstacle just beyond it leaves the robot outside the cell for
@@ -985,7 +977,6 @@ class CruiseSteps:
         reachable from next_id) and the path to it, up to GOAL_REPICK_CANDIDATES points.
         (ids, goal_id, x, y), ids None if no goal has a path; the points tried go into exclude."""
         env, prm, gm = self.env, self.prm_graph, self.global_map
-        mission_prm.restrict_planning_to_explored_cells(prm, env, row, col, (robot[0], robot[1]))
 
         reachable = prm.reachable_from(next_id, gm, geometry.PRM_EDGE_SAFETY_MARGIN_M)
         for _k in range(P.GOAL_REPICK_CANDIDATES):
@@ -1040,8 +1031,7 @@ class CruiseSteps:
         # Chosen from the robot, a goal just beyond that node with no edge from it (closer than
         # the shortest edge) or behind the robot got a path to the node, back and to the goal:
         # Isaac 30-11 11:41, boscaglia, three times minutes turning on the spot on the goal.
-        start = (next_id if getattr(env, 'goal_mode', 'cells') in POINT_GOAL_MODES
-                 and next_id != edge_evaluation.TEMP_NODE and next_id in prm.nodes else None)
+        start = next_id if next_id != edge_evaluation.TEMP_NODE and next_id in prm.nodes else None
         kw = dict(start_node=start) if start is not None else {}
         choice = (rules.choose((robot[0], robot[1]), gm, self.sampler, exclude=exclude, **kw)
                   if rules is not None else None)

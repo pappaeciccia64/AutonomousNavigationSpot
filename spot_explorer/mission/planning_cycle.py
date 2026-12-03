@@ -613,8 +613,7 @@ class CruisePlanner:
         self._diag_heading(robot, confirmed, backward, remainder, prev_id, next_id, from_robot)  # ADD 26-11: diagnostic
         self._save_bundle(scan, snap, robot, polyline, remainder, next_id, frontier, advance, confirmed)
         terrain = self._terrain(confirmed, remainder)
-        cell_seen = (cells.goal_seen_fraction(self.seen_cell[0], self.global_map, *self.seen_cell[1:],
-                                              goal_xy=self.prm.nodes.get(self.goal_id))
+        cell_seen = (cells.goal_seen_fraction(self.seen_cell[0], self.global_map, self.prm.nodes.get(self.goal_id))
                      if self.seen_cell is not None and self.global_map is not None else None)
         ph['other'] = time.perf_counter() - t
         for k, v in ph.items():

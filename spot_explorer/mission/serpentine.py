@@ -14,7 +14,7 @@ obstacle moves to the free node beside it); with none the point is left for now 
 at the next choice.
 
 Same interface as the frontier goals (mission/frontier.py, FrontierRules.choose): choose() gives
-a cell_rules.Choice with the goal forced on the node, the mission loop is FrontierMission's, in
+a travel.Choice with the goal forced on the node, the mission loop is FrontierMission's, in
 cruise the next goal is prepared by the planning thread while the robot walks, and the way to it
 (cruise or GraphNav) is decided by mission/travel.py. The cells are only containers.
 
@@ -23,7 +23,7 @@ frontier.FRONTIER_END_SEEN.
 """
 import numpy as np
 
-from spot_explorer.mission import attempt_common, cell_rules, cells, frontier
+from spot_explorer.mission import attempt_common, cells, frontier, travel
 from spot_explorer.perception import geometry
 from spot_explorer.planning import edge_evaluation, roadmap
 from spot_explorer.records import MISSION_STATS
@@ -31,7 +31,7 @@ from spot_explorer import missionLog as ML
 
 STRIP_M = 2.0                       # distance between two strips of the serpentine
 STEP_M = 2.0                        # distance between two points along a strip
-SEEN_FRACTION = attempt_common.CELL_SEEN_FRACTION   # surroundings of a point seen this much: skipped
+SEEN_FRACTION = attempt_common.GOAL_SEEN_FRACTION   # surroundings of a point seen this much: skipped
 SNAP_M = 1.0                        # the goal node within this of the point
 
 
@@ -112,7 +112,7 @@ class SerpentineRules:
         return best
 
     def choose(self, robot_xy, global_map, sampler=None, waypoints=None, exclude=(), start_node=None):
-        """The first point in order with something left to see, as a cell_rules.Choice with the
+        """The first point in order with something left to see, as a travel.Choice with the
         goal forced on its node; None if no point is left that the robot can reach. start_node: the
         search starts from this node (in cruise, the node the robot walks to)."""
         prm, env = self.prm, self.env
@@ -123,7 +123,6 @@ class SerpentineRules:
             ignore_near_m=roadmap.ANCHOR_IGNORE_NEAR_M, connected_first=True)
         if start is None:
             return None
-        prm.set_allowed_nodes(None)            # paths not limited to explored cells
         dist, _parents, _end = prm.costs_from(start, route=True)
         radius = STRIP_M / 2.0
         skipped = 0
@@ -148,7 +147,7 @@ class SerpentineRules:
             self.last = (node, gx, gy, float(dist[node]), k)
             MISSION_STATS['serpentine_goals'] = MISSION_STATS.get('serpentine_goals', 0) + 1
             ML.serpentine_goal(k, len(self.points), px, py, node, gx, gy, row, col, dist[node], start_node, skipped)
-            return cell_rules.Choice(row, col, 0, dist[node], None, None, node, (gx, gy))
+            return travel.Choice(row, col, 0, dist[node], None, None, node, (gx, gy))
         return None
 
     def explain_end(self, attempts):

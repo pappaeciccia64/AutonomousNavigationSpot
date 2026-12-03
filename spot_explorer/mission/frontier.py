@@ -28,7 +28,7 @@ import time
 import numpy as np
 
 from spot_explorer import config as P
-from spot_explorer.mission import attempt_common, attempt_cruise, cell_rules, exploration
+from spot_explorer.mission import attempt_common, attempt_cruise, exploration, travel
 from spot_explorer.perception import geometry
 from spot_explorer.planning import roadmap
 from spot_explorer.records import MISSION_STATS
@@ -88,7 +88,7 @@ class FrontierRules:
 
     def choose(self, robot_xy, global_map, sampler=None, waypoints=None, exclude=(), start_node=None):
         """The cell of the first frontier node a Dijkstra search from the robot settles, as a
-        cell_rules.Choice, its goal forced on the node; None if none. start_node: the search
+        travel.Choice, its goal forced on the node; None if none. start_node: the search
         starts from this node instead (in cruise, the node the robot walks to, where the path
         to the new goal starts: attempt_cruise._prepare_next_cell), FRONTIER_MIN_DIST_M measured
         from it."""
@@ -114,7 +114,6 @@ class FrontierRules:
             ignore_near_m=roadmap.ANCHOR_IGNORE_NEAR_M, connected_first=True)
         if start is None:
             return None
-        prm.set_allowed_nodes(None)            # paths not limited to explored cells
         dist, _parents, end = prm.costs_from(start, stop=lambda u: u in front, route=True)
         if end is None:
             return None
@@ -129,7 +128,7 @@ class FrontierRules:
         MISSION_STATS['frontier_goals'] = MISSION_STATS.get('frontier_goals', 0) + 1
         fx, fy = (float(v) for v in prm.nodes[frontier_node])
         ML.frontier_goal(end, gx, gy, row, col, dist, frontier_node, start_node, prm, front, fx, fy, beyond)
-        return cell_rules.Choice(row, col, 0, dist[frontier_node], None, None, end, (gx, gy))
+        return travel.Choice(row, col, 0, dist[frontier_node], None, None, end, (gx, gy))
 
     def _beyond(self, start, rx, ry, global_map):  # ADD 26-11: goal beyond the edge (FRONTIER_BEYOND_M)
         """The node up to FRONTIER_BEYOND_M beyond the frontier node start, into the unseen: reached
@@ -175,7 +174,10 @@ class FrontierMission(exploration.Mission):
 
     def __init__(self, *a, **k):
         super().__init__(*a, **k)
-        self.prm.set_route_line([self.env.get_world_position_from_cell(r, c) for r, c in self.path])
+        # The route Dijkstra keeps the goals near: the cell centres in serpentine order from the
+        # robot's corner (the serpentine goals give their own points, SerpentineMission).
+        path = self.env.generate_visit_path('auto', start_cell=self.env.start_cell)
+        self.prm.set_route_line([self.env.get_world_position_from_cell(r, c) for r, c in path])
 
     def make_rules(self):
         return FrontierRules(self.env, self.prm)
