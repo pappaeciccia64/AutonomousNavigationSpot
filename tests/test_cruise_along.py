@@ -19,7 +19,7 @@ counts as on it.
      stretch: a block) on the same cases;
   3. on paths that do not come back (random broken lines going on), the robot within 0.5 m of
      the start of the plan (as in the cruise: a plan is a few tenths of a second old): the
-     measure is right, as the projection on the nearest segment (the rule used until 05-12).
+     measure is right.
 """
 import os
 import sys
@@ -39,20 +39,6 @@ def check(cond, msg):
     print(f"  [{'OK ' if cond else 'FAIL'}] {msg}")
     if not cond:
         FAILS.append(msg)
-
-
-def nearest_segment(polyline, x, y):
-    """The rule used until 05-12: projection on the nearest segment."""
-    best, best_s, s0 = np.inf, 0.0, 0.0
-    for (ax, ay), (bx, by) in zip(polyline, polyline[1:]):
-        abx, aby = bx - ax, by - ay
-        L2 = abx * abx + aby * aby
-        t = float(np.clip(((x - ax) * abx + (y - ay) * aby) / max(L2, 1e-12), 0.0, 1.0))
-        d = float(np.hypot(x - ax - t * abx, y - ay - t * aby))
-        if d < best:
-            best, best_s = d, s0 + t * float(np.sqrt(L2))
-        s0 += float(np.sqrt(L2))
-    return best_s
 
 
 def expected(polyline, s, px, py):
@@ -109,7 +95,7 @@ def main():
     check(wrong_handoff == 0, f"of which a false 'goal within {AC.CRUISE_HANDOFF_M} m': {wrong_handoff}")
 
     print("== paths that do not come back, the robot near the start of the plan ==")
-    wrong_new = wrong_old = 0
+    wrong_new = 0
     for _ in range(n):
         pts = [tuple(rng.uniform(-5, 5, 2))]
         h = rng.uniform(-np.pi, np.pi)
@@ -130,9 +116,7 @@ def main():
                 break
             acc += seg
         wrong_new += abs(AC._along(pts, px, py) - expected(pts, s, px, py)) > 0.05
-        wrong_old += abs(nearest_segment(pts, px, py) - s) > 0.05
-    check(wrong_new == 0, f"wrong by more than 5 cm in {wrong_new} cases out of {n} "
-                          f"(the nearest segment, against the position itself: {wrong_old})")
+    check(wrong_new == 0, f"wrong by more than 5 cm in {wrong_new} cases out of {n}")
     print()
     print("FAILED: " + "; ".join(FAILS) if FAILS else "ALL OK")
     sys.exit(1 if FAILS else 0)
