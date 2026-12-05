@@ -8,11 +8,21 @@ with the reason: progress is read there, here only what is missing.
 
 ## For the Isaac session of Wednesday 09-12
 
-- **The cleanup of 05-12 onwards** (home PC, no Isaac until then; each block checked with fast
+Order (decided with the user 05-12):
+
+0. **Bring the home PC's work over.** The user pushes from the home PC the local commits of
+   05-12 (`9d3039a` .. `3213e46` and after). **Careful on the office PC:** `3213e46` takes
+   `graph/` and the missions not selected out of git; where they are tracked (the office PC),
+   `git pull` DELETES them from the disk. Before the pull: copy `graph/`, `MissionMap/`,
+   `MissionLogs/` somewhere else; after it, copy them back (they stay untracked, `.gitignore`).
+   The home PC keeps all of them on disk anyway. Then `python3 tools/preflight.py` and the fast
+   tests.
+
+1. **The cleanup of 05-12 onwards** (home PC, no Isaac until then; each block checked with fast
   tests, perception on the real scans and `tools/sim_missions.sh`): serpentine and frontier on
   boscaglia (`--length 14 --width 14 --seed 177747119 --density 5`) against the reference of
   03-12 17:14 (99% in ~7.3 min, 47 goals, 39 done, 7 excluded, ~129 waypoints).
-- **The refused-goal radius** (`frontier.FRONTIER_REFUSED_RADIUS_M`, 0.6 m, decided with the
+2. **The refused-goal radius** (`frontier.FRONTIER_REFUSED_RADIUS_M`, 0.6 m, decided with the
   user 05-12): a goal that fails (`[... ] Goal ... not reached`, `goal_excluded_rest`) takes out
   the nodes within 0.6 m of it, for the frontier and the serpentine. The user's question: nodes
   in an obstacle the robot has seen are already out (occupied in the global map, or no path in
@@ -23,6 +33,16 @@ with the reason: progress is read there, here only what is missing.
   unreachable after the failure), drop the radius: only the failed node refused, for both goal
   sources. The serpentine already gives up the point of a failed goal (05-12), so there the
   radius matters little.
+3. **Isaac missions into the repository** (user 05-12, "for completeness"): a few Isaac Sim
+   missions next to the 21 real ones (README, "Missions in the repository"), logs and scans
+   only: `git add -f MissionLogs/<mission> MissionMap/<mission>/scans` and a row in the README
+   table (world, goals, why). Candidates: boscaglia 03-12 17:14 (serpentine, the reference: 99%
+   in ~7.3 min), the frontier on boscaglia of 03-12, one on bosco_fitto if there is one, and the
+   serpentine + frontier of point 1 (the code after the cleanup). Not the kinematic ones (they
+   are made again in minutes with `tools/sim_missions.sh`).
+4. **To decide with the simulator** (sections below): the thresholds of a rotation on the spot;
+   one segment sampling for the gait roughness (`occupancy_samples`); the retreat after a fall
+   (check each leg with the safe frontier); later, the cruise as an object of its own.
 
 ## Hand-off 03-12 (office PC, afternoon): where the cleanup stands
 
