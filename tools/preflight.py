@@ -38,7 +38,6 @@ METHODS = [
     ("spot_explorer.perception.global_maps", "GlobalGrid", "is_known"),
     ("spot_explorer.perception.global_maps", "GlobalGrid", "_set_state"),
     ("spot_explorer.perception.global_maps", "GlobalGrid", "mark_hazard"),
-    ("spot_explorer.perception.global_maps", "GlobalGrid", "segment_hits_hazard"),
     ("spot_explorer.perception.global_maps", "GlobalTerrainGrid", "compute_arc_slope_profile"),
     ("spot_explorer.perception.spot_grid", "LocalGrid", "compute_robot_footprint_mask"),
     ("spot_explorer.perception.spot_grid", "LocalGrid", "correct_terrain"),
@@ -49,6 +48,7 @@ METHODS = [
     ("spot_explorer.perception.spot_grid", "LocalGrid", "fuse_obstacle_mask"),
     ("spot_explorer.perception.spot_grid", "LocalGrid", "extra_layers"),
     ("spot_explorer.perception.spot_grid", "LocalGrid", "return_local_grid"),
+    ("spot_explorer.perception.spot_grid", "LocalGrid", "_grid_points"),
     ("spot_explorer.perception.spot_grid", "LocalGrid", "compute_gradient_and_roughness"),
     ("spot_explorer.planning.mission_graph", "MissionGraph", "into_prm"),
     ("spot_explorer.planning.mission_graph", "MissionGraph", "add_edges_to_prm"),
@@ -71,13 +71,10 @@ METHODS = [
     ("spot_explorer.planning.edge_evaluation", "EdgeEvaluation", "_occupancy_blocked"),
     ("spot_explorer.planning.edge_evaluation", "EdgeEvaluation", "_global_slope"),
     ("spot_explorer.planning.edge_evaluation", "EdgeEvaluation", "_sync_global_slope_cache"),
-    ("spot_explorer.planning.edge_evaluation", "EdgeEvaluation", "_traversed_edge_ok"),
     ("spot_explorer.planning.roadmap", "PRM", "anchor_node"),
+    ("spot_explorer.planning.roadmap", "PRM", "anchor_robot"),
     ("spot_explorer.planning.edge_evaluation", "EdgeEvaluation", "update_local_grid_data"),
     ("spot_explorer.planning.roadmap", "PRM", "compute_path_cost"),
-    ("spot_explorer.planning.safe_frontier", "ArcVerificationTracker", "update_path"),
-    ("spot_explorer.planning.safe_frontier", "ArcVerificationTracker", "get_frontier"),
-    ("spot_explorer.planning.safe_frontier", "ArcVerificationTracker", "clear_path"),
 ]
 
 # Keyword arguments passed to those methods: (module, class, method, parameter).

@@ -24,7 +24,6 @@ import numpy as np
 
 from spot_explorer import config as P
 from spot_explorer.mission import attempt_common, attempt_cruise, exploration, travel
-from spot_explorer.perception import geometry
 from spot_explorer.planning import roadmap
 from spot_explorer.records import MISSION_STATS, stat_add
 from spot_explorer.robot import connection
@@ -98,9 +97,7 @@ class FrontierRules:
         front = {i for i in frontier_nodes(prm, global_map, env) if usable(i)}
         if not front:
             return None
-        start = start_node if start_node is not None else prm.anchor_node(
-            x, y, global_map, geometry.PRM_EDGE_SAFETY_MARGIN_M,
-            ignore_near_m=roadmap.ANCHOR_IGNORE_NEAR_M, connected_first=True)
+        start = start_node if start_node is not None else prm.anchor_robot(x, y, global_map)
         if start is None:
             return None
         dist, _parents, end = prm.costs_from(start, stop=lambda u: u in front, route=True)

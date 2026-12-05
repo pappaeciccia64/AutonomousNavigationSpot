@@ -130,7 +130,7 @@ def replay_end(job):
                 break
             rem = list(found[1:])
             poly = [robot[:2]] + [prm.nodes[n] for n in rem]
-            fr = safe_frontier.compute_safe_frontier(poly, snap, allow_escape=False)
+            fr = safe_frontier.compute_safe_frontier(poly, snap)
             e = PC.closed_edge(poly, [tmp] + rem, fr)
             if e is None or e in dropped or len(dropped) >= MAX_DROPS:
                 break

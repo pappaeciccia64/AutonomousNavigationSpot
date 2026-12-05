@@ -535,7 +535,6 @@ class CruiseSteps:
         HANDOFF.mark("cruise setup")
         ML.cruise_start(self, c, path_len, adv, turn_stop)
 
-        c.tracker.clear_path()
         # Robot still walking from the previous goal (hand-off): this command replaces that
         # one, turning while walking within PATH_START_IN_PLACE_DEG, beyond it on the spot
         # inside the command.
@@ -702,9 +701,7 @@ class CruiseSteps:
             if plan['status'] == 'ok' and len(plan.get('confirmed', [])) > 1:
                 # The stretch sent follows the confirmed one of every plan (it may get
                 # shorter), whole (no dead man: the robot walks it while waiting).
-                c.pc.send(plan['confirmed'], hold_s=None, backward=_point_flags(plan),
-                          turns=plan.get('turns'), **self._cruise_gait(plan['terrain']))
-                c.n_sends += 1
+                self._send_stretch(c, plan, hold_s=None)
                 self._log_plan(plan, r, "waiting for the next goal")
             reason = c.switch.late(now)
             if reason is not None:
@@ -738,9 +735,7 @@ class CruiseSteps:
             # The last send covers the whole confirmed stretch (dead man of the
             # trajectory time, as a leg): the robot walks it while the next goal is
             # prepared (in the planning thread, or by the next attempt).
-            c.pc.send(plan['confirmed'], hold_s=None, backward=_point_flags(plan),
-                      turns=plan.get('turns'), **self._cruise_gait(plan['terrain']))
-            c.n_sends += 1
+            self._send_stretch(c, plan, hold_s=None)
             self.env.state.handoff_t = time.time()
             c.switch.ask(why)
             return
@@ -749,14 +744,20 @@ class CruiseSteps:
             return
         c.to_goal = plan['to_goal']
         t_send = time.time()
-        c.pc.send(plan['confirmed'], hold_s=cruise_hold_s(), backward=_point_flags(plan),
-                  turns=plan.get('turns'), **self._cruise_gait(plan['terrain']))
+        self._send_stretch(c, plan, hold_s=cruise_hold_s())
         c.send_s.append(time.time() - t_send)
-        c.n_sends += 1
         if c.switch.report:
             HANDOFF.report("first send towards the next goal")
             c.switch.report = False
         self._visit_after_send()
+
+    def _send_stretch(self, c, plan, hold_s):
+        """Send Spot the confirmed stretch of plan (backward flags, rotations checked, the gait of
+        its terrain); hold_s None: the whole stretch, no dead man (the robot walks it while
+        the next goal is prepared)."""
+        c.pc.send(plan['confirmed'], hold_s=hold_s, backward=_point_flags(plan),
+                  turns=plan.get('turns'), **self._cruise_gait(plan['terrain']))
+        c.n_sends += 1
 
     def _handoff_why(self, plan, rx, ry, ahead):
         """Why the goal is done and the next one can be prepared while walking, None if not yet.

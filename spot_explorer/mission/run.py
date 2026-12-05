@@ -46,12 +46,6 @@ def _emergency_shutdown(robot, command_client, recordingInterface, exc):
     """
     fallen = isinstance(exc, motion.RobotFallenError)
     ML.emergency_start(exc, fallen)
-    tracker = MISSION_CTX.get('tracker')
-    if tracker is not None:
-        try:
-            tracker.clear_path()
-        except BaseException as e:      # emergency: any error, the next steps still run
-            ML.emergency_frontier_not_cleared(e)
     if not fallen:
         try:
             motion.stop_robot(command_client, reason="mission interrupted")

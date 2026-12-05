@@ -1,5 +1,6 @@
 """Robot footprint and distances from obstacles: safe frontier, planner, rotation in place."""
 import numpy as np
+from spot_explorer import planar
 
 # =========================================================================
 # Obstacle, slope and roughness thresholds
@@ -25,14 +26,8 @@ OBSTACLE_THRESHOLD = 0.15   # obstacle_distance (m): distance <= this -> blocked
 #     sparser the graph can be to find narrow passages (see mission_graph, ALIASING).
 #   FRONTIER_BODY_HALF_LENGTH_M: the nose is 0.55 m ahead of the centre; the centre stops at
 #     half length + FRONTIER_MARGIN_M before the first non-free point.
-#   FRONTIER_MIN_CLEARANCE_M / FRONTIER_ESCAPE_DIST_M: if the robot is already closer than
-#     FRONTIER_CLEARANCE_M to something (tight space), in the first metre it is enough not
-#     to get any closer, never below FRONTIER_MIN_CLEARANCE_M: that way it can get out.
 #   FRONTIER_ROBOT_RADIUS_M: within this radius "unseen" cells do not stop the frontier
 #     (it is the ground under the robot, covered by the body).
-#   FRONTIER_ABORT_AIR_M: a move starts with FRONTIER_CLEARANCE_M on the sides; while moving
-#     it stops only below ROBOT_HALF_WIDTH_M + FRONTIER_ABORT_AIR_M (0.25), i.e. if something
-#     really enters the footprint.
 # =========================================================================
 ROBOT_HALF_LENGTH_M = 0.55          # Spot: 1.10 x 0.50 m
 ROBOT_HALF_WIDTH_M = 0.25
@@ -41,11 +36,8 @@ ROBOT_HALF_WIDTH_M = 0.25
 # drifts off the line in cruise (a few cm) and the 3 cm cells of the grid.
 ROBOT_CLEARANCE_AIR_M = 0.05
 FRONTIER_CLEARANCE_M = ROBOT_HALF_WIDTH_M + ROBOT_CLEARANCE_AIR_M      # = 0.30
-FRONTIER_MIN_CLEARANCE_M = 0.05
-FRONTIER_ESCAPE_DIST_M = 1.0
 FRONTIER_BODY_HALF_LENGTH_M = ROBOT_HALF_LENGTH_M                       # = 0.55
 FRONTIER_MARGIN_M = 0.10
-FRONTIER_ABORT_AIR_M = 0.0
 
 # =========================================================================
 # Rotation in place (see rotation_is_clear)
@@ -127,14 +119,10 @@ def rotation_is_clear(obstacle_dist, origin_x, origin_y, cell_size, robot_x, rob
     num_steps = max(2, int(abs(np.degrees(dyaw)) / step_deg) + 2)
     worst = float('inf')
     # Cells under the body now: the robot stands on them, they are free by definition.
-    c_now, s_now = np.cos(robot_yaw), np.sin(robot_yaw)
-    under_now = ((np.abs(dx * c_now + dy * s_now) <= half_along) &
-                 (np.abs(-dx * s_now + dy * c_now) <= half_across))
+    along_now, across_now = planar.rotate(dx, dy, robot_yaw)
+    under_now = (np.abs(along_now) <= half_along) & (np.abs(across_now) <= half_across)
     for t in np.linspace(0.0, float(dyaw), num_steps):
-        a = robot_yaw + t
-        ca, sa = np.cos(a), np.sin(a)
-        along = np.abs(dx * ca + dy * sa)
-        across = np.abs(-dx * sa + dy * ca)
+        along, across = (np.abs(v) for v in planar.rotate(dx, dy, robot_yaw + t))
         in_body = (along <= half_along + air) & (across <= half_across + air)
         in_body &= ~under_now
         if in_body.any():

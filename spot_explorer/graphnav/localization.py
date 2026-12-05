@@ -10,6 +10,7 @@ from spot_explorer.records import MISSION_STATS, append_csv, stat_add
 from spot_explorer.robot.errors import ROBOT_ERRORS, describe
 from bosdyn.api.graph_nav import nav_pb2 as _nav_pb2
 from spot_explorer import missionLog as ML
+from spot_explorer import planar
 
 _DRIFT_COLUMNS = ['time', 'where', 'waypoint', 'age_s', 'dx', 'dy', 'd', 'gn_x', 'gn_y', 'vision_x',
                   'vision_y']
@@ -60,9 +61,7 @@ def graphnav_log_drift(recordingInterface, robot_state_client, where):
             return None
         name, wp = hit
         b = loc.waypoint_tform_body.position
-        c, sn = np.cos(wp['yaw']), np.sin(wp['yaw'])
-        gx = wp['x'] + c * b.x - sn * b.y
-        gy = wp['y'] + sn * b.x + c * b.y
+        gx, gy = planar.to_world(b.x, b.y, wp['x'], wp['y'], wp['yaw'])
         rx, ry, _, _ = connection.getPosition(robot_state_client)
         dx, dy = rx - gx, ry - gy
         d = float(np.hypot(dx, dy))
@@ -189,8 +188,7 @@ def _distance_from_waypoint(recordingInterface, robot_state_client, waypoint_id,
         a, b = by_id.get(loc.waypoint_id), by_id.get(waypoint_id)
         if loc.waypoint_id and a is not None and b is not None:
             bx, by = float(loc.waypoint_tform_body.position.x), float(loc.waypoint_tform_body.position.y)
-            c, s = np.cos(a['yaw']), np.sin(a['yaw'])
-            rx, ry = a['x'] + bx * c - by * s, a['y'] + bx * s + by * c
+            rx, ry = planar.to_world(bx, by, a['x'], a['y'], a['yaw'])
             return float(np.hypot(rx - b['x'], ry - b['y'])), 'from GraphNav (on a nearby waypoint)'
     except ROBOT_ERRORS:
         pass

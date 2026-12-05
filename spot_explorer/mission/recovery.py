@@ -3,13 +3,12 @@ import numpy as np
 
 from spot_explorer import config as P
 from spot_explorer import missionLog as ML
-from spot_explorer.planning import safe_frontier
 from spot_explorer.records import TrajectoryLog
 from spot_explorer.robot import connection, motion
 
 
 def retreat_along_traveled_path(env, robot_state_client, command_client,
-                                max_segments=P.RETREAT_MAX_SEGMENTS, pts=None, obstacle_mask=None):
+                                max_segments=P.RETREAT_MAX_SEGMENTS):
     """
     Retreat: go back over its own steps walking BACKWARDS, without ever turning. After a
     fall (goal_attempt).
@@ -23,11 +22,6 @@ def retreat_along_traveled_path(env, robot_state_client, command_client,
     The points it passed through are already recorded in env.state.traveled_arcs, filled at
     every completed move. They are retraced backwards, one by one, keeping the current
     heading (see motion.move_to_world_point_without_turning).
-
-    If `pts` and `obstacle_mask` of the current scan are passed, every leg is first checked
-    on the fresh data: having passed there shortly before is a very good hint, not a
-    guarantee, and it makes no sense to back into something that in the meantime is seen
-    occupied. In that case the retreat stops there and says so.
 
     Returns:
         (segments_travelled: int, total_distance: float)
@@ -60,14 +54,6 @@ def retreat_along_traveled_path(env, robot_state_client, command_client,
             # Leg too short to be worth a command of its own: consume it and continue.
             traveled.pop()
             continue
-
-        if pts is not None and obstacle_mask is not None:
-            if safe_frontier.is_arc_in_fov(robot_x, robot_y, from_x, from_y, pts):
-                status = safe_frontier.verify_arc_safety(robot_x, robot_y, from_x, from_y,
-                                                           pts, obstacle_mask)
-                if status == 'blocked':
-                    ML.recovery_retreat_way_back_leg_towards(from_x, from_y)
-                    break
 
         ML.recovery_retreat_leg_going_back_towards(max_segments, from_x, from_y, seg_len, done)
         with TrajectoryLog(robot_state_client, 'retreat', (from_x, from_y)):

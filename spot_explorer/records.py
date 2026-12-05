@@ -27,6 +27,7 @@ from bosdyn.client.frame_helpers import BODY_FRAME_NAME, GROUND_PLANE_FRAME_NAME
 from spot_explorer.robot import connection
 from spot_explorer.robot.errors import ROBOT_ERRORS, describe, optional
 from spot_explorer import missionLog as ML
+from spot_explorer import planar
 
 # A helper thread to save data to disk without stopping the navigation loop.
 VIS_EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix="vis_worker")
@@ -303,9 +304,8 @@ def _ground_plane_slopes_deg(snap, yaw):
     if nz <= 1e-6:
         return float('nan'), float('nan')
     gx, gy = -nx / nz, -ny / nz                      # height gradient of the plane
-    c, s = np.cos(yaw), np.sin(yaw)
-    return (float(np.degrees(np.arctan(gx * c + gy * s))),
-            float(np.degrees(np.arctan(-gx * s + gy * c))))
+    along, across = planar.rotate(gx, gy, yaw)
+    return float(np.degrees(np.arctan(along))), float(np.degrees(np.arctan(across)))
 
 
 class BodyTiltRecorder:
@@ -467,7 +467,6 @@ def save_visualization_bundle(save_path, pts, terrain_real, obstacle_mask, robot
                         pairs.append((a, b)); weights.append(w)
         slope_keys = list(prm_graph.edge_slope_info.keys()) if prm_graph else []
         slope_vals = [prm_graph.edge_slope_info[k] for k in slope_keys] if prm_graph else []
-        traversed = np.array(sorted(getattr(prm_graph, 'traversed_edges', set())), dtype=np.int64)
 
         def _pts(lst):
             try:
@@ -496,7 +495,6 @@ def save_visualization_bundle(save_path, pts, terrain_real, obstacle_mask, robot
             prm_edge_weights=np.array(weights, dtype=np.float64),
             prm_slope_keys=np.array(slope_keys, dtype=np.int64).reshape(-1, 2),
             prm_slope_values=np.array(slope_vals, dtype=np.float64).reshape(-1, 2),
-            prm_traversed_edges=traversed.reshape(-1, 2),
             # The mission area (mission/area.py): (x0, x1, y0, y1) in the area frame, the pose of
             # that frame (the robot at power-on). Until 03-12-2026: env_cells, env_cell_size,
             # env_start_cell of the 2 m cells (tools/serpentine_ref.mission_area reads both).

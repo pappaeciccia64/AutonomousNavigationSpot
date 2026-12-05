@@ -17,8 +17,7 @@ import heapq
 from spot_explorer import config as P
 from spot_explorer.perception import geometry, slopes
 from spot_explorer.planning import safe_frontier
-from spot_explorer.planning.edge_evaluation import (OCCUPANCY_SAMPLES_MIN, OCCUPANCY_SAMPLES_PER_M,
-                                                    EdgeEvaluation)
+from spot_explorer.planning.edge_evaluation import EdgeEvaluation, segment_occupied
 from spot_explorer.planning.edge_stats import EdgeStats
 from spot_explorer import missionLog as ML
 from spot_explorer import planar
@@ -68,8 +67,6 @@ class PRM(EdgeEvaluation, EdgeStats):
     """
     Mission graph: lattice nodes, valid edges with their cost, Dijkstra.
     """
-    turn_blocked = {}   # never written: a PRM loaded from disk (pickle) without it reads none closed
-
     def __init__(self, max_edge_length: float = 2.0, connection_radius: float = 3.0,
                  min_edge_length: float = 0.5, alpha: float = 1.0, beta: float = 2.0, gamma: float = 0.0,
                  beta_lateral: float = None):
@@ -101,12 +98,7 @@ class PRM(EdgeEvaluation, EdgeStats):
         self.edges = {}  # {point_idx: [(neighbor_idx, weight), ...]}
         self.edge_validity = {}  # {(idx1, idx2): bool} - caches edge validity
         self.built = False
-
-        # Edges excluded forever. The mission no longer fills it (only tests/test_replay, for
-        # the old missions that blocked edges this way); every check still honours it.
-        self.tracker_blocked_edges = set()
-        # Edges actually travelled by the robot (free by construction).
-        self.traversed_edges = set()
+        self.nodes_version = 0     # changed at every add_node: the caches of edge_evaluation
         # Node the robot is in now, and radius within which the global map is not used
         # for the edges leaving it (see STOP_NODE_MAP_IGNORE_M).
         self.robot_node = None
@@ -116,14 +108,15 @@ class PRM(EdgeEvaluation, EdgeStats):
         # it adds a cost (possibly infinite) that Dijkstra adds to the edge weight. Today it is used
         # for the edges of a trap, forbidden for the current attempt only (_ATTEMPT_MARK).
         self.edge_penalty_persistent = {}   # (min,max) -> additional weight (possibly inf)
-        self.edge_penalty_transient = {}
         self.node_penalty_persistent = {}   # idx -> additional weight (possibly inf)
-        self.node_penalty_transient = {}
         self.node_obstacle_cost = {}        # idx -> cost of the nearest obstacle (update_obstacle_costs)
         # Exits of a node closed for a turn (block_turns): (node, neighbour) -> (x, y) of the node and
         # the distance within which it stays closed; DIRECTED (leaving the node towards the
         # neighbour), infinite cost while the robot is near the node.
         self.turn_blocked = {}
+        # The route of the visit (set_route_line) and the distances of the nodes from it.
+        self.route_line = None
+        self._route_dist = {}
 
         self._init_edge_evaluation()   # live data, global height map, caches (edge_evaluation.py)
         self._init_stats()             # veto statistics (edge_stats.py)
@@ -145,14 +138,10 @@ class PRM(EdgeEvaluation, EdgeStats):
 
     # ---- cost layer: reading ---------------------------------------------------------
     def node_penalty(self, idx: int) -> float:
-        return (self.node_penalty_persistent.get(idx, 0.0)
-                + self.node_penalty_transient.get(idx, 0.0)
-                + self.node_obstacle_cost.get(idx, 0.0))
+        return self.node_penalty_persistent.get(idx, 0.0) + self.node_obstacle_cost.get(idx, 0.0)
 
     def edge_penalty(self, idx1: int, idx2: int) -> float:
-        key = (min(idx1, idx2), max(idx1, idx2))
-        return (self.edge_penalty_persistent.get(key, 0.0)
-                + self.edge_penalty_transient.get(key, 0.0))
+        return self.edge_penalty_persistent.get((min(idx1, idx2), max(idx1, idx2)), 0.0)
 
     def effective_weight(self, idx1: int, idx2: int, weight: float, route: bool = False) -> float:
         """Geometric cost + edge penalty + arrival node penalty (+ _route_cost of the arrival
@@ -173,16 +162,14 @@ class PRM(EdgeEvaluation, EdgeStats):
         at = self.nodes.get(node)
         if at is not None:
             keep = TURN_BLOCK_KEEP_M if keep_m is None else max(float(keep_m), TURN_BLOCK_KEEP_M)
-            blocked = self.__dict__.setdefault('turn_blocked', {})
             for v in neighbours:
-                blocked[(node, v)] = (float(at[0]), float(at[1]), keep)
+                self.turn_blocked[(node, v)] = (float(at[0]), float(at[1]), keep)
 
     def prune_turn_blocks(self, x, y):
         """The exits closed for a turn at a node the robot (x, y) has left open again."""
-        blocked = self.__dict__.get('turn_blocked', {})
-        for key, (nx, ny, keep) in list(blocked.items()):
+        for key, (nx, ny, keep) in list(self.turn_blocked.items()):
             if np.hypot(nx - x, ny - y) > keep:
-                del blocked[key]
+                del self.turn_blocked[key]
 
     def set_route_line(self, points):
         """The route of the visit (list of (x, y), e.g. the serpentine points in visiting order) for
@@ -196,27 +183,25 @@ class PRM(EdgeEvaluation, EdgeStats):
 
     def route_distance(self, idx: int) -> float:
         """Distance of node idx from the route line (inf without a line), cached: nodes never move."""
-        cache = self.__dict__.setdefault('_route_dist', {})
-        d = cache.get(idx)
+        d = self._route_dist.get(idx)
         if d is None:
-            line = getattr(self, 'route_line', None)
-            if line is None or idx not in self.nodes:
+            if self.route_line is None or idx not in self.nodes:
                 return float('inf')
             x, y = (float(v) for v in self.nodes[idx])
-            d = cache[idx] = planar.distance_from_polyline(x, y, line)
+            d = self._route_dist[idx] = planar.distance_from_polyline(x, y, self.route_line)
         return d
 
     def _route_cost(self, idx: int) -> float:
         """Extra cost of entering node idx in the path search: its distance from the route line
         (set_route_line), none without a line."""
-        if getattr(self, 'route_line', None) is None:
+        if self.route_line is None:
             return 0.0
         return ROUTE_WEIGHT * min(self.route_distance(idx), ROUTE_SATURATION_M)
 
     def add_node(self, point_idx: int, x: float, y: float, gradient: float = 0.0, roughness: float = 0.0):
         """Add a node with its mean slope and roughness (used only as a last resort)."""
         self.nodes[point_idx] = (x, y)
-        self.nodes_version = getattr(self, 'nodes_version', 0) + 1   # caches of edge_evaluation
+        self.nodes_version += 1
         self.node_gradients[point_idx] = gradient
         self.node_roughness[point_idx] = roughness
         self.edges[point_idx] = []
@@ -267,22 +252,17 @@ class PRM(EdgeEvaluation, EdgeStats):
                 continue
             if not np.isfinite(self.node_penalty(nid)):
                 continue
-            if global_map is not None and edge_safety_margin > 0.0 and d[k] > 1e-6:
-                nx, ny = xy[k]
-                n_s = max(OCCUPANCY_SAMPLES_MIN, int(np.ceil(d[k] * OCCUPANCY_SAMPLES_PER_M)) + 1)
-                blocked = False
-                for j in range(n_s):
-                    t = j / (n_s - 1)
-                    sx, sy = x + t * (nx - x), y + t * (ny - y)
-                    if np.hypot(sx - x, sy - y) <= ignore_near_m:
-                        continue
-                    if global_map.is_occupied(sx, sy, safety_margin=edge_safety_margin):
-                        blocked = True
-                        break
-                if blocked:
-                    continue
+            if (global_map is not None and edge_safety_margin > 0.0 and d[k] > 1e-6
+                    and segment_occupied(global_map, x, y, *xy[k], edge_safety_margin, (x, y), ignore_near_m)):
+                continue
             return nid
         return None
+
+    def anchor_robot(self, x, y, global_map):
+        """The node the robot at (x, y) is attached to for a search from where it is: anchor_node
+        with the robot's rules (an edge first, the map ignored right around it)."""
+        return self.anchor_node(x, y, global_map, geometry.PRM_EDGE_SAFETY_MARGIN_M,
+                                ignore_near_m=ANCHOR_IGNORE_NEAR_M, connected_first=True)
 
     def add_stop_node(self, x: float, y: float, global_map=None, edge_safety_margin: float = 0.0,
                       label: str = "stop", is_robot: bool = True) -> int:
@@ -304,12 +284,10 @@ class PRM(EdgeEvaluation, EdgeStats):
 
     def compute_path_cost(self, path_ids):
         """
-        Sum of the weights (with the penalties) along a sequence of nodes.
-
-        allow_direct_first_hop: the first stretch, from the robot to the first waypoint, may
-        not be a graph edge (after a SHORTCUT the robot goes straight to a node further
-        ahead, on a stretch confirmed free by the frontier): it is counted as alpha * distance
-        instead of as a broken plan.
+        Sum of the weights (with the penalties) along a sequence of nodes, as find_path_dijkstra
+        counts them. A first stretch that is not a graph edge but was never discarded counts
+        alpha * its length instead of breaking the plan; a stretch discarded (edge_validity
+        False) makes it infinite: the plan is broken, a replan follows.
         """
         if path_ids is None or len(path_ids) < 2:
             return 0.0
@@ -323,7 +301,7 @@ class PRM(EdgeEvaluation, EdgeStats):
                     break
             key = (min(a, b), max(a, b))
             if (weight is None and i == 0 and a in self.nodes and b in self.nodes
-                    and key not in self.tracker_blocked_edges and self.edge_validity.get(key) is not False):
+                    and self.edge_validity.get(key) is not False):
                 # Only for a stretch that has never been discarded: an edge just removed from the
                 # graph (occupancy, slope, hazard, block) must trigger a replan.
                 (xa, ya), (xb, yb) = self.nodes[a], self.nodes[b]
@@ -402,24 +380,6 @@ class PRM(EdgeEvaluation, EdgeStats):
             node = parents[node]
         return path[::-1]
 
-    def reachable_from(self, start_idx, global_map=None, edge_safety_margin=0.0):
-        """
-        reachable(x, y) -> bool: has the node (x, y) is attached to (anchor_node) a path from
-        start_idx, as find_path_dijkstra(start_idx, node) would answer, with one search for all
-        the points asked. The path to a node from a search run to the end is the one a search
-        stopped at that node finds.
-        """
-        if start_idx not in self.nodes:
-            return lambda px, py: False
-        _dist, parents, _end = self.costs_from(start_idx)
-
-        def reachable(px, py):
-            nid = self.anchor_node(px, py, global_map, edge_safety_margin)
-            return nid is not None and nid in parents
-        return reachable
-
-
-
     def _stable_plan(self, current_path_ids, new_path, margin):
         """Stability check: the new path only if it costs at least `margin` less than the plan
         being followed, or if that plan is broken (an edge got invalidated)."""
@@ -458,17 +418,11 @@ def mark_edge_blocked_soft(prm, idx1, idx2):
     """
     Remove an edge from the graph now, without condemning it forever.
 
-    An edge in `tracker_blocked_edges` is never recreated -- neither by the refresh nor by
-    the edge rebuild: wrong for [EARLY], which discards after one scan: a marginal obstacle
-    seen once would isolate a node for the whole mission.
-
-    Here only the edge and its validity are removed: at the next re-evaluation, if the fresh
-    data says it is free, the edge comes back -- which is exactly the return behaviour
-    refresh_local_edge_weights was written to have.
+    Only the edge and its validity are removed: at the next re-evaluation, if the fresh data
+    says it is free, the edge comes back (refresh_local_edge_weights).
     """
     key = (min(idx1, idx2), max(idx1, idx2))
     prm.edge_validity[key] = False
-    prm.traversed_edges.discard(key)
     prm.edges[idx1] = [(n, w) for n, w in prm.edges.get(idx1, []) if n != idx2]
     prm.edges[idx2] = [(n, w) for n, w in prm.edges.get(idx2, []) if n != idx1]
 

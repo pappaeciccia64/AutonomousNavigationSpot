@@ -18,6 +18,24 @@ def angle_diff(a, b):
     return wrap(a - b)
 
 
+def to_world(ax, ay, ox, oy, yaw):
+    """A point (ax, ay) of a frame with origin (ox, oy) and heading yaw, in the world frame
+    (arrays too)."""
+    c, s = np.cos(yaw), np.sin(yaw)
+    return ox + ax * c - ay * s, oy + ax * s + ay * c
+
+
+def rotate(dx, dy, yaw):
+    """The vector (dx, dy) in a frame turned by yaw: (along, across) that heading (arrays too)."""
+    c, s = np.cos(yaw), np.sin(yaw)
+    return dx * c + dy * s, -dx * s + dy * c
+
+
+def to_local(x, y, ox, oy, yaw):
+    """A world point (x, y) in the frame with origin (ox, oy) and heading yaw (arrays too)."""
+    return rotate(x - ox, y - oy, yaw)
+
+
 def segment_param(x, y, ax, ay, bx, by):
     """Where the projection of (x, y) falls on the line A -> B: 0 at A, 1 at B (not clipped)."""
     abx, aby = bx - ax, by - ay

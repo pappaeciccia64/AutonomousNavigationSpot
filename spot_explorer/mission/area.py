@@ -24,6 +24,7 @@ the point n//2 (the more ahead / more to the left of the two central ones).
 """
 import numpy as np
 
+from spot_explorer import planar
 from spot_explorer.mission.state import MissionState
 
 POINT_SPACING_M = 2.0
@@ -109,15 +110,12 @@ class MissionArea:
 
     def to_world(self, ax, ay):
         """A point of the area frame in the world frame (arrays too: arrays back)."""
-        c, s = np.cos(self.origin_yaw), np.sin(self.origin_yaw)
-        x, y = self.origin_x + ax * c - ay * s, self.origin_y + ax * s + ay * c
+        x, y = planar.to_world(ax, ay, self.origin_x, self.origin_y, self.origin_yaw)
         return (float(x), float(y)) if np.ndim(x) == 0 else (x, y)
 
     def to_area(self, x, y):
         """A world point in the area frame."""
-        dx, dy = x - self.origin_x, y - self.origin_y
-        c, s = np.cos(self.origin_yaw), np.sin(self.origin_yaw)
-        return dx * c + dy * s, -dx * s + dy * c
+        return planar.to_local(x, y, self.origin_x, self.origin_y, self.origin_yaw)
 
     def contains(self, x, y):
         """True if the world point (x, y) is inside the area, borders included (arrays too)."""

@@ -68,9 +68,7 @@ def _emit_mission_summary_once():
         ML.summary_odometry_drift_drift_samples()
         ML.summary_spot_loop_closure_sdk()
         ML.summary_graphnav_re_anchorings_robot()
-        lg_main = MISSION_CTX.get('local_grid')
-        lg_trk = getattr(MISSION_CTX.get('tracker'), '_local_grid', None)
-        ML.summary_scans_discarded_layers_missing(lg_main, lg_trk)
+        ML.summary_scans_discarded_layers_missing(MISSION_CTX.get('local_grid'))
         ML.summary_scan_bundles_saved_scan()
         if MISSION_CTX.get('battery') is not None:
             ML.summary_battery()

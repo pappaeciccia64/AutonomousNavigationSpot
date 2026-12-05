@@ -19,11 +19,10 @@ How to use it
   moment.
 
 Same area, same parameters, same seed: the same graph, bit for bit. With sides multiple of 2 m
-it is also the graph of the missions before 03-12-2026, when the fixed nodes were the centres
+it is also the graph of the missions before 03-12-2026 (world coordinates within 1e-15 m since
+05-12-2026, when the rotation went into planar.to_world), when the fixed nodes were the centres
 of the 2 m mission cells (inserted in the same order: rows to the left, then columns ahead).
 """
-
-import math
 
 import numpy as np
 
@@ -33,13 +32,7 @@ from spot_explorer.planning import edge_evaluation
 from spot_explorer.planning.graph_nodes import (RANDOM_DISTRIBUTIONS, connected_components, draw_seed,
                                                 measured_covering, radius_pairs, random_points)
 from spot_explorer import missionLog as ML
-
-
-def _special_pairs(prm):
-    """Edges travelled by the robot and edges blocked in the attempt, as (min, max) pairs."""
-    out = {(min(a, b), max(a, b)) for a, b in getattr(prm, 'traversed_edges', ())}
-    out |= {(min(a, b), max(a, b)) for a, b in getattr(prm, 'tracker_blocked_edges', ())}
-    return out
+from spot_explorer import planar
 
 
 # ========================================================================================
@@ -72,12 +65,11 @@ class MissionGraph:
         self.seed = int(seed)
         self.covering = covering                  # (maximum, 95th percentile), measured
         self.sampling_note = sampling_note
+        self._distinct_cache = None             # _pairs_distinct, computed once
+        self.last_update = None                 # (pairs evaluated, all, incremental) of add_edges_to_prm
 
-        c, s = math.cos(self.origin_yaw), math.sin(self.origin_yaw)
-        self.xy = np.column_stack((
-            self.origin_xy[0] + xy_local[:, 0] * c - xy_local[:, 1] * s,
-            self.origin_xy[1] + xy_local[:, 0] * s + xy_local[:, 1] * c,
-        ))
+        self.xy = np.column_stack(planar.to_world(xy_local[:, 0], xy_local[:, 1], *self.origin_xy,
+                                                  self.origin_yaw))
 
         deg = np.zeros(len(xy_local), dtype=np.int64)
         for a, b in self.pairs:
@@ -152,14 +144,12 @@ class MissionGraph:
         prm._sync_global_slope_cache()
         added, n_fast = self._evaluate_pairs(prm, todo, global_map, edge_safety_margin)
         self.last_update = (len(todo), len(todo_all), dirty is not None)
-        self._restore_traversed_edges(prm, global_map)
 
         # The areas just re-evaluated are settled. The current live window stays
         # "to redo": its edges were judged on the live data, and next time,
         # with the robot elsewhere, the full build would judge them on the global map.
         prm.dirty_rects = list(prm.live_rects())
         prm.hazards_seen = len(getattr(global_map, 'hazards', ()) or ())
-        prm.special_seen = _special_pairs(prm)
         prm.built = True
         prm.flush_slope_log("build")
         if verbose and dirty is not None:
@@ -220,7 +210,7 @@ class MissionGraph:
             if fast_ok and live_nd[i] and not occ:
                 key = (a, b) if a < b else (b, a)
                 g = cache.get(key) if tm is not None else (0.0, 0.0, False)
-                if key not in prm.tracker_blocked_edges and g is not None and g[2] is False:
+                if g is not None and g[2] is False:
                     prm._add_edge_without_data(a, b, d)
                     added += 1
                     n_fast += 1
@@ -230,54 +220,33 @@ class MissionGraph:
                 added += 1
         return added, n_fast
 
-    @staticmethod
-    def _restore_traversed_edges(prm, global_map):
-        """The edges travelled by the robot are free by construction and are put back anyway
-        (the stop nodes are often below min_edge_length), unless blocked afterwards."""
-        for a, b in list(prm.traversed_edges):
-            if a in prm.nodes and b in prm.nodes:
-                if not prm._traversed_edge_ok(a, b, global_map):
-                    prm.traversed_edges.discard((a, b))
-                    continue
-                (xa, ya), (xb, yb) = prm.nodes[a], prm.nodes[b]
-                prm._evaluate_and_add_edge(a, b, float(math.hypot(xb - xa, yb - ya)), force=True)
-
     def _dirty_pairs(self, prm, global_map, todo):
         """
         Mask of the pairs to re-evaluate (edge rectangle, widened by
         edge_evaluation.DIRTY_MARGIN_M, touching an area of prm.dirty_rects), or None when the full
-        build is needed: graph never built, terrain map reloaded from file (updated areas
-        unknown), a new fall (mark_hazard does not go through a scan).
-
-        The edges travelled by the robot and those blocked in the attempt are always
-        re-evaluated, together with those that were so at the previous update: their outcome
-        depends on those sets, not on the new data. They are few.
+        build is needed: graph never built, a new fall (mark_hazard does not go through a scan).
         """
-        if not getattr(prm, 'built', False) or not hasattr(prm, 'dirty_rects'):
+        if not prm.built:
             return None
-        tm = getattr(prm, 'global_terrain_map', None)
-        if tm is not None and getattr(tm, 'update_rects', None) is None:
-            return None
-        if len(getattr(global_map, 'hazards', ()) or ()) != getattr(prm, 'hazards_seen', 0):
+        if len(getattr(global_map, 'hazards', ()) or ()) != prm.hazards_seen:
             return None
         mask = np.zeros(len(todo), dtype=bool)
         if not todo:
             return mask
-        ia = np.array([p[0] for p in todo]); ib = np.array([p[1] for p in todo])
-        a = np.array([prm.nodes[i] for i in ia]); b = np.array([prm.nodes[i] for i in ib])
+        ia = np.array([p[0] for p in todo])
+        ib = np.array([p[1] for p in todo])
+        a = np.array([prm.nodes[i] for i in ia])
+        b = np.array([prm.nodes[i] for i in ib])
         m = edge_evaluation.DIRTY_MARGIN_M
         xmin, xmax = np.minimum(a[:, 0], b[:, 0]) - m, np.maximum(a[:, 0], b[:, 0]) + m
         ymin, ymax = np.minimum(a[:, 1], b[:, 1]) - m, np.maximum(a[:, 1], b[:, 1]) + m
         for (rx0, rx1, ry0, ry1) in prm.dirty_rects:
             mask |= (xmax >= rx0) & (xmin <= rx1) & (ymax >= ry0) & (ymin <= ry1)
-        special = _special_pairs(prm) | getattr(prm, 'special_seen', set())
-        if special:
-            mask |= np.array([(min(a, b), max(a, b)) in special for a, b in zip(ia.tolist(), ib.tolist())])
         return mask
 
     def _pairs_distinct(self):
         """True if no pair appears twice (in either direction). Computed once."""
-        cached = getattr(self, '_distinct_cache', None)
+        cached = self._distinct_cache
         if cached is None:
             p = np.sort(np.asarray(self.pairs, dtype=np.int64).reshape(-1, 2), axis=1)
             cached = bool(p.shape[0] == 0 or np.unique(p, axis=0).shape[0] == p.shape[0])

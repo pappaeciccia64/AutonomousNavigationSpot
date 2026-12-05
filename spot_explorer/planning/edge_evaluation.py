@@ -20,15 +20,47 @@ from spot_explorer.planning import safe_frontier
 OCCUPANCY_SAMPLES_PER_M = 10
 OCCUPANCY_SAMPLES_MIN = 5
 
+
+def occupancy_samples(d):
+    """How many samples check the occupancy along a segment of length d (or an array of
+    lengths): a step of at most 1/OCCUPANCY_SAMPLES_PER_M, at least OCCUPANCY_SAMPLES_MIN."""
+    if np.ndim(d):
+        return np.maximum(OCCUPANCY_SAMPLES_MIN, np.ceil(d * OCCUPANCY_SAMPLES_PER_M).astype(np.int64) + 1)
+    return max(OCCUPANCY_SAMPLES_MIN, int(np.ceil(d * OCCUPANCY_SAMPLES_PER_M)) + 1)
+
+
+def segment_samples(xy1, xy2, d):
+    """The segments xy1[i] -> xy2[i] (arrays (N, 2), lengths d) sampled by occupancy_samples,
+    grouped by number of samples: yields (indices, xs, ys) with xs, ys (len(indices), m)."""
+    ns = occupancy_samples(d)
+    for m in np.unique(ns):
+        sel = np.nonzero(ns == m)[0]
+        t = np.arange(int(m)) / (int(m) - 1)
+        sx = xy1[sel, 0, None] + t[None, :] * (xy2[sel, 0] - xy1[sel, 0])[:, None]
+        sy = xy1[sel, 1, None] + t[None, :] * (xy2[sel, 1] - xy1[sel, 1])[:, None]
+        yield sel, sx, sy
+
+
+def segment_occupied(global_map, x1, y1, x2, y2, margin, ignore_xy=None, ignore_m=0.0):
+    """True if a sample of the segment (occupancy_samples) is occupied in the global map within
+    margin; the samples within ignore_m of ignore_xy (where the robot is) do not count."""
+    n = occupancy_samples(float(np.hypot(x2 - x1, y2 - y1)))
+    for k in range(n):
+        t = k / (n - 1)
+        sx, sy = x1 + t * (x2 - x1), y1 + t * (y2 - y1)
+        if ignore_xy is not None and np.hypot(sx - ignore_xy[0], sy - ignore_xy[1]) <= ignore_m:
+            continue
+        if global_map.is_occupied(sx, sy, safety_margin=margin):
+            return True
+    return False
+
 # --- Preliminary discard on the live scan ---------------------------------------------------
 # The global map declares a cell occupied only after 2 confirmations, so at the first scan of a
 # place it knows nothing yet. An edge is discarded first if one of its samples (every 10 cm)
 # falls on a cell seen in the current scan with obstacle_distance below LIVE_PREFILTER_OD_M and
 # not under the robot's body.
 #   - The threshold is the frontier distance: it removes the edges the frontier would refuse.
-#   - From a tight spot the exit edges pass near obstacles; the frontier allows them (in the
-#     first metre it is enough not to get closer, see FRONTIER_ESCAPE_DIST_M), so the threshold
-#     must not be higher than the frontier's.
+#   - The frontier has the same threshold everywhere: an edge it would allow is never removed.
 #   - It is a vectorized read, cheap, made before the slope, and redone at every refresh.
 # None = disabled.
 LIVE_PREFILTER_OD_M = geometry.FRONTIER_CLEARANCE_M
@@ -183,6 +215,10 @@ class EdgeEvaluation:
         # counts of the last refresh (recomputed, reused profile, untouched).
         self._live_eval = {}
         self.refresh_counts_last = (0, 0, 0)
+        self._temp_links = []           # neighbours of the robot's temporary node (connect_point)
+        self._node_arrays_cache = None  # (key, ids, xy, positions) of _node_arrays
+        self._occ_changes_seen = 0      # occupancy changes of the global map already applied
+        self._gs_index_of = None        # the slope cache the index was built for
 
     def set_global_terrain_map(self, global_terrain_map):
         """
@@ -339,15 +375,9 @@ class EdgeEvaluation:
         out = np.zeros(len(d), dtype=bool)
         if len(d) == 0 or self.live_obstacles is None or LIVE_PREFILTER_OD_M is None:
             return out
-        if getattr(self, 'live_snap', None) is not None:
+        if self.live_snap is not None:
             return self._frontier_blocked_xy(xy1, xy2, d)
-        ns = np.maximum(OCCUPANCY_SAMPLES_MIN,
-                        np.ceil(d * OCCUPANCY_SAMPLES_PER_M).astype(np.int64) + 1)
-        for m in np.unique(ns):
-            sel = np.nonzero(ns == m)[0]
-            t = np.arange(int(m)) / (int(m) - 1)
-            sx = xy1[sel, 0, None] + t[None, :] * (xy2[sel, 0] - xy1[sel, 0])[:, None]
-            sy = xy1[sel, 1, None] + t[None, :] * (xy2[sel, 1] - xy1[sel, 1])[:, None]
+        for sel, sx, sy in segment_samples(xy1, xy2, d):
             out[sel] = self._live_blocked_samples(sx, sy).any(axis=1)
         return out
 
@@ -379,11 +409,10 @@ class EdgeEvaluation:
         near = np.nonzero((x0 - reach <= xy[:, 0]) & (xy[:, 0] <= x1 + reach)
                           & (y0 - reach <= xy[:, 1]) & (xy[:, 1] <= y1 + reach))[0].tolist()
         ia, ib = [], []
-        trav = self.traversed_edges
         for i in near:
             a = ids[i]
             for b, _w in self.edges.get(a, ()):
-                if b <= a or (a, b) in skip_keys or (a, b) in trav:
+                if b <= a or (a, b) in skip_keys:
                     continue
                 ia.append(i)
                 ib.append(pos[b])
@@ -416,8 +445,7 @@ class EdgeEvaluation:
         the robot that have at least one end in the scan window, including those discarded
         before: an edge removed for a noisy reading becomes valid again as soon as the data
         says so, and an edge crossing a wall just seen towards a distant node is re-examined
-        at once. The edges travelled by the robot (traversed_edges) are not touched. Returns
-        the re-evaluated nodes.
+        at once. Returns the re-evaluated nodes.
         """
         if self.current_grad_2d is None or self.grid_origin_x is None or self.cell_size is None:
             return set()
@@ -439,14 +467,11 @@ class EdgeEvaluation:
 
         # Live slopes of all the pairs to evaluate in one go (same numbers as the
         # edge-by-edge computation). Those _refresh_edge does not evaluate are skipped: discarded for
-        # occupancy, blocked up close, travelled by the robot (if one of the latter turns out
-        # to need re-evaluation, its profile is computed edge by edge).
+        # occupancy, or with a profile to reuse.
         live_profs = [None] * len(pairs)
         reuse, cov, mid_d = self._reusable_profiles(pairs, occ_flags)
         if pairs:
-            skip = np.array([bool(o) or r is not None or (min(a, b), max(a, b)) in self.tracker_blocked_edges
-                             or (min(a, b), max(a, b)) in self.traversed_edges
-                             for (a, b, _d), o, r in zip(pairs, occ_flags, reuse)], dtype=bool)
+            skip = np.array([bool(o) or r is not None for o, r in zip(occ_flags, reuse)], dtype=bool)
             live_profs = self.precompute_arc_slopes(pairs, skip=skip)
 
         self._refresh_pairs_loop(pairs, occ_flags, live_profs, reuse, cov, mid_d, global_map)
@@ -498,7 +523,7 @@ class EdgeEvaluation:
         """Take the temporary node of connect_point out of the graph, with its edges."""
         if TEMP_NODE not in self.nodes:
             return
-        for n in getattr(self, '_temp_links', ()):
+        for n in self._temp_links:
             if n in self.edges:
                 self.edges[n] = [(m, w) for m, w in self.edges[n] if m != TEMP_NODE]
             key = (min(TEMP_NODE, n), max(TEMP_NODE, n))
@@ -537,8 +562,8 @@ class EdgeEvaluation:
     def _node_arrays(self):
         """(ids, xy) of all the nodes in the order of self.nodes, rebuilt only
         when a node is added (roadmap.PRM.add_node: nodes_version); the nodes never move."""
-        key = (getattr(self, 'nodes_version', 0), len(self.nodes))
-        c = getattr(self, '_node_arrays_cache', None)
+        key = (self.nodes_version, len(self.nodes))
+        c = self._node_arrays_cache
         if c is None or c[0] != key:
             ids = list(self.nodes.keys())
             xy = np.array([self.nodes[i] for i in ids], dtype=np.float64) if ids else np.empty((0, 2))
@@ -567,8 +592,8 @@ class EdgeEvaluation:
     def _without_settled(self, pairs, global_map):
         """SETTLED_EDGES: the pairs to evaluate (those not settled, see SETTLED_EDGES) and how
         many were left as they are."""
-        changes = getattr(global_map, 'occ_changes', None) if global_map is not None else None
-        seen = getattr(self, '_occ_changes_seen', 0)
+        changes = global_map.occ_changes if global_map is not None else None
+        seen = self._occ_changes_seen
         new = changes[seen:] if changes else []
         self._occ_changes_seen = len(changes) if changes else 0
         changed_xy = None
@@ -698,6 +723,20 @@ class EdgeEvaluation:
             self.edges[idx1].append((idx2, weight))
             self.edges[idx2].append((idx1, weight))
 
+    def _slope_veto(self, key, idx1, idx2, live_prof):
+        """The slope with the body of edge key (live_prof: computed in batch; None: here), kept
+        for the viewers, and its veto: (profile, (longitudinal, lateral, has data), vetoed)."""
+        x1, y1 = self.nodes[idx1]
+        x2, y2 = self.nodes[idx2]
+        prof = (live_prof if live_prof is not None
+                else self.compute_arc_slope_profile(x1, y1, x2, y2, body=True))
+        slope = body_slope(prof)
+        vetoed = False
+        if slope[2]:
+            self.edge_slope_info[key] = (slope[0], slope[1])  # for visualization, no recomputation
+            vetoed = self._record_slope_veto(key, slope[0], slope[1])
+        return prof, slope, vetoed
+
     def _refresh_edge(self, idx1, idx2, dist, global_map, occ_blocked, live_prof):
         """
         Re-evaluate one edge of the refresh: occ_blocked is the occupancy outcome already
@@ -705,13 +744,6 @@ class EdgeEvaluation:
         Returns the slope profile used (None if not computed).
         """
         key = (min(idx1, idx2), max(idx1, idx2))
-        if key in self.tracker_blocked_edges:
-            return None  # block confirmed up close (safe frontier) -- never recreated
-        if key in self.traversed_edges:
-            if self._traversed_edge_ok(idx1, idx2, global_map):
-                return None  # travelled by the robot: free by construction
-            self.traversed_edges.discard(key)   # now crosses the spot of a fall
-
         old_valid = self.edge_validity.get(key)  # None if the edge had never been evaluated before
         prof = (0.0, 0.0, False)
         blocked = bool(occ_blocked)
@@ -720,15 +752,8 @@ class EdgeEvaluation:
         else:
             # A single terrain reading; veto and cost use the same value, the one
             # with the body (see body_slope and slopes.ARC_BODY_EXTENSION_M).
-            x1, y1 = self.nodes[idx1]
-            x2, y2 = self.nodes[idx2]
-            prof = (live_prof if live_prof is not None
-                    else self.compute_arc_slope_profile(x1, y1, x2, y2, body=True))
-            long_slope, lat_slope, has_slope_data = body_slope(prof)
+            prof, (long_slope, lat_slope, has_slope_data), blocked = self._slope_veto(key, idx1, idx2, live_prof)
             if has_slope_data:
-                self.edge_slope_info[key] = (long_slope, lat_slope)  # for visualization, no recomputation
-                if self._record_slope_veto(key, long_slope, lat_slope):
-                    blocked = True
 
                 # --- Diagnostics only: an edge near the threshold that changes state between two
                 # consecutive refreshes may indicate oscillation due to sensor noise
@@ -905,7 +930,7 @@ class EdgeEvaluation:
         """
         Drop the cache entries on which the global map has changed: the edges whose
         rectangle (widened by the lateral slice) intersects an area updated after the
-        computation. If the map does not record the updated areas, clear everything (always correct).
+        computation.
         """
         tm = self.global_terrain_map
         if tm is None:
@@ -914,12 +939,9 @@ class EdgeEvaluation:
         if id(tm) != self._gslope_map_id:
             self._gslope_cache.clear()
             self._gslope_map_id = id(tm)
-            self._gslope_seen_updates = len(getattr(tm, 'update_rects', None) or [])
+            self._gslope_seen_updates = len(tm.update_rects)
             return
-        rects = getattr(tm, 'update_rects', None)
-        if rects is None:
-            self._gslope_cache.clear()
-            return
+        rects = tm.update_rects
         new = rects[self._gslope_seen_updates:]
         self._gslope_seen_updates = len(rects)
         if not new or not self._gslope_cache:
@@ -933,7 +955,7 @@ class EdgeEvaluation:
         cache.
         """
         cache = self._gslope_cache
-        if cache.cleared or getattr(self, '_gs_index_of', None) is not cache:
+        if cache.cleared or self._gs_index_of is not cache:
             self._gs_index_of = cache
             self._gs_keys, self._gs_box, self._gs_alive = [], np.empty((0, 4)), np.empty(0, dtype=bool)
             cache.cleared = False
@@ -973,22 +995,6 @@ class EdgeEvaluation:
             self._gs_keys = [self._gs_keys[j] for j in keep]
             self._gs_box, self._gs_alive = box[keep], alive[keep]
 
-    def _traversed_edge_ok(self, a, b, global_map) -> bool:
-        """
-        An edge travelled by the robot stays in the graph without checks (it is free by
-        construction), except if it was blocked afterwards (confirmed block or physical failure)
-        or if it now passes over the spot of a fall: an edge travelled on the way out and then
-        blocked must not come back into the graph at the next rebuild.
-        """
-        key = (min(a, b), max(a, b))
-        if key in self.tracker_blocked_edges:
-            return False
-        if global_map is not None and hasattr(global_map, 'segment_hits_hazard'):
-            (xa, ya), (xb, yb) = self.nodes[a], self.nodes[b]
-            if global_map.segment_hits_hazard(xa, ya, xb, yb, geometry.PRM_EDGE_SAFETY_MARGIN_M):
-                return False
-        return True
-
     def _occupancy_blocked(self, idx1, idx2, dist, global_map, edge_safety_margin,
                            use_live=True) -> bool:
         """
@@ -1004,17 +1010,7 @@ class EdgeEvaluation:
         ignore_xy = None
         if self.robot_node is not None and self.robot_node in (idx1, idx2) and self.robot_node_ignore_m > 0:
             ignore_xy = self.nodes[self.robot_node]
-        # ceil + 1: step between samples <= 1/OCCUPANCY_SAMPLES_PER_M.
-        num_samples = max(OCCUPANCY_SAMPLES_MIN, int(np.ceil(dist * OCCUPANCY_SAMPLES_PER_M)) + 1)
-        for k in range(num_samples):
-            t = k / (num_samples - 1)
-            sx = x1 + t * (x2 - x1)
-            sy = y1 + t * (y2 - y1)
-            if ignore_xy is not None and np.hypot(sx - ignore_xy[0], sy - ignore_xy[1]) <= self.robot_node_ignore_m:
-                continue
-            if global_map.is_occupied(sx, sy, safety_margin=edge_safety_margin):
-                return True
-        return False
+        return segment_occupied(global_map, x1, y1, x2, y2, edge_safety_margin, ignore_xy, self.robot_node_ignore_m)
 
     def _occupancy_blocked_many(self, pairs, global_map, edge_safety_margin):
         """
@@ -1045,19 +1041,13 @@ class EdgeEvaluation:
         xy1 = np.array([self.nodes[a] for a in a_ids], dtype=np.float64)
         xy2 = np.array([self.nodes[b] for b in b_ids], dtype=np.float64)
         d = np.array([p[2] for p in pairs], dtype=np.float64)
-        ns = np.maximum(OCCUPANCY_SAMPLES_MIN,
-                        np.ceil(d * OCCUPANCY_SAMPLES_PER_M).astype(np.int64) + 1)
         ignore_xy = None
         touches = np.zeros(n_pairs, dtype=bool)
         if self.robot_node is not None and self.robot_node_ignore_m > 0 and self.robot_node in self.nodes:
             ignore_xy = self.nodes[self.robot_node]
             touches = np.array([(a == self.robot_node) or (b == self.robot_node)
                                 for a, b in zip(a_ids, b_ids)], dtype=bool)
-        for m in np.unique(ns):
-            sel = np.nonzero(ns == m)[0]
-            t = np.arange(int(m)) / (int(m) - 1)
-            sx = xy1[sel, 0, None] + t[None, :] * (xy2[sel, 0] - xy1[sel, 0])[:, None]
-            sy = xy1[sel, 1, None] + t[None, :] * (xy2[sel, 1] - xy1[sel, 1])[:, None]
+        for sel, sx, sy in segment_samples(xy1, xy2, d):
             keep = None
             if ignore_xy is not None and touches[sel].any():
                 near = np.hypot(sx - ignore_xy[0], sy - ignore_xy[1]) <= self.robot_node_ignore_m
@@ -1065,13 +1055,13 @@ class EdgeEvaluation:
             occ = global_map.occupied_many(sx, sy, safety_margin=edge_safety_margin)
             if keep is not None:
                 occ &= keep
-            if getattr(self, 'live_snap', None) is not None:
+            if self.live_snap is not None:
                 # Where the scan of this cycle sees, it decides (with the frontier's rule, see
                 # _frontier_blocked_xy); the global map only where it does not see.
                 rows, cols, inside = safe_frontier._cells(self.live_snap, sx, sy)
                 occ &= ~(inside & self.live_snap.seen[rows, cols])
             out[sel] = occ.any(axis=1)
-        if getattr(self, 'live_snap', None) is not None:
+        if self.live_snap is not None:
             # The spots of a fall stay blocking also where the scan sees: there the terrain
             # looks normal to the sensors (see GlobalGrid.mark_hazard).
             out |= self._hazard_hits(xy1, xy2, global_map, edge_safety_margin)
@@ -1202,14 +1192,11 @@ class EdgeEvaluation:
 
     def _evaluate_and_add_edge(self, idx1: int, idx2: int, dist: float,
                                global_map=None, edge_safety_margin: float = 0.0,
-                               force: bool = False, occ_blocked=None,
+                               occ_blocked=None,
                                fresh: bool = False, live_prof=None) -> bool:
         """
         Decide whether edge idx1-idx2 is allowed and, if so, add it with its weight.
-        Checks in order: edge blocked, occupancy, slope with the body; then the weight.
-
-        force=True skips the vetoes and adds the edge anyway: only for the stretch the robot
-        has just travelled on its own legs, free by construction.
+        Checks in order: occupancy, slope with the body; then the weight.
         occ_blocked: outcome already computed by _occupancy_blocked_many (None = computed here).
         fresh=True: the adjacencies have just been cleared, there is no old edge to remove.
         live_prof: slope profile already computed in batch (precompute_arc_slopes).
@@ -1219,36 +1206,22 @@ class EdgeEvaluation:
         x2, y2 = self.nodes[idx2]
         key = (min(idx1, idx2), max(idx1, idx2))
 
-        long_slope, lat_slope, has_slope_data = 0.0, 0.0, False
-        prof = (long_slope, lat_slope, has_slope_data)
-        if not force:
-            if key in self.tracker_blocked_edges:
+        # Occupancy (live scan and global map).
+        if global_map is not None and edge_safety_margin > 0.0:
+            blocked_now = (bool(occ_blocked) if occ_blocked is not None else
+                           self._occupancy_blocked(idx1, idx2, dist, global_map, edge_safety_margin))
+            if blocked_now:
+                self._record_occupancy_veto(key)
                 self.edge_validity[key] = False
                 return False
 
-            # Occupancy (live scan and global map).
-            if global_map is not None and edge_safety_margin > 0.0:
-                blocked_now = (bool(occ_blocked) if occ_blocked is not None else
-                               self._occupancy_blocked(idx1, idx2, dist, global_map, edge_safety_margin))
-                if blocked_now:
-                    self._record_occupancy_veto(key)
-                    self.edge_validity[key] = False
-                    return False
+        # Slope with the body, forward or sideways.
+        prof, _slope, vetoed = self._slope_veto(key, idx1, idx2, live_prof)
+        if vetoed:
+            self.edge_validity[key] = False
+            return False
 
-            # Slope with the body, forward or sideways. live_prof = profile already computed in
-            # batch (precompute_arc_slopes).
-            prof = (live_prof if live_prof is not None
-                    else self.compute_arc_slope_profile(x1, y1, x2, y2, body=True))
-            long_slope, lat_slope, has_slope_data = body_slope(prof)
-            if has_slope_data:
-                self.edge_slope_info[key] = (long_slope, lat_slope)  # for visualization
-                if self._record_slope_veto(key, long_slope, lat_slope):
-                    self.edge_validity[key] = False
-                    return False
-
-        weight = self._compute_edge_weight(
-            idx1, idx2, dist,
-            precomputed_slope=(None if force else prof))
+        weight = self._compute_edge_weight(idx1, idx2, dist, precomputed_slope=prof)
 
         if fresh:
             self.edges.setdefault(idx1, []).append((idx2, weight))

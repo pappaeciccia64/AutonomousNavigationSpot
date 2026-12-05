@@ -12,8 +12,8 @@ Rebuilt as: terrain int16 with that scale and offset (so 'raw 0' means what it m
 day: the cells never written), the other two float32 with their exact values. Grid frame:
 its corner at grid_origin; for terrain its z puts the decoded heights back where they were
 (the never-written cells, raw 0, sat at about z 0 in VISION); z = 0 for the other two
-layers, because the decoder adds the frame z to the values of every terrain-type layer
-(see percorso step 1, note 5).
+layers (until 05-12-2026 the decoder added the frame z to terrain_valid too; on Spot that z
+is 0, the values were exact 0/1).
 """
 import numpy as np
 from bosdyn.api import local_grid_pb2, robot_state_pb2

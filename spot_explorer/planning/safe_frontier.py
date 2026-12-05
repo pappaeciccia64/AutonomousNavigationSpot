@@ -1,17 +1,15 @@
-"""Safe frontier: how far the planned path is confirmed free now, on the filtered scan; the thread that recomputes it during the move."""
+"""Safe frontier: how far the planned path is confirmed free now, on the filtered scan; the
+planning thread of the cruise (ArcVerificationTracker)."""
 import threading
-import traceback
 import time
+import traceback
+
 import numpy as np
-from bosdyn.client.robot_state import RobotStateClient
-from bosdyn.client.frame_helpers import get_a_tform_b, VISION_FRAME_NAME, BODY_FRAME_NAME
-from spot_explorer.robot import connection
-from spot_explorer.perception import geometry
-from spot_explorer.perception import slopes
-from spot_explorer.perception import spot_grid
-from spot_explorer.perception import low_obstacles
+
+from spot_explorer.perception import geometry, slopes, spot_grid
 from spot_explorer.robot.errors import ROBOT_ERRORS, describe
 from spot_explorer import missionLog as ML
+from spot_explorer import planar
 
 
 # =========================================================================
@@ -245,9 +243,7 @@ def _under_body(snap, xs, ys):
     yaw = getattr(snap, 'robot_yaw', None)
     if yaw is None:
         return np.hypot(dx, dy) <= geometry.ROBOT_HALF_WIDTH_M
-    c, s = np.cos(yaw), np.sin(yaw)
-    along = c * dx + s * dy
-    across = -s * dx + c * dy
+    along, across = planar.rotate(dx, dy, yaw)
     return (np.abs(along) <= geometry.ROBOT_HALF_LENGTH_M) & (np.abs(across) <= geometry.ROBOT_HALF_WIDTH_M)
 
 
@@ -260,7 +256,7 @@ def _cells(snap, xs, ys):
     return np.clip(rows, 0, ny - 1), np.clip(cols, 0, nx - 1), inside
 
 
-def sample_flags(snap, xs, ys, thr, use_latch=True, nominal_mask=None):
+def sample_flags(snap, xs, ys, thr):
     """
     The rule of "can the robot pass here now", point by point, on the scan of this cycle: the
     safe frontier applies it along the path, the PRM to the edges of the scan window
@@ -269,8 +265,8 @@ def sample_flags(snap, xs, ys, thr, use_latch=True, nominal_mask=None):
     distance from the centre line to the nearest obstacle:
         no_data   outside the window, or never seen (except within FRONTIER_ROBOT_RADIUS_M of
                   the robot: under and around the body the sensors do not see the ground)
-        obstacle  obstacle_distance below thr (and, with use_latch, the hysteresis cells where
-                  nominal_mask is True: see _ObstacleHistory), except under the body
+        obstacle  obstacle_distance below thr, or a cell held blocking by the hysteresis (see
+                  _ObstacleHistory), except under the body
         rough     roughness veto, except within FRONTIER_ROBOT_RADIUS_M of the robot
     Returns (rows, cols, inside, od, under_body, no_data, obstacle, rough).
     """
@@ -280,9 +276,8 @@ def sample_flags(snap, xs, ys, thr, use_latch=True, nominal_mask=None):
     under_body = _under_body(snap, xs, ys)
     no_data = ~inside | (~snap.seen[rows, cols] & ~near_robot)
     obstacle = inside & (od < thr) & ~under_body
-    if snap.blocked_latch is not None and use_latch:
-        nominal = np.ones(np.shape(xs), dtype=bool) if nominal_mask is None else nominal_mask
-        obstacle |= inside & nominal & snap.blocked_latch[rows, cols] & ~under_body
+    if snap.blocked_latch is not None:
+        obstacle |= inside & snap.blocked_latch[rows, cols] & ~under_body
     rough = inside & snap.rough_veto[rows, cols] & ~near_robot
     return rows, cols, inside, od, under_body, no_data, obstacle, rough
 
@@ -310,32 +305,17 @@ def _polyline_samples(polyline, step):
             np.concatenate(seg).astype(int), s0)
 
 
-def compute_safe_frontier(polyline, snap, extend_end_m=None, check_slope=True, body=None,
-                          air_m=None, allow_escape=True):
+def compute_safe_frontier(polyline, snap):
     """
-    How far the path is confirmed free now.
+    How far the path is confirmed free now, for the robot walking it facing where it goes:
+    the centre line at least FRONTIER_CLEARANCE_M (half width + ROBOT_CLEARANCE_AIR_M) from
+    every obstacle, with the hysteresis of the filtered scan (sample_flags), no roughness veto,
+    seen ground, and no stretch too steep. The last segment is extended by half a body length
+    beyond the goal, to check the ground under the nose when the robot gets there. The samples
+    under the robot's body now are never an obstacle (see _under_body).
 
-    Args:
-        polyline: [(x, y), ...] -- the first point is the robot position, then the waypoints.
-        snap: GridSnapshot of the scan.
-        extend_end_m: extend the last segment by this length beyond the goal, to also check
-            the terrain under the nose when the robot gets there. Default
-            FRONTIER_BODY_HALF_LENGTH_M.
-        check_slope: also check the slope of the free stretches.
-        body: (half footprint along the travel, half footprint across). Default: robot facing
-            where it goes (0.55, 0.25).
-        air_m: air between flank and obstacle. None = ROBOT_CLEARANCE_AIR_M (0.05), i.e. the
-            minimum distance 0.30 with which it decides to start. The stop thread passes
-            geometry.FRONTIER_ABORT_AIR_M (0.0): while moving it only stops for a real
-            intrusion, closer than half the width (0.25). The 5 cm between the two thresholds
-            avoid stopping on a stretch just declared free. With an air different from the
-            nominal one the hysteresis does not apply (it is tuned on the 0.30 threshold).
-
-        allow_escape: the exit rule from a tight space (see below). The cruise passes False:
-            recomputed every cycle from where the robot has got to, the rule would lower the
-            threshold a little each time and let the robot creep towards a wall.
-
-        The samples under the robot's body now are never an obstacle (see _under_body).
+    polyline: [(x, y), ...] -- the first point is the robot position, then the waypoints.
+    snap: GridSnapshot of the scan.
 
     Returns: dict with
         dist        distance along the path of the first non-free point (m)
@@ -344,62 +324,35 @@ def compute_safe_frontier(polyline, snap, extend_end_m=None, check_slope=True, b
         value       the value that stopped the frontier (obstacle_distance, slope, ...)
         path_len    length of the real path, without extension
         od_robot    obstacle_distance under the robot
-        clearance   minimum distance applied on the first stretch
+        clearance, clearance_nominal   the minimum distance applied (the same)
+        half_along  the half body length the nose takes beyond the centre
         robot_xy, time
     """
-    half_along, half_across = body if body is not None else (geometry.FRONTIER_BODY_HALF_LENGTH_M,
-                                                             geometry.ROBOT_HALF_WIDTH_M)
-    use_latch = air_m is None
-    clearance_nominal = half_across + (geometry.ROBOT_CLEARANCE_AIR_M if air_m is None else float(air_m))
-    if extend_end_m is None:
-        extend_end_m = half_along
+    half_along = geometry.FRONTIER_BODY_HALF_LENGTH_M
+    clearance = geometry.ROBOT_HALF_WIDTH_M + geometry.ROBOT_CLEARANCE_AIR_M
     pl = [(float(x), float(y)) for x, y in polyline]
 
     # Real length and extension beyond the goal
     path_len = float(sum(np.hypot(pl[k + 1][0] - pl[k][0], pl[k + 1][1] - pl[k][1])
                          for k in range(len(pl) - 1)))
-    if len(pl) >= 2 and extend_end_m > 0:
+    if len(pl) >= 2:
         (xa, ya), (xb, yb) = pl[-2], pl[-1]
         L = np.hypot(xb - xa, yb - ya)
         if L > 1e-6:
-            pl.append((xb + extend_end_m * (xb - xa) / L, yb + extend_end_m * (yb - ya) / L))
+            pl.append((xb + half_along * (xb - xa) / L, yb + half_along * (yb - ya) / L))
 
     xs, ys, ss, seg, _ = _polyline_samples(pl, geometry.FRONTIER_SAMPLE_STEP_M)
 
-    # obstacle_distance under the robot: decides whether we are already in a tight space
     r0, c0, in0 = _cells(snap, np.array([snap.robot_x]), np.array([snap.robot_y]))
     od_robot = float(snap.obstacle_dist[r0[0], c0[0]]) if in0[0] else np.inf
-    clearance_escape = (max(geometry.FRONTIER_MIN_CLEARANCE_M, min(clearance_nominal, od_robot - 0.02))
-                        if allow_escape else clearance_nominal)
-    thr = np.where(ss < geometry.FRONTIER_ESCAPE_DIST_M, clearance_escape, clearance_nominal)
 
     # The rule point by point (sample_flags). Hysteresis: a cell already blocking stays so
     # until it rises above FRONTIER_CLEARANCE_M + OBSTACLE_HYSTERESIS_M (see _ObstacleHistory).
-    # Only where the nominal threshold applies: where the exit rule lowered it the robot is
-    # getting out of a tight space, and the hysteresis would pin it there.
-    rows, cols, inside, od, under_body, no_data, obstacle, rough = sample_flags(
-        snap, xs, ys, thr, use_latch=use_latch, nominal_mask=thr >= clearance_nominal - 1e-9)
-    # Exit rule from a tight space: in the first metre (FRONTIER_ESCAPE_DIST_M) the
-    # threshold drops to od_robot - 2 cm, but the promise "do not get closer than you
-    # already are" holds: a sample below the nominal threshold is allowed only if it does not
-    # drop below the best reached so far along the path (minus the tolerance). Moving away yes,
-    # getting closer again no: a pole on the flank a bit further ahead stays blocking.
-    if clearance_escape < clearance_nominal:
-        od_capped = np.minimum(np.where(inside, od, clearance_nominal), clearance_nominal)
-        # Under the body the reference is the robot's distance now, not the readings under
-        # the belly (which would raise "the best reached" for no reason).
-        od_capped = np.where(under_body, min(od_robot, clearance_nominal), od_capped)
-        best_so_far = np.maximum.accumulate(od_capped)
-        in_escape = inside & (ss < geometry.FRONTIER_ESCAPE_DIST_M) & (od < clearance_nominal) & ~under_body
-        # Tolerance: at least 1.5 cells. obstacle_distance goes in steps of one cell (3 cm), and
-        # along a wall almost parallel to the path a step must not count as
-        # riavvicinamento.
-        tol = max(0.02, 1.5 * snap.cell_size)
-        obstacle = obstacle | (in_escape & (od < best_so_far - tol))
+    rows, cols, inside, od, under_body, no_data, obstacle, rough = sample_flags(snap, xs, ys, clearance)
 
     bad = no_data | obstacle | rough
-    result = dict(path_len=path_len, od_robot=od_robot, clearance=clearance_escape,
-                  clearance_nominal=clearance_nominal, half_along=half_along,
+    result = dict(path_len=path_len, od_robot=od_robot, clearance=clearance,
+                  clearance_nominal=clearance, half_along=half_along,
                   robot_xy=(snap.robot_x, snap.robot_y), time=snap.time)
 
     if bad.any():
@@ -408,12 +361,11 @@ def compute_safe_frontier(polyline, snap, extend_end_m=None, check_slope=True, b
             reason, value = 'end_of_data', None
         elif obstacle[k]:
             reason, value = 'obstacle', float(od[k])
-            # The EFFECTIVE threshold at that point and whether the hysteresis decided, for the log:
-            # without it, an obstacle at 0.27 m stopping the robot with a 0.25 m minimum would look like a contradiction.
-            result['stop_threshold'] = float(thr[k])
-            result['stop_by_latch'] = bool(
-                snap.blocked_latch is not None and use_latch
-                and snap.blocked_latch[rows[k], cols[k]] and od[k] >= thr[k])
+            # The threshold at that point and whether the hysteresis decided, for the log:
+            # without it, an obstacle at 0.31 m stopping the robot would look like a contradiction.
+            result['stop_threshold'] = clearance
+            result['stop_by_latch'] = bool(snap.blocked_latch is not None
+                                           and snap.blocked_latch[rows[k], cols[k]] and od[k] >= clearance)
         else:
             reason, value = 'roughness', None
         dist, stop_xy = float(ss[k]), (float(xs[k]), float(ys[k]))
@@ -425,7 +377,7 @@ def compute_safe_frontier(polyline, snap, extend_end_m=None, check_slope=True, b
     # too steep the frontier moves back to its start. Same function and same threshold as the
     # PRM on the edge between the nodes (the PRM also uses the value with the body, so it is
     # stricter: the frontier cannot refuse for slope an edge the PRM has accepted).
-    if check_slope and slopes.FRONTIER_SLOPE_MIN_LENGTH_M > 0:
+    if slopes.FRONTIER_SLOPE_MIN_LENGTH_M > 0:
         s_start = 0.0
         for k in range(len(pl) - 1):
             (x1, y1), (x2, y2) = pl[k], pl[k + 1]
@@ -462,8 +414,7 @@ def allowed_advance(frontier):
     """
     if frontier['reason'] == 'end_of_path':
         return frontier['path_len']
-    half_along = frontier.get('half_along', geometry.FRONTIER_BODY_HALF_LENGTH_M)
-    return max(0.0, frontier['dist'] - half_along - geometry.FRONTIER_MARGIN_M)
+    return max(0.0, frontier['dist'] - frontier['half_along'] - geometry.FRONTIER_MARGIN_M)
 
 
 def point_along(polyline, s):
@@ -484,22 +435,11 @@ def point_along(polyline, s):
 # =============================================================================
 class ArcVerificationTracker:
     """
-    Background thread that recomputes the safe frontier on the current path at every scan
-    (~5 Hz), with its own fresh data.
-
-    Used during the move: the main loop queries it to stop the robot if the frontier gets
-    shorter than the point it is heading to. Before starting the main loop computes the
-    frontier itself, on its own scan.
-
-    The result carries the version of the path it was computed on: after a replan an old
-    frontier cannot be mistaken for a new one.
-
-    Planning mode (cruise, continuous motion): start_planning(job) makes the same thread run
-    job() -- the whole planning cycle, see mission/planning_cycle.CruisePlanner -- every
-    period_s instead of the frontier alone, and publish its result as the plan
-    (get_plan, with 'version' and 'time'). While it plans, the thread is the only one
-    touching graph and maps; stop_planning() returns when the cycle running has ended, so
-    after it the main thread can take them back.
+    The planning thread of the cruise: start_planning(job) makes it run job() -- the whole
+    planning cycle, see mission/planning_cycle.CruisePlanner -- every period_s and publish its
+    result as the plan (get_plan, with 'version' and 'time'). While it plans, the thread is the
+    only one touching graph and maps; stop_planning() returns when the cycle running has
+    ended, so after it the main thread can take them back.
 
     Errors in the thread (robot/errors.py): a robot error (an SDK request failing) is logged
     and the next cycle tries again; anything else is a bug: it is kept in `error`, printed
@@ -510,17 +450,10 @@ class ArcVerificationTracker:
 
     def __init__(self, robot):
         self.robot = robot
-        self._robot_state_client = self.robot.ensure_client(RobotStateClient.default_service_name)
-        self._local_grid = spot_grid.LocalGrid(self.robot)
         self._lock = threading.Lock()
-        self._waypoints = []          # [(x, y), ...] without the robot position
-        self._extend_end_m = None
-        self._body = None
-        self._path_version = 0
-        self._latest = None           # last frontier computed
         self._running = False
         self._thread = None
-        self._job = None              # planning mode: the cycle to run (None = frontier only)
+        self._job = None              # the planning cycle to run (None = idle)
         self._job_period_s = 0.4
         self._plan = None
         self._plan_version = 0
@@ -529,28 +462,6 @@ class ArcVerificationTracker:
         self.error = None             # (exception, traceback text): a bug in the thread
 
     # --- interface for the main loop -----------------------------------------------------
-    def update_path(self, waypoints_xy, extend_end_m=None, body=None):
-        """
-        Set the path to follow (waypoints only). Returns the new version.
-        body: body footprint relative to the travel (see compute_safe_frontier), to pass
-        when the robot walks without turning.
-        """
-        with self._lock:
-            self._waypoints = [(float(x), float(y)) for x, y in waypoints_xy]
-            self._extend_end_m = extend_end_m
-            self._body = body
-            self._path_version += 1
-            self._latest = None
-            return self._path_version
-
-    def clear_path(self):
-        self.update_path([])
-
-    def get_frontier(self):
-        """Copy of the last frontier (dict) with 'path_version', or None."""
-        with self._lock:
-            return None if self._latest is None else dict(self._latest)
-
     def start_planning(self, job, period_s=0.4):
         """Planning mode: run job() every period_s at most and publish its result (get_plan);
         a cycle longer than period_s is followed at once by the next. job() returning None
@@ -560,7 +471,7 @@ class ArcVerificationTracker:
             self._plan = None
 
     def stop_planning(self):
-        """Back to the frontier alone. Returns when the planning cycle running has ended."""
+        """Planning stopped. Returns when the planning cycle running has ended."""
         with self._lock:
             self._job = None
         with self._cycle_lock:
@@ -579,7 +490,7 @@ class ArcVerificationTracker:
             raise again from exc
 
     def _fail(self, where, e):
-        """A bug in the thread: kept, printed once, and the thread stops planning and checking."""
+        """A bug in the thread: kept, printed once, and the thread stops planning."""
         tb = traceback.format_exc()
         with self._lock:
             if self.error is None:
@@ -622,35 +533,8 @@ class ArcVerificationTracker:
                 job, period = self._job, self._job_period_s
             if job is not None:
                 self._planning_cycle(job, period)
-                continue
-            with self._lock:
-                waypoints = list(self._waypoints)
-                extend = self._extend_end_m
-                body = self._body
-                version = self._path_version
-            if not waypoints:
+            else:
                 time.sleep(0.2)
-                continue
-            try:
-                snap = self._fresh_snapshot()
-                if snap is None:
-                    time.sleep(0.2)
-                    continue
-                # This frontier is only for the stop halfway through a move: intrusion threshold
-                # (half width, without air), see geometry.FRONTIER_ABORT_AIR_M.
-                frontier = compute_safe_frontier([(snap.robot_x, snap.robot_y)] + waypoints, snap,
-                                                 extend_end_m=extend, body=body,
-                                                 air_m=geometry.FRONTIER_ABORT_AIR_M)
-                frontier['path_version'] = version
-                with self._lock:
-                    if version == self._path_version:   # the path has not changed in the meantime
-                        self._latest = frontier
-            except ROBOT_ERRORS as e:
-                ML.safe_frontier_robot_error_frontier(e)
-            except Exception as e:              # a bug: kept for the main thread (raise_if_failed)
-                self._fail("frontier check", e)
-                return
-            time.sleep(0.2)
 
     def _planning_cycle(self, job, period):
         t0 = time.time()
@@ -673,77 +557,3 @@ class ArcVerificationTracker:
                     self._plan = plan
                     self._plan_cond.notify_all()
         time.sleep(max(0.0, period - (time.time() - t0)))
-
-    def _fresh_snapshot(self):
-        # The same short timeout as the planning cycle: this check runs during the stop-and-go
-        # moves, it must not hang on a request.
-        grids_data, main_proto, _ = self._local_grid.return_local_grid(
-            ['obstacle_distance', 'terrain', 'terrain_valid'],
-            robot_state_client=self._robot_state_client, max_attempts=1, timeout=spot_grid.SCAN_TIMEOUT_S)
-        if grids_data is None or 'obstacle_distance' not in grids_data:
-            return None
-
-        pts = grids_data['obstacle_distance']['pts']
-        cells_obs = grids_data['obstacle_distance']['values']
-        terrain_vals = grids_data['terrain']['values']
-        valid_vals = grids_data['terrain_valid']['values']
-        num_x = main_proto.local_grid.extent.num_cells_x
-        num_y = main_proto.local_grid.extent.num_cells_y
-        cell_size = main_proto.local_grid.extent.cell_size
-
-        # Robot pose at the same instant as the grid (same snapshot of transforms)
-        transforms_snapshot = main_proto.local_grid.transforms_snapshot
-        vision_tform_body = get_a_tform_b(transforms_snapshot, VISION_FRAME_NAME, BODY_FRAME_NAME)
-        robot_x, robot_y = vision_tform_body.position.x, vision_tform_body.position.y
-        q = vision_tform_body.rotation
-        robot_yaw = connection.yaw_of(q)
-
-        footprint_mask_2d = self._local_grid.compute_robot_footprint_mask(
-            pts, robot_x, robot_y, robot_yaw, num_x, num_y)
-        terrain_corrected, is_valid, unwritten = self._local_grid.correct_terrain(
-            terrain_vals, valid_vals, num_x, num_y,
-            robot_footprint_mask=footprint_mask_2d, cell_size=cell_size,
-            unwritten_value=grids_data['terrain'].get('raw_zero'),
-            unwritten_scale=grids_data['terrain'].get('scale'), return_unwritten=True)
-        _, rough_vals = self._local_grid.compute_gradient_and_roughness(
-            terrain_corrected, valid_vals, num_x, num_y, cell_size, is_valid=is_valid)
-
-        grid_frame_name = main_proto.local_grid.frame_name_local_grid_data
-        vision_tform_grid = get_a_tform_b(transforms_snapshot, VISION_FRAME_NAME, grid_frame_name)
-        # The same filter of the low intermittent obstacles as process_scan (shared history).
-        seen = np.asarray(valid_vals, dtype=np.float64).ravel() >= spot_grid.TERRAIN_VALID_MIN
-        if unwritten is not None:
-            seen &= ~np.asarray(unwritten, dtype=bool).ravel()
-        cells_obs = low_obstacles.filter_obstacle_distance(
-            cells_obs, terrain_vals, seen, num_x, num_y, vision_tform_grid.position.x,
-            vision_tform_grid.position.y, cell_size)
-        return make_grid_snapshot(cells_obs, rough_vals, is_valid, valid_vals, terrain_corrected,
-                                  num_x, num_y, vision_tform_grid.position.x,
-                                  vision_tform_grid.position.y, cell_size, robot_x, robot_y,
-                                  unwritten=unwritten, robot_yaw=robot_yaw)
-
-
-def is_arc_in_fov(x1, y1, x2, y2, pts, fov_margin=0.0):
-    """
-    True if the edge lies ENTIRELY inside the local grid window (~3.8 m). It is not the
-    cameras' field of view. Used by the retreat.
-    """
-    if len(pts) == 0:
-        return False
-
-    x_min, x_max = pts[:, 0].min() - fov_margin, pts[:, 0].max() + fov_margin
-    y_min, y_max = pts[:, 1].min() - fov_margin, pts[:, 1].max() + fov_margin
-
-    p1_in_fov = (x_min <= x1 <= x_max) and (y_min <= y1 <= y_max)
-    p2_in_fov = (x_min <= x2 <= x_max) and (y_min <= y2 <= y_max)
-    mid_x, mid_y = (x1 + x2) / 2, (y1 + y2) / 2
-    mid_in_fov = (x_min <= mid_x <= x_max) and (y_min <= mid_y <= y_max)
-
-    return p1_in_fov and p2_in_fov and mid_in_fov
-
-
-def verify_arc_safety(x1, y1, x2, y2, pts, obstacle_mask):
-    """Point check of a segment on the fused mask. Used by the retreat."""
-    return connection.check_line_of_sight(x1, y1, x2, y2, pts, obstacle_mask)
-
-

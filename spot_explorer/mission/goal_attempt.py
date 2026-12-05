@@ -178,10 +178,6 @@ class GoalAttempt(ScanSteps, CruiseSteps):
     def _finish(self):
         """After the loop: True after a hand-off (the goal done while walking), or with the robot
         within GOAL_REACHED_TOLERANCE_M of the goal."""
-        if self.verification_tracker is not None:
-            self.verification_tracker.clear_path()
-
-        # Final check of the position at the end of the path
         self.robot_x, self.robot_y, _, _ = connection.getPosition(self.robot_state_client)
         if self._handoff:
             return True

@@ -163,6 +163,13 @@ class GlobalGrid:
         # to reuse the dilated raster of occupied_many until the map changes.
         self._occ_version = 0
         self._margin_raster = None      # (version, steps, raster, gx0, gy0)
+        # Where the occupancy changed, in order (edge_evaluation.SETTLED_EDGES reads it).
+        self.occ_changes = []
+        # Raster of the occupied cells and of their counts within the margins asked so far
+        # (_occ_rasters): built at the first occupied_many, then kept up to date.
+        self._occ_r = None
+        self._occ_steps = []
+        self._occ_n = 0
 
     def _coarse_key(self, gx, gy):
         c = GLOBAL_OCC_COARSE_CELLS
@@ -178,11 +185,11 @@ class GlobalGrid:
         g.ensure(key[0], key[0], key[1], key[1])
         g.a['st'][key[0] - g.gx0, key[1] - g.gy0] = -1 if new_state == -1.0 else 1
         if new_state == -1.0 or old_state == -1.0:
-            self._occ_version = getattr(self, '_occ_version', 0) + 1
+            self._occ_version += 1
             # where the occupancy changed, in order: the settled edges near these cells are
             # evaluated again (edge_evaluation.SETTLED_EDGES)
-            self.__dict__.setdefault('occ_changes', []).append(key)
-            if getattr(self, '_occ_r', None) is not None:
+            self.occ_changes.append(key)
+            if self._occ_r is not None:
                 self._occ_raster_set(key, new_state == -1.0)
         ck = self._coarse_key(*key)
         if new_state == -1.0:
@@ -351,9 +358,7 @@ class GlobalGrid:
         """The occupied cells as a raster ('occ') plus, for every margin asked so far, the
         count of occupied cells within its disk ('near<steps>'), built from the dictionary
         the first time and then kept up to date by _set_state."""
-        if getattr(self, '_occ_r', None) is None:
-            self._occ_steps = []
-            self._occ_n = 0
+        if self._occ_r is None:
             self._occ_r = _GrowRaster({'occ': (bool, False)})
             for k, v in self.grid.items():
                 if v == -1.0:
@@ -386,8 +391,8 @@ class GlobalGrid:
         the boolean raster is redone only when the map changes (_occ_version).
         """
         steps = int(np.ceil(safety_margin / self.resolution)) if safety_margin > 0.0 else 0
-        ver = getattr(self, '_occ_version', 0)
-        cached = getattr(self, '_margin_raster', None)
+        ver = self._occ_version
+        cached = self._margin_raster
         if cached is not None and cached[0] == ver and cached[1] == steps:
             return cached[2]
         r = self._occ_rasters()
@@ -436,10 +441,6 @@ class GlobalGrid:
         do not free it: it stays occupied for the whole mission. Returns the number of
         cells marked.
         """
-        if not hasattr(self, 'hazards'):
-            self.hazards = []
-        if not hasattr(self, 'hazard_cells'):
-            self.hazard_cells = set()
         self.hazards.append((float(x), float(y), float(radius)))
         r = self.resolution
         steps = int(np.ceil(radius / r))
@@ -455,11 +456,6 @@ class GlobalGrid:
                     self._g.a['haz'][key[0] - self._g.gx0, key[1] - self._g.gy0] = True
                     n += 1
         return n
-
-    def segment_hits_hazard(self, x1, y1, x2, y2, margin=0.0):
-        """True if the segment passes within (radius + margin) of the centre of a hazard disk."""
-        return any(planar.distance_to_segment(hx, hy, x1, y1, x2, y2) <= hr + margin
-                   for hx, hy, hr in getattr(self, 'hazards', []))
 
     def is_known(self, x, y):
         """
@@ -521,13 +517,13 @@ class GlobalGrid:
             pickle.dump({
                 'resolution': self.resolution,
                 'grid': self.grid,
-                'hazards': list(getattr(self, 'hazards', [])),   # fall disks (x, y, radius)
-                'walked_cells': list(getattr(self, 'walked_cells', ())),  # cells the body passed over
+                'hazards': list(self.hazards),             # fall disks (x, y, radius)
+                'walked_cells': list(self.walked_cells),   # cells the body passed over
                 # free-space map (see clearance()): sums and counts
-                'clear_near_sum': getattr(self, 'clear_near_sum', {}),
-                'clear_near_n': getattr(self, 'clear_near_n', {}),
-                'clear_all_sum': getattr(self, 'clear_all_sum', {}),
-                'clear_all_n': getattr(self, 'clear_all_n', {}),
+                'clear_near_sum': self.clear_near_sum,
+                'clear_near_n': self.clear_near_n,
+                'clear_all_sum': self.clear_all_sum,
+                'clear_all_n': self.clear_all_n,
             }, f)
 
 
@@ -554,6 +550,9 @@ class GlobalTerrainGrid:
         # Rectangles (xmin, xmax, ymin, ymax) updated, one per call to update: they tell
         # the PRM which cached slopes to redo (roadmap._sync_global_slope_cache).
         self.update_rects = []
+        self._seen_integral = None      # (key, integral image of the seen cells): _no_data_mask
+        self._plane_tiles = {}          # (ti, tj) -> plane slope field of the tile (_plane_tile)
+        self.mission_z0 = None          # set before saving (save_global_maps)
 
     def update(self, pts, heights, is_valid):
         """
@@ -575,8 +574,6 @@ class GlobalTerrainGrid:
 
         if valid_flat.any():
             xv, yv = x_array[valid_flat.astype(bool)], y_array[valid_flat.astype(bool)]
-            if not hasattr(self, 'update_rects'):
-                self.update_rects = []
             self.update_rects.append((float(xv.min()), float(xv.max()), float(yv.min()), float(yv.max())))
             self._drop_plane_tiles(*self.update_rects[-1])
 
@@ -610,7 +607,7 @@ class GlobalTerrainGrid:
 
     def _plane_tile(self, ti, tj):
         """(gx, gy) of tile (ti, tj): rows y, columns x of its cells, NaN where no plane."""
-        cache = self.__dict__.setdefault('_plane_tiles', {})
+        cache = self._plane_tiles
         hit = cache.get((ti, tj))
         if hit is not None:
             return hit
@@ -638,7 +635,7 @@ class GlobalTerrainGrid:
 
     def _drop_plane_tiles(self, xmin, xmax, ymin, ymax):
         """The tiles whose window margin touches the area just updated are recomputed."""
-        cache = self.__dict__.get('_plane_tiles')
+        cache = self._plane_tiles
         if not cache:
             return
         t, res = self.PLANE_TILE_CELLS, self.resolution
@@ -714,8 +711,8 @@ class GlobalTerrainGrid:
         out = np.ones(n, dtype=bool)
         if n == 0:
             return out
-        rects = getattr(self, 'update_rects', None)
-        if rects is not None and not rects:
+        rects = self.update_rects
+        if not rects:
             return out
         rr = self._has_height_raster()
         if rr is None:
@@ -727,9 +724,9 @@ class GlobalTerrainGrid:
         # the integral image of the seen cells). Conservative: where it says False the real
         # computation decides.
         k = int(round(slopes.PLANE_EDGE_HALF_WINDOW_M / res)) + 2
-        key = (len(rects) if rects is not None else None, raster.shape, gx0, gy0)
-        cached = getattr(self, '_seen_integral', None)
-        if cached is None or cached[0] != key or rects is None:
+        key = (len(rects), raster.shape, gx0, gy0)
+        cached = self._seen_integral
+        if cached is None or cached[0] != key:
             cached = (key, np.pad(raster.astype(np.int64), ((1, 0), (1, 0))).cumsum(0).cumsum(1))
             self._seen_integral = cached      # one per map update (update_rects grows)
         c = cached[1]
@@ -749,7 +746,7 @@ class GlobalTerrainGrid:
                 'height_count': self.height_count,
                 # heights in the VISION frame (relative to power-on); subtract this value
                 # to have them relative to the ground at mission start. None if unknown.
-                'mission_z0': getattr(self, 'mission_z0', None),
+                'mission_z0': self.mission_z0,
             }, f)
 
 # =========================================================================================
@@ -799,9 +796,7 @@ def mask_for_global_map(obstacle_mask, is_valid, pts=None, robot_pose=None,
     p = np.asarray(pts, dtype=np.float64).reshape(-1, 3)
     if len(p) != len(out):
         return (out, np.zeros(out.shape, dtype=bool)) if return_core else out
-    dx, dy = p[:, 0] - rx, p[:, 1] - ry
-    c, s_ = np.cos(ryaw), np.sin(ryaw)
-    xb, yb = np.abs(dx * c + dy * s_), np.abs(-dx * s_ + dy * c)
+    xb, yb = (np.abs(v) for v in planar.to_local(p[:, 0], p[:, 1], rx, ry, ryaw))
     hl, hw = GLOBAL_MAP_SELF_BODY_LENGTH_M / 2.0, GLOBAL_MAP_SELF_BODY_WIDTH_M / 2.0
     core = (xb <= hl) & (yb <= hw)
     ring = ~core & (xb <= hl + GLOBAL_MAP_SELF_RING_M) & (yb <= hw + GLOBAL_MAP_SELF_RING_M)

@@ -26,7 +26,7 @@ import numpy as np
 
 from spot_explorer.mission import area, attempt_common, frontier, travel
 from spot_explorer.perception import geometry
-from spot_explorer.planning import edge_evaluation, roadmap
+from spot_explorer.planning import edge_evaluation
 from spot_explorer.records import stat_add
 from spot_explorer import missionLog as ML
 
@@ -115,9 +115,7 @@ class SerpentineRules:
         prm = self.prm
         x, y = float(robot_xy[0]), float(robot_xy[1])
         avoid = list(self.refused) + [tuple(float(v) for v in p) for p in (exclude or ())]
-        start = start_node if start_node is not None else prm.anchor_node(
-            x, y, global_map, geometry.PRM_EDGE_SAFETY_MARGIN_M,
-            ignore_near_m=roadmap.ANCHOR_IGNORE_NEAR_M, connected_first=True)
+        start = start_node if start_node is not None else prm.anchor_robot(x, y, global_map)
         if start is None:
             return None
         dist, _parents, _end = prm.costs_from(start, route=True)

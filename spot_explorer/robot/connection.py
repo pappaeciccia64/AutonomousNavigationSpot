@@ -1,7 +1,19 @@
-"""Small shared helpers: robot position in the VISION frame, line of sight on the grid."""
-from bosdyn.client.frame_helpers import get_a_tform_b, VISION_FRAME_NAME, BODY_FRAME_NAME
+"""Connection to the robot (SDK, login, lease, state) and E-Stop; the robot position in the
+VISION frame."""
+import os
+
+import bosdyn.client
+import bosdyn.client.lease
+import bosdyn.client.util
 import numpy as np
+from bosdyn.api import estop_pb2
+from bosdyn.client.estop import EstopClient, EstopEndpoint, EstopKeepAlive
+from bosdyn.client.frame_helpers import BODY_FRAME_NAME, VISION_FRAME_NAME, get_a_tform_b
+from bosdyn.client.recording import GraphNavRecordingServiceClient
+from bosdyn.client.robot_state import RobotStateClient
+
 from spot_explorer import missionLog as ML
+
 
 def getPosition(robot_state_client):
     robot_state = robot_state_client.get_robot_state()
@@ -10,51 +22,11 @@ def getPosition(robot_state_client):
 
     return vision_tform_body.position.x, vision_tform_body.position.y, vision_tform_body.position.z, vision_tform_body.rotation
 
-def check_line_of_sight(x1, y1, x2, y2, pts, cells, obstacle_threshold=0.0, max_valid_dist=0.2):
-    """
-    Line of sight between two points, sampled every 10 cm (at least 10 samples) on the grid
-    (pts, cells), with cells = obstacle_distance: below obstacle_threshold is an obstacle.
-    Returns 'blocked' at the first sample on an obstacle, 'unseen' if a sample has no grid
-    point within max_valid_dist, otherwise 'clear'.
-    """
-    distance = np.sqrt((x2 - x1) ** 2 + (y2 - y1) ** 2)
-    num_checks = max(10, int(distance * 10))
-
-    for i in range(num_checks):
-        t = i / max(1, num_checks - 1)
-        check_x = x1 + t * (x2 - x1)
-        check_y = y1 + t * (y2 - y1)
-
-        # Nearest grid point
-        distances = np.sqrt((pts[:, 0] - check_x) ** 2 + (pts[:, 1] - check_y) ** 2)
-        nearest_idx = np.argmin(distances)
-        min_dist = distances[nearest_idx]
-
-        if min_dist > max_valid_dist:
-            return 'unseen'
-
-        if cells[nearest_idx] < obstacle_threshold:
-            return 'blocked'
-
-    return 'clear'
-
-
-# --- robot connection ---
-"""Connection to the robot (SDK, login, lease, state) and E-Stop."""
 
 def yaw_of(q):
     """Yaw (rad) of a quaternion with attributes w, x, y, z: the heading in the VISION frame."""
     return float(np.arctan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y ** 2 + q.z ** 2)))
 
-import os
-import bosdyn.client
-import bosdyn.client.lease
-import bosdyn.client.util
-import bosdyn.geometry
-from bosdyn.client.robot_state import RobotStateClient
-from bosdyn.client.recording import GraphNavRecordingServiceClient
-from bosdyn.api import estop_pb2
-from bosdyn.client.estop import EstopClient, EstopEndpoint, EstopKeepAlive
 
 def setLogInfo(options):
     bosdyn.client.util.setup_logging(options.verbose)

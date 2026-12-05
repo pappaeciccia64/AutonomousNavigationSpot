@@ -95,6 +95,14 @@ def _baseline_gradient(heights, step, baseline_m):
     return g[np.isfinite(g)]
 
 
+def _perp_offsets(lateral_half_width_m, cell_size):
+    """The offsets across an edge of a lateral slice (as wide as the robot, one sample per
+    cell) and their step: (u, step)."""
+    num_perp = max(2, int(2 * lateral_half_width_m / cell_size) + 1)
+    step_perp = 2 * lateral_half_width_m / (num_perp - 1)
+    return np.linspace(-lateral_half_width_m, lateral_half_width_m, num_perp), step_perp
+
+
 def compute_arc_slope_profile(terrain_2d, grid_origin_x, grid_origin_y, cell_size,
                               x1, y1, x2, y2, perp_sample_spacing_m=0.10,
                               baseline_m=SLOPE_BASELINE_M,
@@ -173,9 +181,7 @@ def compute_arc_slope_profile(terrain_2d, grid_origin_x, grid_origin_y, cell_siz
 
     # --- LATERAL: perpendicular slices as wide as the ROBOT, not as the edge ---
     num_slices = max(1, int(dist / perp_sample_spacing_m) + 1)
-    num_perp = max(2, int(2 * lateral_half_width_m / cell_size) + 1)
-    step_perp = 2 * lateral_half_width_m / (num_perp - 1)
-    u = np.linspace(-lateral_half_width_m, lateral_half_width_m, num_perp)
+    u, step_perp = _perp_offsets(lateral_half_width_m, cell_size)
     ts = np.linspace(0.0, 1.0, num_slices) if num_slices > 1 else np.array([0.5])
     xs_perp = (x1 + ts * (x2 - x1))[:, None] + u[None, :] * perp_x
     ys_perp = (y1 + ts * (y2 - y1))[:, None] + u[None, :] * perp_y
@@ -289,9 +295,7 @@ def arc_slope_profiles_batch(sample, x1, y1, x2, y2, cell_size, perp_sample_spac
     num_slices = np.maximum(1, np.floor(d / perp_sample_spacing_m).astype(np.int64) + 1)
     step_along = d / (num_along - 1)
     k_along = _k_of(baseline_m, step_along)
-    num_perp = max(2, int(2 * lateral_half_width_m / cell_size) + 1)
-    step_perp = 2 * lateral_half_width_m / (num_perp - 1)
-    u = np.linspace(-lateral_half_width_m, lateral_half_width_m, num_perp)
+    u, step_perp = _perp_offsets(lateral_half_width_m, cell_size)
     if body_ext_m > 0:
         kb = np.array([max(1, int(round(body_ext_m / float(s)))) for s in step_along], dtype=np.int64)
         ds = np.where(num_slices > 1, d / np.maximum(num_slices - 1, 1), perp_sample_spacing_m)

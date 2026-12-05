@@ -291,8 +291,7 @@ class CruisePlanner:
       robot       (x, y, yaw) of the scan
       ids         path node ids from the next node to the goal
       polyline    [(x, y) robot] + positions of ids
-      frontier    compute_safe_frontier on polyline (decision threshold, without the exit
-                  rule from a tight space: see allow_escape)
+      frontier    compute_safe_frontier on polyline
       advance     metres of polyline confirmed free for the robot centre (allowed_advance),
                   shortened to the first corner where the rotation on the spot is not clear
       confirmed   polyline cut at advance: the points to give to motion.PathCommand
@@ -461,7 +460,7 @@ class CruisePlanner:
             ph[phase], last[0] = now - last[0], now
         scan = self.local_grid.fetch_scan(self.robot_state_client, timeout=spot_grid.SCAN_TIMEOUT_S, max_attempts=1)
         if scan is None:
-            return dict(status='no_scan', error=getattr(self.local_grid, 'last_fetch_problem', None) or '',
+            return dict(status='no_scan', error=self.local_grid.last_fetch_problem or '',
                         cycle_s=time.perf_counter() - t0)
         lap('scan')
         grid_dt = self._grid_time(scan)
@@ -514,7 +513,7 @@ class CruisePlanner:
                 status, remainder, replanned = switched[0], switched[1], replanned or switched[2]
                 switch = self.switch_info
                 polyline = [(robot[0], robot[1])] + [self.prm.nodes[n] for n in remainder]
-                frontier = safe_frontier.compute_safe_frontier(polyline, snap, allow_escape=False)
+                frontier = safe_frontier.compute_safe_frontier(polyline, snap)
                 first = tmp if from_robot else prev_id
                 edge = closed_edge(polyline, [first] + remainder, frontier)
                 if edge is None or status != 'ok' or switched[3] or edge in dropped:
@@ -706,7 +705,7 @@ class CruisePlanner:
             return None
         ids = list(new_ids[1:]) if turn_stop == 'start' else list(new_ids)
         polyline = [(robot[0], robot[1])] + [prm.nodes[n] for n in ids]
-        frontier = safe_frontier.compute_safe_frontier(polyline, snap, allow_escape=False)
+        frontier = safe_frontier.compute_safe_frontier(polyline, snap)
         advance, stop, back, turns = self._turns_within(polyline, ids, walk_advance(polyline, frontier), snap, robot[2])
         self.path_ids = self.path_ids[:first] + list(new_ids)
         self._seg = max(first - 1, 0) if first <= k else self._seg

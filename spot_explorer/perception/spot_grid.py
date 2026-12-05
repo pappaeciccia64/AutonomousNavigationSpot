@@ -20,6 +20,7 @@ from spot_explorer.perception.geometry import OBSTACLE_THRESHOLD
 from spot_explorer.perception.slopes import SLOPE_BASELINE_M
 from spot_explorer.robot import connection
 from spot_explorer.robot.errors import ROBOT_ERRORS, describe, optional
+from spot_explorer import planar
 
 # Every request to Spot of a scan in the planning thread and in the frontier check (the layers,
 # the robot state): at most this, then the cycle ends without a scan ('no_scan', with the cause)
@@ -92,116 +93,22 @@ class LocalGrid:
         # Outcome of the last ground height filter (see _cells_above_ground).
         self.last_ground_filter = {'ground_z': None, 'n_above': 0, 'max_above': 0.0,
                                    'source': 'not run yet', 'n_ref': 0}
+        self.last_fetch_problem = None    # why the last fetch gave no scan (for the plan's log)
+        self.rejected_scans = 0           # fetches without a usable scan (mission summary)
+        self._multi_request_ok = True     # all layers in one request (off after 3 failures in a row)
+        self._multi_request_fails = 0
+        self._warned_grid_yaw = False
 
-    def create_vtk_no_step_grid(self, proto, robot_state_client, timeout=None):
-        """
-        "no_step" layer of the response: (points (x, y, z) in the VISION frame, values, RGB
-        colours: red = not walkable, blue = walkable). Empty arrays if the layer is missing.
-        """
-        local_grid_proto = None
-        cell_size = 0.0
-        for local_grid_found in proto:
-            if local_grid_found.local_grid_type_name == 'no_step':
-                local_grid_proto = local_grid_found
-                cell_size = local_grid_found.local_grid.extent.cell_size
-
-        # If no relevant local grid found, return empty arrays (caller can handle)
-        if local_grid_proto is None:
-            return np.empty((0, 3), dtype=np.float32), np.array([], dtype=np.float32), np.zeros((0, 3), dtype=np.uint8)
-
-        # Unpack the data field for the local grid.
-        cells_no_step = self.unpack_grid(local_grid_proto).astype(np.float32)
-        # Populate the x,y values with a complete combination of all possible pairs for the dimensions in the grid extent.
-        ys, xs = np.mgrid[0:local_grid_proto.local_grid.extent.num_cells_x,
-                          0:local_grid_proto.local_grid.extent.num_cells_y]
-        # Get the estimated height (z value) of the ground in the vision frame as if the robot was standing.
-        transforms_snapshot = local_grid_proto.local_grid.transforms_snapshot
-        vision_tform_body = get_a_tform_b(transforms_snapshot, VISION_FRAME_NAME, BODY_FRAME_NAME)
-        z_ground_in_vision_frame = self.compute_ground_height_in_vision_frame(robot_state_client, timeout)
-        # Numpy vstack makes it so that each column is (x,y,z) for a single no step grid point. The height values come
-        # from the estimated height of the ground plane.
-        cell_count = local_grid_proto.local_grid.extent.num_cells_x * local_grid_proto.local_grid.extent.num_cells_y
-        cells_est_height = np.ones(cell_count) * z_ground_in_vision_frame
-        pts = np.vstack(
-            [np.ravel(xs).astype(np.float32),
-             np.ravel(ys).astype(np.float32), cells_est_height]).T
-        pts[:, [0, 1]] *= (local_grid_proto.local_grid.extent.cell_size,
-                           local_grid_proto.local_grid.extent.cell_size)
-        # Determine the coloration based on whether or not the region is steppable. The regions that Spot considers it
-        # cannot safely step are colored red, and the regions that are considered safe to step are colored blue.
-        color = np.zeros([cell_count, 3], dtype=np.uint8)
-        color[:, 0] = (cells_no_step <= 0.0)
-        color[:, 2] = (cells_no_step > 0.0)
-        color *= 255
-        # Offset the grid points to be in the vision frame instead of the local grid frame.
-        vision_tform_local_grid = get_a_tform_b(transforms_snapshot, VISION_FRAME_NAME,
-                                                local_grid_proto.local_grid.frame_name_local_grid_data)
-        pts = self.offset_grid_pixels(pts, vision_tform_local_grid, cell_size)
-
-        return pts, cells_no_step, color
-
-
-    def create_vtk_obstacle_grid(self, proto, robot_state_client, timeout=None):
-        """
-        "obstacle_distance" layer: signed distance (m) from the nearest obstacle, negative
-        inside an obstacle. Unlike no_step it does not treat grass as an obstacle, which is
-        why it is the layer used for obstacles.
-
-        Returns:
-            (points (N, 3) in the VISION frame, distances (N,), RGB colours (N, 3): red
-            inside an obstacle, blue outside). Empty arrays if the layer is missing.
-        """
-        local_grid_proto = None
-        cell_size = 0.0
-        for local_grid_found in proto:
-            if local_grid_found.local_grid_type_name == 'obstacle_distance':
-                local_grid_proto = local_grid_found
-                cell_size = local_grid_found.local_grid.extent.cell_size
-
-        # If no relevant local grid found, return empty arrays (caller can handle)
-        if local_grid_proto is None:
-            return np.empty((0, 3), dtype=np.float32), np.array([], dtype=np.float32), np.zeros((0, 3), dtype=np.uint8)
-
-        # Unpack the raw distance values.
-        cells_obstacle_dist = self.unpack_grid(local_grid_proto).astype(np.float32)
-
-        # Build (x, y) grid coordinates.
-        ys, xs = np.mgrid[0:local_grid_proto.local_grid.extent.num_cells_x,
-                          0:local_grid_proto.local_grid.extent.num_cells_y]
-
-        # Use ground-plane height for the z coordinate.
-        transforms_snapshot = local_grid_proto.local_grid.transforms_snapshot
-        z_ground_in_vision_frame = self._ground_z_of_grid(transforms_snapshot)
-        if z_ground_in_vision_frame is None:
-            z_ground_in_vision_frame = self.compute_ground_height_in_vision_frame(robot_state_client, timeout)
-        cell_count = local_grid_proto.local_grid.extent.num_cells_x * local_grid_proto.local_grid.extent.num_cells_y
-        z = np.ones(cell_count, dtype=np.float32) * z_ground_in_vision_frame
-
-        pts = np.vstack([np.ravel(xs).astype(np.float32),
-                         np.ravel(ys).astype(np.float32), z]).T
-        pts[:, [0, 1]] *= (local_grid_proto.local_grid.extent.cell_size,
-                           local_grid_proto.local_grid.extent.cell_size)
-
-        # Colour coding (zero-padding - no border zone):
-        #   red  -> strictly inside obstacle  (dist < 0)
-        #   blue -> passable: border or free  (dist >= 0)
-        color = np.zeros([cell_count, 3], dtype=np.uint8)
-        color[:, 0] = (cells_obstacle_dist < 0.0)   # red  = blocked
-        color[:, 2] = (cells_obstacle_dist >= 0.0)  # blue = passable
-        color *= 255
-
-        # Offset to VISION frame.
-        vision_tform_local_grid = get_a_tform_b(transforms_snapshot, VISION_FRAME_NAME,
-                                                local_grid_proto.local_grid.frame_name_local_grid_data)
-        pts = self.offset_grid_pixels(pts, vision_tform_local_grid, cell_size)
-
-        return pts, cells_obstacle_dist, color
-
-
-    def _ground_z_of_grid(self, transforms_snapshot):
-        """Height of the ground plane in VISION taken from the grid itself; None = ask the robot
-        state (compute_ground_height_in_vision_frame)."""
-        return None
+    def _grid_points(self, lg, z):
+        """The cells of layer lg as points (N, 3) in the VISION frame, z: the height of each
+        cell in the layer's frame (the decoded height, or the ground height for a flat layer)."""
+        ext = lg.local_grid.extent
+        ys, xs = np.mgrid[0:ext.num_cells_x, 0:ext.num_cells_y]
+        pts = np.vstack([np.ravel(xs).astype(np.float32), np.ravel(ys).astype(np.float32), z]).T
+        pts[:, [0, 1]] *= (ext.cell_size, ext.cell_size)
+        vision_tform_local_grid = get_a_tform_b(lg.local_grid.transforms_snapshot, VISION_FRAME_NAME,
+                                                lg.local_grid.frame_name_local_grid_data)
+        return self.offset_grid_pixels(pts, vision_tform_local_grid, ext.cell_size)
 
     def compute_ground_height_in_vision_frame(self, robot_state_client, timeout=None):
         """Get the z-height of the ground plane in vision frame from the current robot state.
@@ -296,7 +203,7 @@ class LocalGrid:
         fall back: the robot is not answering, asking layer by layer would wait three times).
         """
         kw = {} if timeout is None else {'timeout': timeout}
-        if getattr(self, '_multi_request_ok', True):
+        if self._multi_request_ok:
             try:
                 out = list(self.local_grid_client.get_local_grids(list(types_of_grid), **kw))
                 self._multi_request_fails = 0
@@ -307,7 +214,7 @@ class LocalGrid:
                 # After 3 failures in a row it is no longer tried (a request that always fails
                 # would cost a network round trip at every scan); a single network error
                 # does not turn it off.
-                self._multi_request_fails = getattr(self, '_multi_request_fails', 0) + 1
+                self._multi_request_fails += 1
                 if self._multi_request_fails >= 3:
                     ML.spot_grid_warning_single_request_layers_failed(e)
                     self._multi_request_ok = False
@@ -477,7 +384,7 @@ class LocalGrid:
             if bad:
                 problem = f"layers not aligned with {types_of_grid[0]}: {bad}"
                 continue
-            if abs(ref[2]) > 0.5 and not getattr(self, '_warned_grid_yaw', False):
+            if abs(ref[2]) > 0.5 and not self._warned_grid_yaw:
                 ML.spot_grid_warning_local_grid_rotated_degrees(ref)
                 self._warned_grid_yaw = True
             problem = None
@@ -485,7 +392,7 @@ class LocalGrid:
 
         if problem is not None or not p:
             self.last_fetch_problem = problem or 'no layer downloaded'
-            self.rejected_scans = getattr(self, 'rejected_scans', 0) + 1
+            self.rejected_scans += 1
             ML.spot_grid_error_local_grids_usable_after(max_attempts, problem, self)
             return None, None, None
 
@@ -496,81 +403,31 @@ class LocalGrid:
 
         for lg in p:
             grid_type = lg.local_grid_type_name
+            vals = self.unpack_grid(lg).astype(np.float32)
             if grid_type == 'obstacle_distance':
+                # Points at the ground height, as if the robot was standing: the x, y of the cells.
                 try:
-                    pts, vals, color = self.create_vtk_obstacle_grid(p, robot_state_client, timeout)
+                    z_ground = self.compute_ground_height_in_vision_frame(robot_state_client, timeout)
                 except TimedOutError:
                     self.last_fetch_problem = f"robot state: no answer from Spot within {timeout} s"
                     ML.spot_grid_local_grids_not_usable(self)
                     return None, None, None
-                grids_data[grid_type] = {'pts': pts, 'values': vals, 'color': color}
-            elif grid_type == 'no_step':
-                pts, vals, color = self.create_vtk_no_step_grid(p, robot_state_client, timeout)
-                grids_data[grid_type] = {'pts': pts, 'values': vals, 'color': color}
-            elif grid_type in ['terrain', 'intensity', 'terrain_valid']:
-                pts, vals, color = self.create_vtk_terrain_grid(p, layer_name=grid_type)
-                grids_data[grid_type] = {'pts': pts, 'values': vals, 'color': color}
-                if grid_type == 'terrain':
-                    # Height quantization step of this scan: tolerance for
-                    # _cells_never_written. 'raw_zero' only acts as the switch of that
-                    # rule (None = off).
-                    grids_data[grid_type]['raw_zero'] = float(np.float32(lg.local_grid.cell_value_offset))
-                    grids_data[grid_type]['scale'] = float(lg.local_grid.cell_value_scale)
+                pts = self._grid_points(lg, np.ones(vals.size, dtype=np.float32) * z_ground)
+                grids_data[grid_type] = {'pts': pts, 'values': vals}
+            elif grid_type == 'terrain':
+                # The decoded heights are in the grid frame: their points in VISION give the height.
+                pts = self._grid_points(lg, np.ravel(vals))
+                grids_data[grid_type] = {'pts': pts, 'values': pts[:, 2].astype(np.float32),
+                                         # Height quantization step of this scan: tolerance for
+                                         # _cells_never_written. 'raw_zero' only acts as the
+                                         # switch of that rule (None = off).
+                                         'raw_zero': float(np.float32(lg.local_grid.cell_value_offset)),
+                                         'scale': float(lg.local_grid.cell_value_scale)}
+            else:
+                # terrain_valid and the like: values, not heights.
+                grids_data[grid_type] = {'values': np.ravel(vals)}
 
         return grids_data, main_proto, p
-
-    def create_vtk_terrain_grid(self, proto, layer_name='terrain'):
-        """
-        Terrain-type layer (terrain, terrain_valid, intensity): (points in the VISION frame,
-        values, colours). For `terrain` the returned value is the height in VISION.
-        """
-        local_grid_proto = None
-        cell_size = 0.0
-
-        for local_grid_found in proto:
-            # Check against the dynamic layer_name instead of a hardcoded string
-            if local_grid_found.local_grid_type_name == layer_name:
-                local_grid_proto = local_grid_found
-                cell_size = local_grid_found.local_grid.extent.cell_size
-
-        if local_grid_proto is None:
-            return np.empty((0, 3), dtype=np.float32), np.array([], dtype=np.float32), np.zeros((0, 3), dtype=np.uint8)
-
-        # Decode values
-        terrain_values = self.unpack_grid(local_grid_proto).astype(np.float32)
-
-        # Build XY grid
-        ys, xs = np.mgrid[
-                 0:local_grid_proto.local_grid.extent.num_cells_x,
-                 0:local_grid_proto.local_grid.extent.num_cells_y
-                 ]
-
-        z_vals = np.ravel(terrain_values)
-        pts = np.vstack([
-            np.ravel(xs).astype(np.float32),
-            np.ravel(ys).astype(np.float32),
-            z_vals
-        ]).T
-
-        pts[:, [0, 1]] *= (cell_size, cell_size)
-
-        transforms_snapshot = local_grid_proto.local_grid.transforms_snapshot
-        vision_tform_local_grid = get_a_tform_b(
-            transforms_snapshot,
-            VISION_FRAME_NAME,
-            local_grid_proto.local_grid.frame_name_local_grid_data
-        )
-
-        pts = self.offset_grid_pixels(pts, vision_tform_local_grid, cell_size)
-
-        # The decoded heights are in the local grid frame; after offset_grid_pixels
-        # pts[:, 2] is the height in the VISION frame, which is what is returned.
-        terrain_values_vision = pts[:, 2].astype(np.float32)
-
-        color = np.zeros([len(z_vals), 3], dtype=np.uint8)
-        color[:, 1] = 255  # green
-
-        return pts, terrain_values_vision, color
 
     def correct_terrain(self, terrain_values, terrain_valid_values, num_cells_x, num_cells_y,
                         robot_footprint_mask=None, cell_size=0.03, robot_rc=None,
@@ -843,11 +700,7 @@ class LocalGrid:
             return None
         self.footprint_correction_pending = False
 
-        dx = pts[:, 0] - robot_x
-        dy = pts[:, 1] - robot_y
-        cos_yaw, sin_yaw = np.cos(robot_yaw), np.sin(robot_yaw)
-        x_body = dx * cos_yaw + dy * sin_yaw
-        y_body = -dx * sin_yaw + dy * cos_yaw
+        x_body, y_body = planar.to_local(pts[:, 0], pts[:, 1], robot_x, robot_y, robot_yaw)
 
         half_length = (body_length / 2.0) + margin
         half_width = (body_width / 2.0) + margin

@@ -401,7 +401,8 @@ def draw_vis_bundle(ax, d):
     segs = [(xy[a], xy[b]) for a, b in d['prm_edges'] if a in xy and b in xy]
     if segs:
         ax.add_collection(LineCollection(segs, colors='gray', linewidths=0.3, alpha=0.4))
-    trav = [(xy[a], xy[b]) for a, b in d['prm_traversed_edges'] if a in xy and b in xy]
+    # edges travelled by the robot: only in the missions before 05-12-2026
+    trav = [(xy[a], xy[b]) for a, b in _arr(d, 'prm_traversed_edges', ()) if a in xy and b in xy]
     if trav:
         ax.add_collection(LineCollection(trav, colors='tab:blue', linewidths=2))
     # stop nodes: only in the missions up to 08-10, before the graph stayed fixed

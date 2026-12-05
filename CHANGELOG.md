@@ -10,6 +10,82 @@ Until 29-10-2026 the code was a flat set of Italian-named modules (`easy_walk.py
 
 ## 2026-12-05 (cleanup of mission/, blocks E, F19 and F20)
 
+- **`robot/motion.py`**: `navigate_to` (turn towards a point, then walk straight: the legs of the
+  stop-and-go; the `navigate_to` of graphnav/navigation.py is the SDK's GraphNav one) and its 3
+  log functions out, never called. The comment of `LEG_START_IN_PLACE_DEG` says what it is for
+  today (the first command of a cruise from standing). `GlobalGrid.segment_hits_hazard` out (its
+  only user was `_traversed_edge_ok`). `tools/preflight.py`: the methods it checks follow the code
+  (it would have stopped the launch on the methods removed today).
+- `attempt_cruise._send_stretch` (the confirmed stretch sent to Spot, with its flags, turns and
+  gait: written 3 times) and `slopes._perp_offsets` (the lateral slice of the slope: in the
+  edge-by-edge and in the batch computation). Same graph chain on the 40 real scans.
+
+- **Repeated code into one function** (user 05-12): `edge_evaluation.occupancy_samples` (how
+  many samples along a segment: written 4 times), `segment_samples` (the batch sampling: twice),
+  `segment_occupied` (a segment on the global map, the robot's surroundings ignored: in the
+  edge check and in `PRM._anchor_pass`), `EdgeEvaluation._slope_veto` (slope with the body and
+  its veto: in the refresh and in the build), `PRM.anchor_robot` (the robot's node for a search,
+  in the serpentine and the frontier). Checked on 40 real scans of 04-11 14:08 through the
+  whole graph chain (global maps, build, refresh, pruning, obstacle costs, anchoring) against
+  the last commit: every edge, weight, slope and cost identical, scan by scan. Left as it is,
+  to decide: the roughness for the gait samples an edge with `max(5, int(d * 10))`, the
+  occupancy with `max(5, ceil(d * 10) + 1)` (TODO).
+
+- **`perception/` (2): spot_grid, one reader of the layers.** `create_vtk_obstacle_grid`,
+  `create_vtk_no_step_grid`, `create_vtk_terrain_grid` (from the SDK example) repeated the same
+  block: find the layer, decode, cell coordinates, scale, into VISION; and RGB colours nobody
+  used. Now `return_local_grid` decodes every layer once and `_grid_points` makes the points;
+  `no_step` there was dead (the extra layers go through `extra_layers`), `_ground_z_of_grid`
+  always returned None. terrain_valid is read as values (it was put through the height
+  transform: on Spot the frame z of that layer is 0, its values exactly 0/1 in 15 real missions,
+  so nothing changed). Checked on 6 real scans of 3 missions (tools/saved_scan.py): every layer
+  and every field of the processed scan identical.
+
+- **`perception/` (1): the attributes declared.** `GlobalGrid`, `GlobalTerrainGrid` and
+  `LocalGrid` created ~15 attributes on first use (`getattr(self, ...)`, `hasattr`,
+  `__dict__.setdefault`): occ_changes, the occupancy rasters, the plane tiles, update_rects,
+  mission_z0, rejected_scans, the multi-layer request state, ...; now set in `__init__`. The
+  maps are never loaded back as objects (the viewer reads the pickled dicts), so the branches
+  for "a terrain map reloaded from file, update_rects unknown" in mission_graph and
+  edge_evaluation are out. `graph_nodes.py`: nothing to change. No change in behaviour.
+
+- **`planning/` (3): the safe frontier, one rule.** `compute_safe_frontier` had five options for
+  the frontier-only thread of the stop-and-go (`extend_end_m`, `check_slope`, `body`, `air_m`,
+  `allow_escape`); the mission always called it with the defaults and `allow_escape=False`, so
+  the "exit from a tight space" (a lower threshold in the first metre, FRONTIER_MIN_CLEARANCE_M,
+  FRONTIER_ESCAPE_DIST_M) and the stop threshold while moving (FRONTIER_ABORT_AIR_M) never
+  applied. Now one rule: 0.30 m everywhere, the hysteresis always (`sample_flags` without
+  `use_latch`/`nominal_mask`), the nose extension, the slope. Checked against the old function
+  with the mission's arguments on 3000 random scans (every outcome: end of data, obstacle,
+  hysteresis, roughness, slope, end of path): identical results.
+
+- **`planning/` (2): safe_frontier, the frontier-only mode of the thread out.**
+  `ArcVerificationTracker` had a second mode, a frontier recomputed on its own fresh scan for the
+  stop-and-go moves (`update_path`, `get_frontier`, `_fresh_snapshot`, its own LocalGrid): the
+  path given to it was always empty (`clear_path` only), it never ran. The thread now only runs
+  the planning cycle (or idles). The retreat's check of every leg on the fresh scan never ran
+  either (nobody passed the scan: `pts`, `obstacle_mask`, `is_arc_in_fov`, `verify_arc_safety`,
+  `connection.check_line_of_sight`): out, the retreat backs along the track as it did; TODO.
+  `connection.py`: one header (it was two files glued, imports in the middle). No change in
+  behaviour.
+
+- **`planning/` (1): roadmap, mission_graph, edge_evaluation**. Out, never used by the mission
+  any more: `PRM.traversed_edges` (edges walked "free by construction", filled by the
+  stop-and-go legs; with `_restore_traversed_edges`, `_traversed_edge_ok`, the `force` of
+  `_evaluate_and_add_edge` and the "special pairs" always re-evaluated) and
+  `PRM.tracker_blocked_edges` (blocked for ever: only test_replay filled it, for missions of
+  October); the transient node/edge penalties (read at every Dijkstra step, never written);
+  `reachable_from` (cells); the accommodations for a PRM loaded from a pickle (no PRM is saved).
+  The attributes read with `getattr(self, ...)` declared in `__init__` (route_line, nodes_version,
+  _temp_links, _node_arrays_cache, ...). `planar.to_world` / `to_local`: the rotation of a frame
+  into the world, written by hand in ~12 places, and `planar.rotate` (a vector in the frame of a
+  heading): used by `MissionArea`, `MissionGraph`, the body footprints (spot_grid, global_maps,
+  safe_frontier), `geometry.rotation_is_clear`, the gpe slopes in records, localization; numpy
+  trigonometry, as all of them but the graph had (math's sin may differ in the last bit): the
+  graph has the same nodes and edges, its world coordinates within 1e-15 m of before (40 real
+  scans: same edges, nodes, anchors and costs, weights within 1e-12); perception identical.
+  The viewer reads `prm_traversed_edges` only if a bundle has it.
+
 - **`missionLog.py`, `records.py`, `config.py`** (the log as Gian made it, only what is superfluous
   out, user 05-12): 33 switches of `LOG_ENABLED` for tags that no line of today's code writes
   (stop-and-go and cells: CONE, BACKOFF, DEFER, DETOUR, SIDE, REPLAN FAILED, ...; a tag not

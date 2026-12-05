@@ -239,10 +239,6 @@ def emergency_start(exc, fallen):
                      + "I save the GraphNav map.", newline_before=True)
 
 
-def emergency_frontier_not_cleared(exc):
-    log('EMERGENCY', f"Frontier thread not cleared ({exc!r}).")
-
-
 def emergency_sit_failed(exc):
     log('EMERGENCY', f"I could not sit the robot down ({exc!r}): use the tablet.")
 
@@ -660,8 +656,6 @@ def map_recording_map_download_edge_snapshots(num_edge_snapshots_downloaded, num
         print(f'[MAP DOWNLOAD] Edge snapshots: {num_edge_snapshots_downloaded} of {num_to_download}.')
 
 
-
-
 def map_recording_breadcrumb_position_readable(e):
     if enabled('BREADCRUMB'):
         from spot_explorer.robot.errors import describe
@@ -1066,10 +1060,6 @@ def goal_attempt_no_path_from_thread(k):
               f"(try {k + 1} of {attempt_cruise.START_TRIES}).")
 
 
-
-
-
-
 def goal_attempt_cruise_ended_new_cruise(why, restarts, MAX_CRUISE_RESTARTS):
     if enabled('ATTEMPT'):
         print(f"[ATTEMPT] The cruise ended ({why}): a new cruise from here "
@@ -1235,12 +1225,6 @@ def recovery_retreat_way_back_leg_long(seg_len):
               f"{P.RETREAT_MAX_SEGMENT_M:.1f} m): I do not retrace it backwards.")
 
 
-def recovery_retreat_way_back_leg_towards(from_x, from_y):
-    if enabled('RETREAT'):
-        print(f"[RETREAT] The way-back leg towards ({from_x:.2f}, {from_y:.2f}) "
-              f"is obstructed in the current scan. I stop here.")
-
-
 def recovery_retreat_leg_going_back_towards(max_segments, from_x, from_y, seg_len, done):
     if enabled('RETREAT'):
         print(f"[RETREAT] Leg {done + 1}/{max_segments}: going back towards "
@@ -1378,7 +1362,6 @@ def summary_goals_excluded_mission_goals():
         print(f"Goals excluded for the mission: {MISSION_STATS['goals_refused']}")
 
 
-
 def summary_falls_falls_got_up():
     if enabled('OTHER'):
         from spot_explorer.records import MISSION_STATS
@@ -1415,10 +1398,9 @@ def summary_graphnav_re_anchorings_robot():
               f"{MISSION_STATS.get('graphnav_relocalization_fail', 0)} failed")
 
 
-def summary_scans_discarded_layers_missing(lg_main, lg_trk):
+def summary_scans_discarded_layers_missing(lg_main):
     if enabled('OTHER'):
-        print(f"Scans discarded (layers missing or misaligned): main loop "
-              f"{getattr(lg_main, 'rejected_scans', 0)}, check while moving {getattr(lg_trk, 'rejected_scans', 0)}")
+        print(f"Scans discarded (layers missing or misaligned): {getattr(lg_main, 'rejected_scans', 0)}")
 
 
 def summary_scan_bundles_saved_scan():
@@ -1626,10 +1608,6 @@ def mission_graph_graph_edges_allowed_out_pairs(added, n_fast, self):
               f"{n_fast} in an area without data, with the geometric cost only")
 
 
-
-
-
-
 def mission_graph_graph_line(mg):
     if enabled('GRAPH'):
         print(mg.report())
@@ -1673,13 +1651,6 @@ def safe_frontier_thread_bug(where, e, tb):
         from spot_explorer.robot.errors import describe
         print(f"[PLANNING] Bug in the {where} ({describe(e)}): the thread stops, the main thread "
               f"raises it.\n{tb}")
-
-
-def safe_frontier_robot_error_frontier(e):
-    _safe_frontier_logger().error(f"Robot error computing the frontier: {e}")
-    if enabled('FRONTIER'):
-        from spot_explorer.robot.errors import describe
-        print(f"[FRONTIER] Robot error computing the frontier (check while moving): {describe(e)}")
 
 
 def safe_frontier_robot_error_planning(e):
@@ -1904,25 +1875,6 @@ def motion_gait_terrain_level_slope_roughness(tier, gradient, roughness, params)
               f"locomotion_hint={params['locomotion_hint']}, swing_height={params['swing_height']}, "
               f"ground_mu_hint={params['ground_mu_hint']}, "
               f"vel_max={params['max_linear_vel']:.2f} m/s, rot_max={params['max_angular_vel']:.2f} rad/s")
-
-
-def motion_info_reaching_point_without_rotating(distance, dyaw):
-    if enabled('INFO'):
-        import numpy as np
-        print(f"[INFO] Reaching the point without rotating ({distance:.2f} m, "
-              f"{np.degrees(dyaw):.0f} deg from the nose)...")
-
-
-def motion_fail_rotation_failed_forward_move():
-    if enabled('FAIL'):
-        print(f"[FAIL] Rotation failed: the forward move does not start.")
-
-
-def motion_fail_move_reported_successful_but(distance_traveled, distance):
-    if enabled('FAIL'):
-        print(f"[FAIL] Move reported as successful but only {distance_traveled:.2f}m travelled "
-              f"out of {distance:.2f}m requested -- treated as a real mechanical failure (probably "
-              f"an undetected physical obstacle).")
 
 
 def motion_stop_condition_not_readable(e):

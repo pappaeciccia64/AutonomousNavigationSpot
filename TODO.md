@@ -93,6 +93,17 @@ halfway through a turn must not stop the robot), 60 deg at a node of the path
 on the spot is checked by the planner (it checks beyond 10 deg at the start, beyond 60 deg at a
 node). To see in Isaac: whether one rule (or two, standing/walking) does as well.
 
+**To decide: one sampling of a segment** (found 05-12). The occupancy of an edge is checked on
+`edge_evaluation.occupancy_samples(d)` = max(5, ceil(10 d) + 1) samples; the roughness of the
+edge for the gait (`_compute_edge_weight`, and `tools/gait_trial.py` that mirrors it) on
+max(5, int(10 d)): up to 2 samples fewer on the same segment. One rule would change the
+roughness p90 a little (the gait choice): to decide, then check in the simulator.
+
+**After the cleanup: the retreat after a fall is blind** (found 05-12). It backs along the track
+walked (`recovery.retreat_along_traveled_path`) without checking the legs on a fresh scan: the
+check existed but nobody passed it the scan, so it never ran (removed 05-12, git `d122c14`). To
+decide: check each leg on the planner's snapshot (the safe frontier, one rule) before backing up.
+
 **After the cleanup: the cruise as an object of its own** (decided with the user 05-12, not
 before the Isaac check of 09-12). `GoalAttempt` is one object made of three files through mixins
 (`class GoalAttempt(ScanSteps, CruiseSteps)`): `CruiseSteps` (attempt_cruise.py, ~1150 lines)
