@@ -17,6 +17,10 @@ Order (decided with the user 05-12):
    `MissionLogs/` somewhere else; after it, copy them back (they stay untracked, `.gitignore`).
    The home PC keeps all of them on disk anyway. Then `python3 tools/preflight.py` and the fast
    tests.
+   `varianti/` is in the repository since `d10f767` (before: its own git, ignored): on the office
+   PC move the old `varianti/` folder away before the pull too, or git refuses to overwrite it.
+   The old GitHub branch `varianti` is not needed any more: `git push origin --delete varianti`
+   (user, 06-12).
 
 1. **The cleanup of 05-12 onwards** (home PC, no Isaac until then; each block checked with fast
   tests, perception on the real scans and `tools/sim_missions.sh`): serpentine and frontier on
