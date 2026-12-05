@@ -454,7 +454,7 @@ def run(name, rects, start, target_cell, ghosts=True, dynamic=None, fall=None, s
     folder = tempfile.mkdtemp(prefix="mission_e2e_")
     for k in list(records.MISSION_STATS['time_s']):
         records.MISSION_STATS['time_s'][k] = 0.0
-    for k in ('scan_bundles', 'prm_refresh', 'prm_refresh_skipped'):
+    for k in ('scan_bundles',):
         if k in records.MISSION_STATS:
             records.MISSION_STATS[k] = 0
     gg = NS(global_occupancy_map=None, global_terrain_map=None)

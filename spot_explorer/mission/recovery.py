@@ -9,9 +9,7 @@ from spot_explorer.robot import connection, motion
 
 
 def retreat_along_traveled_path(env, robot_state_client, command_client,
-                                max_segments=P.RETREAT_MAX_SEGMENTS,
-                                mobility_kwargs=None,
-                                pts=None, obstacle_mask=None):
+                                max_segments=P.RETREAT_MAX_SEGMENTS, pts=None, obstacle_mask=None):
     """
     Retreat: go back over its own steps walking BACKWARDS, without ever turning. After a
     fall (goal_attempt).
@@ -34,7 +32,6 @@ def retreat_along_traveled_path(env, robot_state_client, command_client,
     Returns:
         (segments_travelled: int, total_distance: float)
     """
-    mobility_kwargs = mobility_kwargs or {}
     traveled = env.state.traveled_arcs
     if not traveled:
         ML.recovery_retreat_travelled_leg_recorded_do()
@@ -75,7 +72,7 @@ def retreat_along_traveled_path(env, robot_state_client, command_client,
         ML.recovery_retreat_leg_going_back_towards(max_segments, from_x, from_y, seg_len, done)
         with TrajectoryLog(robot_state_client, 'retreat', (from_x, from_y)):
             success, dist = motion.move_to_world_point_without_turning(
-                from_x, from_y, "vision", command_client, robot_state_client, **mobility_kwargs)
+                from_x, from_y, "vision", command_client, robot_state_client)
         total += dist
         traveled.pop()
 

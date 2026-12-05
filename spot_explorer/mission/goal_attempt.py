@@ -2,17 +2,13 @@
 import numpy as np
 
 from spot_explorer import config as P
-from spot_explorer.robot import motion
-from spot_explorer.robot import connection
-
-from spot_explorer.records import HANDOFF, MISSION_STATS, stat_add
-from spot_explorer.mission import recovery
-from spot_explorer.mission import attempt_common
-from spot_explorer.mission.attempt_common import CONTINUE, STOP, FAILED, battery_return_due
-from spot_explorer.mission.attempt_scan import ScanSteps
-from spot_explorer.mission import attempt_cruise
-from spot_explorer.mission.attempt_cruise import CruiseSteps
 from spot_explorer import missionLog as ML
+from spot_explorer.mission import attempt_cruise, recovery
+from spot_explorer.mission.attempt_common import CONTINUE, FAILED, STOP, battery_return_due
+from spot_explorer.mission.attempt_cruise import CruiseSteps
+from spot_explorer.mission.attempt_scan import ScanSteps
+from spot_explorer.records import HANDOFF, MISSION_STATS, stat_add
+from spot_explorer.robot import connection, motion
 
 # A cruise that ends for an exception (no new plan, a command that ends badly) is followed by a
 # new one from where the robot is; this many in a row without progress towards the goal
@@ -20,19 +16,11 @@ from spot_explorer import missionLog as ML
 MAX_CRUISE_RESTARTS = 3
 
 
-# =========================================================================
-# One attempt on a goal (GoalAttempt)
-# =========================================================================
-
-
-
 class GoalAttempt(ScanSteps, CruiseSteps):
-    """Go to the goal point goal_xy from the robot's current position, in cruise. True if the robot ends within GOAL_REACHED_TOLERANCE_M of the goal, or
-    the goal is done while walking (hand-off: arrived or nothing left to see there).
-
-    mobility_kwargs: optional dict forcing the gait (locomotion_hint, ground_mu_hint,
-        swing_height) for the whole attempt (attempt_cruise._cruise_gait). Empty = gait chosen
-        by the plans from the terrain ahead.
+    """Go to the goal point goal_xy from the robot's current position, in cruise. run(): True if
+    the robot ends within GOAL_REACHED_TOLERANCE_M of the goal, or the goal is done while
+    walking (hand-off: arrived or nothing left to see there). The gait is chosen by the plans
+    from the terrain ahead (attempt_cruise._cruise_gait).
 
     How it is made. The start is the first cycle of the planning thread (attempt_cruise:
     _start_in_thread -- _local_data_into_graph, _goal_and_path, _reset_counters),
@@ -50,7 +38,7 @@ class GoalAttempt(ScanSteps, CruiseSteps):
     def __init__(self, local_grid, global_grid, robot_state_client, command_client,
                  env, goal_xy, prm_graph, mission_folder=None,
                  iteration=0,
-                 recordingInterface=None, verification_tracker=None, mobility_kwargs=None):
+                 recordingInterface=None, verification_tracker=None):
         self.local_grid = local_grid
         self.global_grid = global_grid
         self.robot_state_client = robot_state_client
@@ -62,7 +50,6 @@ class GoalAttempt(ScanSteps, CruiseSteps):
         self.iteration = iteration
         self.recordingInterface = recordingInterface
         self.verification_tracker = verification_tracker
-        self.mobility_kwargs = mobility_kwargs
         # State of the attempt, written by its steps (attempt_cruise, attempt_scan).
         self.loop_iter = 0
         self._handoff = False
@@ -101,8 +88,7 @@ class GoalAttempt(ScanSteps, CruiseSteps):
                     # ends (a failure of the goal).
                     motion.check_and_recover_fall(self.robot_state_client, self.command_client,
                                                   self.global_grid.global_occupancy_map, "during the cruise")
-                    recovery.retreat_along_traveled_path(self.env, self.robot_state_client, self.command_client,
-                                                         mobility_kwargs=self.mobility_kwargs)
+                    recovery.retreat_along_traveled_path(self.env, self.robot_state_client, self.command_client)
                     self.env.state.attempt_fail_why = f"fall during the cruise ({why})"
                     return False
                 if why.startswith(attempt_cruise.BLOCKED_ON_SPOT):
@@ -124,7 +110,7 @@ class GoalAttempt(ScanSteps, CruiseSteps):
                 restarts = 1 if self.cruise_progressed else restarts + 1
                 if restarts > MAX_CRUISE_RESTARTS:
                     self.env.state.attempt_fail_why = (f"{MAX_CRUISE_RESTARTS} cruises in a row ended early "
-                                                  f"without progress (the last: {why})")
+                                                       f"without progress (the last: {why})")
                     ML.goal_attempt_failed(self)
                     return False
                 stat_add('cruise_restarts')
@@ -150,7 +136,7 @@ class GoalAttempt(ScanSteps, CruiseSteps):
                 # The first plan did not allow to start, and no other goal did in time
                 # (attempt_cruise._first_plan: a block at once): the goal fails.
                 self.env.state.attempt_fail_why = (f"no start in cruise: "
-                                              f"{self.start_failure_reason or 'no plan'}")
+                                                   f"{self.start_failure_reason or 'no plan'}")
                 ML.goal_attempt_failed(self)
                 return False
             return self._finish()
@@ -164,12 +150,10 @@ class GoalAttempt(ScanSteps, CruiseSteps):
     def _prepare_for_thread(self):
         """Attempt start in the planning thread: what stays in the main thread before the planner starts -- get up if
         fallen (and leave the spot of the fall), global maps created if this is the first attempt."""
-        self.mobility_kwargs = self.mobility_kwargs or {}
         ML.goal_attempt_start(self)
         if motion.check_and_recover_fall(self.robot_state_client, self.command_client,
                                          self.global_grid.global_occupancy_map, "at the start of the attempt") is not None:
-            recovery.retreat_along_traveled_path(self.env, self.robot_state_client, self.command_client,
-                                                 mobility_kwargs=self.mobility_kwargs)
+            recovery.retreat_along_traveled_path(self.env, self.robot_state_client, self.command_client)
         self._ensure_global_maps()
         self.path_waypoints = []
 
@@ -190,7 +174,6 @@ class GoalAttempt(ScanSteps, CruiseSteps):
     def _use_path(self, ids):
         """The path becomes ids (from the robot node on)."""
         self.path_waypoints = self._waypoints_from_ids(ids)
-        self.full_path_coords = [self.prm_graph.nodes[nid] for nid in ids]
 
     def _finish(self):
         """After the loop: True after a hand-off (the goal done while walking), or with the robot
@@ -204,12 +187,3 @@ class GoalAttempt(ScanSteps, CruiseSteps):
             return True
         return bool(np.hypot(self.robot_x - self.target_x, self.robot_y - self.target_y) <= P.GOAL_REACHED_TOLERANCE_M)
 
-
-def attempt_goal_from_position(local_grid, global_grid, robot_state_client, command_client,
-                               env, goal_xy, prm_graph, mission_folder=None, iteration=0,
-                               recordingInterface=None, verification_tracker=None, mobility_kwargs=None):
-    """One attempt on the goal point goal_xy: see GoalAttempt."""
-    return GoalAttempt(local_grid, global_grid, robot_state_client, command_client,
-                       env, goal_xy, prm_graph, mission_folder,
-                       iteration, recordingInterface, verification_tracker,
-                       mobility_kwargs).run()

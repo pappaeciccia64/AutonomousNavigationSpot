@@ -125,7 +125,8 @@ class SerpentineRules:
         skipped = 0
         for k in range(self.first, len(self.points)):
             px, py = self.points[k]
-            if k in self.reached or k in self.given_up or attempt_common.disc_seen_fraction(global_map, px, py, radius) >= SEEN_FRACTION:
+            if k in self.reached or k in self.given_up or (
+                    attempt_common.disc_seen_fraction(global_map, px, py, radius) >= SEEN_FRACTION):
                 if k == self.first:
                     self.first += 1            # seen, done or given up, and every point before it too: for good
                 skipped += 1

@@ -1,50 +1,31 @@
 """Mission start-up and shutdown, emergency shutdown, command line (see run_mission.py)."""
+import argparse
+import contextlib
 import os
 import sys
 import time
-from time import sleep
+import traceback
 from datetime import datetime
+from time import sleep
+from types import SimpleNamespace
 
 import bosdyn.client
 import bosdyn.client.lease
 import bosdyn.client.util
-import bosdyn.geometry
-from bosdyn.client.robot_command import (RobotCommandBuilder, RobotCommandClient, blocking_stand)
-from types import SimpleNamespace
-from spot_explorer.graphnav import apriltags
-from spot_explorer.graphnav import map_recording
-from spot_explorer.graphnav import map_shortcuts
-from spot_explorer.graphnav import navigation
-from spot_explorer.robot import motion
-from spot_explorer.perception import gait
-from spot_explorer.perception import geometry
-from spot_explorer.perception import global_maps
-from spot_explorer.perception import slopes
-from spot_explorer.perception import spot_grid
-from spot_explorer.robot import connection
-from spot_explorer.mission import area
-from spot_explorer.planning import safe_frontier
-from spot_explorer.robot import battery
-from spot_explorer.robot import photos
-from spot_explorer.robot.errors import ROBOT_ERRORS, optional
+from bosdyn.client.robot_command import RobotCommandBuilder, RobotCommandClient, blocking_stand
 
-from spot_explorer.planning import roadmap
-from spot_explorer.mission import mission_prm
-from spot_explorer.planning import graph_nodes
-
-from spot_explorer import config as P
 from spot_explorer import REPO_ROOT
-from spot_explorer.records import (MISSION_STATS, MISSION_CTX, install_stdout_tee, remove_stdout_tee, set_mission_z0)
-from spot_explorer.mission import attempt_common
-from spot_explorer.mission import exploration
-from spot_explorer.mission import frontier
-from spot_explorer.mission import serpentine
-from spot_explorer.mission import planning_cycle
-from spot_explorer.mission import summary
-import argparse
-import contextlib
-import traceback
+from spot_explorer import config as P
 from spot_explorer import missionLog as ML
+from spot_explorer.graphnav import apriltags, map_recording, map_shortcuts, navigation
+from spot_explorer.mission import (area, attempt_common, frontier, mission_prm, planning_cycle,
+                                   serpentine, summary)
+from spot_explorer.perception import global_maps, spot_grid
+from spot_explorer.planning import graph_nodes, safe_frontier
+from spot_explorer.records import (MISSION_CTX, MISSION_STATS, install_stdout_tee, remove_stdout_tee,
+                                   set_mission_z0)
+from spot_explorer.robot import battery, connection, motion, photos
+from spot_explorer.robot.errors import ROBOT_ERRORS, optional
 
 # Where MissionMap/, MissionLogs/ and graph/ are created (the tests move it to a temporary folder).
 DATA_ROOT = REPO_ROOT
@@ -266,18 +247,6 @@ def easy_walk(options):
             if fiducials:
                 recordingInterface.initialize_with_fiducial(robot_state_client, fiducials[0]['id'])
 
-            # --- Gait for the whole mission ---
-            # Empty: gait, step height and ground_mu_hint are chosen leg by leg based on the
-            # terrain (see motion.select_mobility_params). To force a fixed profile
-            # (for example in a test) a non-empty dict here is enough: GoalAttempt uses it for all
-            # legs and skips the automatic choice. Example:
-            #   mobility_kwargs = dict(
-            #       locomotion_hint=spot_command_pb2.HINT_CRAWL,
-            #       ground_mu_hint=0.4,
-            #       swing_height=spot_command_pb2.SWING_HEIGHT_HIGH
-            #   )
-            mobility_kwargs = {}
-
             # --- Starting pose, before building the graph: the area is fixed on it ---
             x_boot, y_boot, z_boot, quat_boot = connection.getPosition(robot_state_client)
             yaw_boot = connection.yaw_of(quat_boot)
@@ -302,7 +271,7 @@ def easy_walk(options):
             ML.run_config_goals()
             mission = mission_class(robot_state_client, command_client, recordingInterface, local_grid,
                                     global_grid, env, prm, verification_tracker,
-                                    mission_folder, mobility_kwargs)
+                                    mission_folder)
             mission.explore()
 
             if attempt_common.battery_low():

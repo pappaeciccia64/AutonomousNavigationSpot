@@ -108,9 +108,10 @@ class MissionArea:
         self.origin_x, self.origin_y, self.origin_yaw = float(x), float(y), float(yaw)
 
     def to_world(self, ax, ay):
-        """A point of the area frame in the world frame."""
+        """A point of the area frame in the world frame (arrays too: arrays back)."""
         c, s = np.cos(self.origin_yaw), np.sin(self.origin_yaw)
-        return float(self.origin_x + ax * c - ay * s), float(self.origin_y + ax * s + ay * c)
+        x, y = self.origin_x + ax * c - ay * s, self.origin_y + ax * s + ay * c
+        return (float(x), float(y)) if np.ndim(x) == 0 else (x, y)
 
     def to_area(self, x, y):
         """A world point in the area frame."""

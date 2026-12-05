@@ -34,8 +34,8 @@ PATH_HOLD_S, so the main thread has that long):
     closed by an obstacle), the attempt ends successfully with the robot still walking towards
     the goal (env.state.moving_pc, last command over the whole confirmed stretch, not
     PATH_HOLD_S): the mission counts the goal done and the next attempt starts while the robot
-    walks; its first plan carries the rotation at the start (forward or backward), made on the spot inside the new
-    command. An attempt that fails before its first command (no valid goal, goal not
+    walks; its first plan carries the rotation at the start (forward or backward), made on the
+    spot inside the new command. An attempt that fails before its first command (no valid goal, goal not
     reachable in the graph: only computations) leaves the robot walking, and the mission goes
     on to the next goal. stop_if_moving stops it before GraphNav and at the end of the
     exploration.
@@ -164,9 +164,10 @@ def _close_track(env):
 
 def _along(polyline, x, y):
     """How far along the polyline (a plan, starting where the robot was) the robot at (x, y) is:
-    motion.path_progress, the rule of the planner and of the command sent. The projection on the nearest segment took the way back of a path coming
-    back over the edge being walked (a goal behind the robot): a false end of the confirmed
-    stretch, or a goal within CRUISE_HANDOFF_M (tests/test_cruise_along.py). Made for a robot
+    motion.path_progress, the rule of the planner and of the command sent. The projection on
+    the nearest segment took the way back of a path coming back over the edge being walked (a
+    goal behind the robot): a false end of the confirmed stretch, or a goal within
+    CRUISE_HANDOFF_M (tests/test_cruise_along.py). Made for a robot
     near the start of the plan (a plan is at most a few tenths of a second old): from the first
     segment, in order, it does not jump ahead to a later segment passing near the robot."""
     ahead, _seg = motion.path_progress(polyline, x, y)
@@ -322,8 +323,6 @@ class CruiseSteps:
         for the new one, both ways; until then the new level's speed, friction and step go
         with the old hint. The state lives on env.state: it carries over the hand-offs.
         """
-        if self.mobility_kwargs:
-            return self.mobility_kwargs
         g, now = self.env, time.time()
         tier = motion.mobility_tier(*terrain)
         cur = g.state.gait_tier
@@ -369,7 +368,8 @@ class CruiseSteps:
         self.scan = scan
         HANDOFF.mark("first scan of the planning thread")
         self._local_data_into_graph(scan)
-        if self._goal_and_path(scan) is FAILED or not self.path_waypoints:
+        self._goal_and_path(scan)
+        if not self.path_waypoints:
             return dict(kind='nogoal')
         self._reset_counters()
         self.loop_iter = 1          # the cruise is the first turn (_reset_counters puts 0)
@@ -531,7 +531,7 @@ class CruiseSteps:
         adv, turn_stop = plan0['advance'], plan0['turn_stop']
         c.gait0 = self._cruise_gait(plan0['terrain'])
         path_len = planar.polyline_length(self.polyline)
-        c.to_goal = turn_stop is None and adv >= path_len - 0.01
+        c.to_goal = plan0['to_goal']
         HANDOFF.mark("cruise setup")
         ML.cruise_start(self, c, path_len, adv, turn_stop)
 

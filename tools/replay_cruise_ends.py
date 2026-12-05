@@ -120,7 +120,7 @@ def replay_end(job):
     old_ids = [int(i) for i in np.ravel(d['path_node_ids'])] if 'path_node_ids' in d.files else []
     tmp = EE.TEMP_NODE
     with R._quiet():
-        PC.refresh_graph(prm, snap, gm, robot, refresh=True, quiet=True)
+        PC.refresh_graph(prm, snap, gm)
         prm.connect_point(robot[0], robot[1], gm, geometry.PRM_EDGE_SAFETY_MARGIN_M)
         links = len(prm.edges.get(tmp, []))
         dropped, found = [], None

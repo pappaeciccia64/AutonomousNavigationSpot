@@ -1063,21 +1063,6 @@ def attempt_scan_graph_disconnected_goal_coordinates(self):
         print(f" -> Goal coordinates: ({self.target_x:.2f}, {self.target_y:.2f})")
 
 
-def attempt_scan_edges_edges_out_graph_because(n_live, prm):
-    if enabled('EDGES'):
-        print(f"[EDGES] {n_live} edges out of the graph because of the live scan "
-              f"({prm.live_veto_last} re-evaluated, {prm.live_prune_last} "
-              f"beyond the refresh radius), before the slope.")
-
-
-def attempt_scan_nodes_nodes_discarded_less_than(pruned_nodes):
-    if enabled('NODES'):
-        from spot_explorer import config as P
-        print(f"[NODES] {len(pruned_nodes)} nodes discarded: less than "
-              f"{P.PRM_NODE_MIN_CLEARANCE_M:.2f} m of free space where we see them "
-              f"(first: {pruned_nodes[:8]}).")
-
-
 def attempt_scan_no_path_to_goal(self):
     if enabled('NO PATH'):
         print(
@@ -1215,12 +1200,6 @@ def frontier_first_scan(tag):
 # =========================================================================================
 # mission/planning_cycle.py 
 # =========================================================================================
-
-def planning_cycle_refresh_incremental(n_new, n_reused, n_untouched, settled):
-    if enabled('REFRESH'):
-        print(f"[REFRESH] Incremental: slopes recomputed on {n_new} edges (new or better "
-              f"seen), profile kept on {n_reused}, {n_untouched} edges untouched"
-              + (f", {settled} settled (not checked)." if settled else "."))
 
 
 def planning_cycle_replan_from_node(next_id, new_ids, self):
@@ -1433,14 +1412,6 @@ def summary_goals_excluded_mission_goals():
               f"reachable points: {MISSION_STATS['goals_unreachable']}")
 
 
-def summary_prm_edge_refreshes_prm(tot_r):
-    if enabled('OTHER'):
-        from spot_explorer.records import MISSION_STATS
-        print(f"PRM edge refreshes: {MISSION_STATS['prm_refresh']} done, "
-              f"{MISSION_STATS['prm_refresh_skipped']} skipped because without events"
-              + (f" ({100.0 * MISSION_STATS['prm_refresh_skipped'] / tot_r:.0f}% of turns saved)"
-                 if tot_r else ""))
-
 
 def summary_falls_falls_got_up():
     if enabled('OTHER'):
@@ -1475,8 +1446,7 @@ def summary_graphnav_re_anchorings_robot():
     if enabled('OTHER'):
         from spot_explorer.records import MISSION_STATS
         print(f"GraphNav re-anchorings (robot lost): {MISSION_STATS.get('graphnav_relocalizations', 0)} successful, "
-              f"{MISSION_STATS.get('graphnav_relocalization_fail', 0)} failed | "
-              f"edges removed by the live scan in the refreshes: {MISSION_STATS.get('live_arc_vetoes', 0)}")
+              f"{MISSION_STATS.get('graphnav_relocalization_fail', 0)} failed")
 
 
 def summary_scans_discarded_layers_missing(lg_main, lg_trk):
@@ -1697,10 +1667,6 @@ def mission_graph_graph_edges_allowed_out_pairs(added, n_fast, self):
 def mission_graph_graph_line(mg):
     if enabled('GRAPH'):
         print(mg.report())
-
-
-
-
 
 
 # =========================================================================================

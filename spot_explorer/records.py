@@ -57,8 +57,6 @@ MISSION_STATS = {
     'drift_max_m': 0.0,       # maximum drift measured
     'drift_last_m': 0.0,      # last measurement (usually on arrival at wp_0)
     'nodes_pruned': 0,            # PRM nodes discarded because inside an obstacle
-    'prm_refresh': 0,             # edge refreshes performed
-    'prm_refresh_skipped': 0,     # refreshes skipped (no event, robot still)
     'falls': 0,
     'self_rights': 0,
     'graphnav_ok': 0,
@@ -66,10 +64,9 @@ MISSION_STATS = {
 }
 
 
-# Context of the current mission, for the diagnostic logs that have no way to receive
-# these objects as arguments (attempt_goal_from_position is called from several
-# places and we do not want to change its signature). Filled in run.easy_walk(), read by
-# summary.emit_mission_summary_once() and the CSV writers. Diagnostics only: no robot decision reads it.
+# Context of the current mission, for the diagnostic logs that have no other way to receive
+# these objects. Filled in run.easy_walk(), read by summary._emit_mission_summary_once() and
+# the CSV writers. Diagnostics only: no robot decision reads it.
 MISSION_CTX = {
     'prm': None,
     'log_folder': None,

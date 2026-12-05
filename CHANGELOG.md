@@ -10,6 +10,34 @@ Until 29-10-2026 the code was a flat set of Italian-named modules (`easy_walk.py
 
 ## 2026-12-05 (cleanup of mission/, blocks E, F19 and F20)
 
+- **Read-through of `goal_attempt.py`, `attempt_scan.py`, `exploration.py`, `run.py`**:
+  `attempt_scan._local_data_into_graph` loaded the scan's terrain into the PRM a second time
+  (`planning_cycle.scan_into_maps` does it earlier in the same cycle, same arrays: only the
+  "areas with new data" were added twice); the cell-era candidates, unused locals, a repeated
+  `set_robot_node`, `path_waypoints` `[]` or `None` for the same thing (now `[]`), the
+  `is FAILED` check on a function that always returned None. The forced gait
+  (`mobility_kwargs`, through run, exploration, goal_attempt, attempt_cruise, recovery) was
+  always empty: out, the gait is chosen by the plans as it always was. `attempt_goal_from_position`
+  (a wrapper of `GoalAttempt(...).run()`) and `full_path_coords` (written, never read) out.
+  `exploration._seen_area_pct` uses `MissionArea.to_world` (now for arrays too) instead of the
+  rotation written again. Imports of the four files in order, 5 unused ones out of run.py. The
+  edges taken out by the live scan out of the summary (counted at every cycle, ~26000 a mission:
+  no meaning). No change in behaviour.
+
+- **Read-through of `planning_cycle.py`**: `refresh_graph(prm, snap, global_map)` without its
+  `refresh=False` and `quiet=False` branches (left from the stop-and-go: only the cruise and
+  `tools/replay_cruise_ends.py` call it, always refresh + quiet); in quiet mode its counters
+  went into a throw-away dict, so the summary printed "PRM edge refreshes: 0 done, 0 skipped"
+  and "edges removed by the live scan: 0" in every mission: the refresh line out (a refresh is
+  made at every cycle), the edges out by the live scan and the nodes pruned now counted at
+  every cycle (05-12 later: the edges out dropped again, see above). Dead: `prm_refresh`, `prm_refresh_skipped`, `PRM.needs_refresh` (set, never
+  read), 4 log functions. `motion.LEG_START_IN_PLACE_DEG` IS `geometry.ROTATION_CHECK_MIN_DYAW_DEG`
+  (was a second 10.0 with a comment); `planning_cycle.NODE_PASSED_M` (a second name of
+  `motion.PATH_NODE_PASSED_M`) out; the cruise takes `to_goal` from the plan instead of the same
+  formula again; `graph_window_arrays` an optional part (`optional`: it swallowed any error
+  silently); the phase timing in one `lap()`; imports. TODO: the thresholds of a rotation on the
+  spot, to see with the simulator.
+
 - **Cruise: where the robot is along the plan, by the one rule of the planner** (`attempt_cruise._along`,
   found reading the code, reproduced by the new `tests/test_cruise_along.py`). `ahead` (the
   confirmed stretch still ahead: below CRUISE_MIN_AHEAD_M a block, the goal refused) and `to_go`

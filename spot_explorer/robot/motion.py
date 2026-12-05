@@ -31,7 +31,7 @@ from google.protobuf import wrappers_pb2
 
 from spot_explorer import config as P
 from spot_explorer import planar
-from spot_explorer.perception import gait
+from spot_explorer.perception import gait, geometry
 from spot_explorer.records import MISSION_STATS
 from spot_explorer.robot import connection
 from spot_explorer.robot.errors import ROBOT_ERRORS
@@ -977,6 +977,6 @@ def navigate_to(target_x, target_y, robot_x, robot_y, robot_state_client, comman
 # (geometry.rotation_is_clear): beyond ROTATION_CHECK_MIN_DYAW_DEG the trajectory starts
 # with it.
 # =========================================================================================
-LEG_START_IN_PLACE_DEG = 10.0     # = geometry.ROTATION_CHECK_MIN_DYAW_DEG
+LEG_START_IN_PLACE_DEG = geometry.ROTATION_CHECK_MIN_DYAW_DEG
 
 

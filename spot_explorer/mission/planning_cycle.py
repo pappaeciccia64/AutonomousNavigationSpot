@@ -19,19 +19,14 @@ import numpy as np
 from bosdyn.client.frame_helpers import BODY_FRAME_NAME, VISION_FRAME_NAME, get_a_tform_b, get_se2_a_tform_b
 
 from spot_explorer import config as P
-from spot_explorer.mission import attempt_common
-from spot_explorer.perception import geometry
-from spot_explorer.perception import global_maps
-from spot_explorer.perception import spot_grid
-from spot_explorer.planning import edge_evaluation
-from spot_explorer.planning import roadmap
-from spot_explorer.planning import safe_frontier
-from spot_explorer.records import MISSION_STATS, mission_z0, stat_add
-from spot_explorer.robot import motion
-from spot_explorer.robot import connection
-from spot_explorer.robot.errors import ROBOT_ERRORS, optional
 from spot_explorer import missionLog as ML
 from spot_explorer import planar
+from spot_explorer.mission import attempt_common
+from spot_explorer.perception import geometry, global_maps, spot_grid
+from spot_explorer.planning import edge_evaluation, roadmap, safe_frontier
+from spot_explorer.records import MISSION_STATS, mission_z0, stat_add
+from spot_explorer.robot import connection, motion
+from spot_explorer.robot.errors import ROBOT_ERRORS, optional
 
 PLAN_PERIOD_S = 0.4            # one cycle every 0.4 s at most (2.5 Hz); run_mission.py --plan-period
 # Phases of a cycle, timed for the log: scan download, processing + global maps, edge
@@ -47,14 +42,11 @@ PLAN_REPLAN_MARGIN = 0.10      # the new path must cost 10% less
 CRUISE_BUNDLE_STEP_M = 0.5     # a scan bundle every this many metres walked in cruise
 CRUISE_BUNDLE_REASON_S = 2.0   # and one when the frontier reason changes, at most this often
 BUNDLE_QUEUE_MAX = 8           # bundles waiting for the saver thread; beyond, the oldest is dropped
-# A rotation refused at a node (or at the start, with the robot within NODE_PASSED_M of the node
+# A rotation refused at a node (or at the start, with the robot within motion.PATH_NODE_PASSED_M of the node
 # ahead) closes the exits of that node the robot cannot turn to, for Dijkstra, and the path is
 # searched again in the same cycle (CruisePlanner._close_turns). They open again once the robot
 # is TURN_BLOCK_MARGIN_M farther from the node than it was (and at least roadmap.TURN_BLOCK_KEEP_M).
 TURN_BLOCK_MARGIN_M = 0.30
-# A node of the path within this of the robot is reached: one rule for the planner (robot_edge)
-# and for the command sent (motion.PathCommand.send), motion.path_progress.
-NODE_PASSED_M = motion.PATH_NODE_PASSED_M
 
 
 class BundleSaver:
@@ -181,54 +173,26 @@ def scan_into_maps(local_grid, prm, global_map, global_terrain_map, scan, robot_
     return snap, t_proc, t_maps
 
 
-def refresh_graph(prm, snap, global_map, robot_xyyaw, refresh, quiet=False):
+def refresh_graph(prm, snap, global_map):
     """
-    Edges on the new data: live discard from the filtered snapshot, then (if refresh) the
-    edge weights and slopes around the robot node, then the nodes inside obstacles out.
-    Returns the nodes touched by the refresh (empty without refresh).
-
-    quiet (cruise, a cycle every 0.4 s): no log lines and no mission statistics; the counts
-    are left in prm.cycle_counts = (slopes recomputed, profile kept, untouched, edges out
-    because of the live scan, nodes pruned) for the [CRUISE] line.
+    Edges on the new data: live discard from the filtered snapshot, the edge weights and slopes
+    around the robot node, then the nodes inside obstacles out and the obstacle cost of the
+    nodes. The counts of the cycle are left in prm.cycle_counts = (slopes recomputed, profile
+    kept, untouched, edges out because of the live scan, nodes pruned) for the [CRUISE] line;
+    the nodes pruned also go into the mission statistics. Returns the nodes touched.
     """
-    stats = {} if quiet else MISSION_STATS
-    robot_x, robot_y, robot_yaw = robot_xyyaw
     # The preliminary edge discard reads the filtered obstacle_distance
     # (median over 3 scans + hysteresis), the same as the frontier.
     prm.set_live_snapshot(snap)
-    if refresh:
-        prm.needs_refresh = False
-        touched_nodes = prm.refresh_local_edge_weights(
-            global_map=global_map, edge_safety_margin=geometry.PRM_EDGE_SAFETY_MARGIN_M)
-        stats['prm_refresh'] = stats.get('prm_refresh', 0) + 1
-        n_new, n_reused, n_untouched = getattr(prm, 'refresh_counts_last', (0, 0, 0))
-        if not quiet:
-            for k, v in (('refresh_slopes_new', n_new), ('refresh_slopes_reused', n_reused),
-                         ('refresh_edges_untouched', n_untouched)):
-                stat_add(k, v)
-            settled = getattr(prm, 'settled_last', 0)
-            if settled:
-                stat_add('refresh_edges_settled', settled)
-            ML.planning_cycle_refresh_incremental(n_new, n_reused, n_untouched, settled)
-        n_live = getattr(prm, 'live_veto_last', 0) + getattr(prm, 'live_prune_last', 0)
-        stats['live_arc_vetoes'] = stats.get('live_arc_vetoes', 0) + n_live
-        prm.cycle_counts = (n_new, n_reused, n_untouched, n_live, 0)
-        if n_live and not quiet:
-            ML.attempt_scan_edges_edges_out_graph_because(n_live, prm)
-    else:
-        # No new data under the edges: the weights of the previous turn are kept and
-        # there is no replan.
-        touched_nodes = set()
-        stats['prm_refresh_skipped'] = stats.get('prm_refresh_skipped', 0) + 1
-
+    touched_nodes = prm.refresh_local_edge_weights(
+        global_map=global_map, edge_safety_margin=geometry.PRM_EDGE_SAFETY_MARGIN_M)
+    n_new, n_reused, n_untouched = prm.refresh_counts_last
+    n_live = prm.live_veto_last + prm.live_prune_last
     # Nodes inside obstacles: out of the graph (see prune_prm_nodes_in_obstacles).
     pruned_nodes = roadmap.prune_prm_nodes_in_obstacles(prm, snap)
     roadmap.update_obstacle_costs(prm, snap, global_map)
-    if quiet:
-        prm.cycle_counts = getattr(prm, 'cycle_counts', (0, 0, 0, 0, 0))[:4] + (len(pruned_nodes),)
-    elif pruned_nodes:
-        MISSION_STATS['nodes_pruned'] += len(pruned_nodes)
-        ML.attempt_scan_nodes_nodes_discarded_less_than(pruned_nodes)
+    prm.cycle_counts = (n_new, n_reused, n_untouched, n_live, len(pruned_nodes))
+    stat_add('nodes_pruned', len(pruned_nodes))
     return touched_nodes
 
 
@@ -238,8 +202,8 @@ def graph_window_arrays(prm, scan, margin_m=1.0):
     from prm.edges). Saved in the scan bundles (prm_live_*): the *_vis.npz views are saved
     only at the attempt start, so the viewers drew over every scan the graph of the start,
     with the edges discarded since. Called in the planning thread, which owns the graph (the
-    saver thread only writes the arrays). Empty arrays if not available."""
-    try:
+    saver thread only writes the arrays). Empty arrays if not available (an optional part)."""
+    with optional("[CRUISE] graph of the scan bundle"):
         n_y, n_x = scan.shape
         x0, y0 = scan.grid_origin_x - margin_m, scan.grid_origin_y - margin_m
         x1 = scan.grid_origin_x + n_x * scan.cell_size + margin_m
@@ -252,9 +216,8 @@ def graph_window_arrays(prm, scan, margin_m=1.0):
         return dict(prm_live_node_ids=ids,
                     prm_live_node_xy=np.array([inside[i] for i in ids.tolist()], dtype=np.float64).reshape(-1, 2),
                     prm_live_edges=np.array(edges, dtype=np.int64).reshape(-1, 2))
-    except Exception:
-        return dict(prm_live_node_ids=np.empty(0, np.int64), prm_live_node_xy=np.empty((0, 2)),
-                    prm_live_edges=np.empty((0, 2), np.int64))
+    return dict(prm_live_node_ids=np.empty(0, np.int64), prm_live_node_xy=np.empty((0, 2)),
+                prm_live_edges=np.empty((0, 2), np.int64))
 
 
 def scan_bundle_arrays(scan, snap, local_grid, robot_xyz, robot_yaw):
@@ -490,31 +453,36 @@ class CruisePlanner:
 
     def __call__(self):
         t0 = time.perf_counter()
-        ph = {}
+        ph, last = {}, [t0]
+
+        def lap(phase):
+            """The time since the previous lap goes to phase (PHASES, for the log)."""
+            now = time.perf_counter()
+            ph[phase], last[0] = now - last[0], now
         scan = self.local_grid.fetch_scan(self.robot_state_client, timeout=spot_grid.SCAN_TIMEOUT_S, max_attempts=1)
         if scan is None:
             return dict(status='no_scan', error=getattr(self.local_grid, 'last_fetch_problem', None) or '',
                         cycle_s=time.perf_counter() - t0)
-        t = time.perf_counter(); ph['scan'] = t - t0
+        lap('scan')
         grid_dt = self._grid_time(scan)
         robot = _pose_of_scan(scan)
         snap, _, _ = scan_into_maps(self.local_grid, self.prm, self.global_map, self.global_terrain_map,
                                     scan, robot, ground_label=None)
         self.last_scan, self.last_snap = scan, snap
-        t1 = time.perf_counter(); ph['maps'] = t1 - t; t = t1
+        lap('maps')
         self.cycles += 1
         if self.switch_job is not None:
             job, self.switch_job = self.switch_job, None
             self.switch_info = dict(job(self, scan, robot), id=next(_SWITCH_IDS))
-            t1 = time.perf_counter(); ph['switch'] = t1 - t; t = t1
+            lap('switch')
         switch = self.switch_info
 
         # Where the robot is along the path (the nodes passed, the next one) on the scan.
         self._seg, prev_id, next_id = self.robot_edge(robot)
         self.prm.set_robot_node(next_id, 0.0)
 
-        refresh_graph(self.prm, snap, self.global_map, robot, refresh=True, quiet=True)
-        t1 = time.perf_counter(); ph['edges'] = t1 - t; t = t1
+        refresh_graph(self.prm, snap, self.global_map)
+        lap('edges')
 
         # The heavy part (maps, edges) is done on the scan; the plan starts where the robot is
         # now (it walked on meanwhile, still inside the scan), and it is published at once.
@@ -571,7 +539,7 @@ class CruisePlanner:
         finally:
             self.prm.remove_point()
 
-        t1 = time.perf_counter(); ph['path'] = t1 - t; t = t1
+        lap('path')
         advance = walk_advance(polyline, frontier)
         commit = self._commit
         if from_robot or not remainder or commit is None or commit[0] != remainder[0]:
@@ -596,13 +564,13 @@ class CruisePlanner:
         confirmed = _cut_polyline(polyline, advance)
         backward = backward[:max(len(confirmed) - 1, 0)]
         turns = turns[:len(confirmed)]
-        t1 = time.perf_counter(); ph['frontier'] = t1 - t; t = t1
+        lap('frontier')
         path_len = planar.polyline_length(polyline)
         self._save_bundle(scan, snap, robot, polyline, remainder, next_id, frontier, advance, confirmed)
         terrain = self._terrain(confirmed, remainder)
         goal_seen = (attempt_common.goal_seen_fraction(self.env, self.global_map, self.prm.nodes.get(self.goal_id))
                      if self.env is not None and self.global_map is not None else None)
-        ph['other'] = time.perf_counter() - t
+        lap('other')
         for k, v in ph.items():
             self.phase_s.setdefault(k, []).append(v)
         return dict(status=status, robot=robot, ids=list(remainder), polyline=polyline,
@@ -679,8 +647,8 @@ class CruisePlanner:
     def _close_turns(self, robot, polyline, remainder, backward, turn_stop, snap, k, prev_id):
         """
         The rotation at node X of the path is not clear (turn_stop; 'start': at the robot, used
-        only within NODE_PASSED_M of the node behind or ahead, the nearer, which is then X): Dijkstra does not see
-        rotations, and without this it would give the same path at every cycle. Every exit of X
+        only within motion.PATH_NODE_PASSED_M of the node behind or ahead, the nearer, which is
+        then X): Dijkstra does not see rotations, and without this it would give the same path at every cycle. Every exit of X
         is checked with the same rule as _turns_within (forward or backward, from the heading
         the robot arrives with), the ones it cannot turn to are closed (PRM.block_turns) and the
         path is searched again now: another exit of X, or back along the edge it came from
@@ -698,7 +666,7 @@ class CruisePlanner:
             if not near:
                 return None
             dist, first, node = min(near)
-            if node == self.goal_id or dist > NODE_PASSED_M:
+            if node == self.goal_id or dist > motion.PATH_NODE_PASSED_M:
                 return None
             px, py, h = robot[0], robot[1], float(robot[2])
             limit = geometry.ROTATION_CHECK_MIN_DYAW_DEG

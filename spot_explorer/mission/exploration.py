@@ -2,34 +2,24 @@
 progress, the final scan (Mission; the loops are frontier.FrontierMission and its subclasses)."""
 import os
 import time
+
 import numpy as np
 
-from spot_explorer.graphnav import map_shortcuts
-from spot_explorer.graphnav import navigation
-from spot_explorer.robot import motion
-from spot_explorer.perception import global_maps
-from spot_explorer.mission import attempt_cruise
-from spot_explorer.robot import connection
-from spot_explorer.robot.errors import optional
-
-
 from spot_explorer import config as P
-from spot_explorer.records import HANDOFF, MISSION_STATS, append_csv, visualize_grid_with_candidates, stat_add
-from spot_explorer.mission import attempt_common, goal_attempt
-from spot_explorer.mission import travel
 from spot_explorer import missionLog as ML
-
-
-# =========================================================================
-# The mission: what the goal sources share
-# =========================================================================
-
+from spot_explorer.graphnav import map_shortcuts, navigation
+from spot_explorer.mission import attempt_common, attempt_cruise, goal_attempt, travel
+from spot_explorer.perception import global_maps
+from spot_explorer.records import HANDOFF, MISSION_STATS, append_csv, stat_add, visualize_grid_with_candidates
+from spot_explorer.robot import connection, motion
+from spot_explorer.robot.errors import optional
 
 # [COVERAGE] (see Mission._log_coverage): a line every COVERAGE_STEP of the mission area seen;
 # the time left is estimated to COVERAGE_TARGET (the area never fully seen: behind walls, in
 # obstacles).
 COVERAGE_STEP = 0.05
 COVERAGE_TARGET = 0.95
+
 
 class Mission:
     """The pieces of the mission after start-up (see run.py) that every goal source uses: the
@@ -38,8 +28,7 @@ class Mission:
     (frontier.FrontierMission and its subclasses)."""
 
     def __init__(self, robot_state_client, command_client, recordingInterface, local_grid,
-                 global_grid, env, prm, verification_tracker, mission_folder,
-                 mobility_kwargs):
+                 global_grid, env, prm, verification_tracker, mission_folder):
         self.robot_state_client = robot_state_client
         self.command_client = command_client
         self.recordingInterface = recordingInterface
@@ -49,7 +38,6 @@ class Mission:
         self.prm = prm
         self.verification_tracker = verification_tracker
         self.mission_folder = mission_folder
-        self.mobility_kwargs = mobility_kwargs
         self.visualization_counter = 0   # running number of the saved images
         # Progress (see _log_progress): start instant, goals done, goals done at the last printed
         # line, points of the mission rectangle for the seen area.
@@ -64,11 +52,10 @@ class Mission:
 
     def _attempt(self, choice):
         """One attempt on the goal of choice (travel.Choice) from the current position."""
-        check = goal_attempt.attempt_goal_from_position(
+        check = goal_attempt.GoalAttempt(
             self.local_grid, self.global_grid, self.robot_state_client, self.command_client,
             self.env, choice.node_xy, self.prm, self.mission_folder,
-            self.visualization_counter, self.recordingInterface, self.verification_tracker,
-            mobility_kwargs=self.mobility_kwargs)
+            self.visualization_counter, self.recordingInterface, self.verification_tracker).run()
         HANDOFF.mark("end of the attempt")
         self.visualization_counter += 1
         return check
@@ -151,8 +138,7 @@ class Mission:
             env = self.env
             ax, ay = (v.ravel() for v in np.meshgrid(np.arange(env.x0 + 0.05, env.x1, 0.1),
                                                      np.arange(env.y0 + 0.05, env.y1, 0.1)))
-            c, s_ = np.cos(env.origin_yaw), np.sin(env.origin_yaw)
-            self._area_points = np.c_[env.origin_x + ax * c - ay * s_, env.origin_y + ax * s_ + ay * c]
+            self._area_points = np.c_[env.to_world(ax, ay)]
         pts = self._area_points
         return float(np.count_nonzero(gm.seen_many(pts[:, 0], pts[:, 1], P.SEEN_RANGE_M))) / len(pts)
 

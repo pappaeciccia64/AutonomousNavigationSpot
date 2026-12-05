@@ -63,8 +63,6 @@ def _emit_mission_summary_once():
         # --- The continuous motion and the goals ---
         ML.summary_cruises_and_goals()
         ML.summary_goals_excluded_mission_goals()
-        tot_r = MISSION_STATS['prm_refresh'] + MISSION_STATS['prm_refresh_skipped']
-        ML.summary_prm_edge_refreshes_prm(tot_r)
         ML.summary_falls_falls_got_up()
         ML.summary_graphnav_moves_successful_graphnav()
         ML.summary_odometry_drift_drift_samples()

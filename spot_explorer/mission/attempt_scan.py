@@ -1,18 +1,17 @@
 """The attempt start, the part of GoalAttempt (see goal_attempt.py) that looks at the world:
-the scan into the PRM and the edge update, the robot node, the goal node and the first
-path (run in the planning thread by attempt_cruise._start_in_thread)."""
+the edge update on the scan, the robot node, the goal node and the first path (run in the
+planning thread by attempt_cruise._start_in_thread)."""
 import os
 import time
+
 import numpy as np
-from bosdyn.client.frame_helpers import VISION_FRAME_NAME, get_a_tform_b
-from spot_explorer.graphnav import map_recording
-from spot_explorer.perception import geometry
-from spot_explorer.perception import global_maps
-from spot_explorer.perception import spot_grid
-from spot_explorer.planning import edge_evaluation
-from spot_explorer.mission import mission_prm
-from spot_explorer.records import HANDOFF, timing_add, visualize_grid_with_candidates
+
 from spot_explorer import missionLog as ML
+from spot_explorer.graphnav import map_recording
+from spot_explorer.mission import mission_prm
+from spot_explorer.perception import geometry, global_maps, spot_grid
+from spot_explorer.records import HANDOFF, timing_add, visualize_grid_with_candidates
+
 
 class ScanSteps:
     """Mixin of GoalAttempt: the state is GoalAttempt's, see its docstring for the map of the phases."""
@@ -24,49 +23,18 @@ class ScanSteps:
         self.prm_graph.set_global_terrain_map(self.global_terrain_map)
 
     def _local_data_into_graph(self, scan):
-        """Terrain, slope and obstacles of the scan into the PRM, then edge update."""
-        pts, cells_obstacle_dist, valid_values = scan.pts, scan.od, scan.valid
-        num_x, num_y, cell_size = scan.num_x, scan.num_y, scan.cell_size
-        terrain_real, is_valid = scan.terrain, scan.is_valid
-        grad_values, rough_values = scan.grad, scan.rough
-        grad_for_prm = grad_values.copy()
-        rough_for_prm = rough_values.copy()
-        main_proto = scan.proto
-        transforms_snapshot = main_proto.local_grid.transforms_snapshot
-
-        # ================================================================== #
-        # Local data into the PRM: terrain, slope and roughness of the scan
-        # ================================================================== #
-
-        grid_frame_name = main_proto.local_grid.frame_name_local_grid_data
-        vision_tform_grid = get_a_tform_b(transforms_snapshot, VISION_FRAME_NAME, grid_frame_name)
-        grid_origin_x = vision_tform_grid.position.x
-        grid_origin_y = vision_tform_grid.position.y
-
-        grad_values_2d = grad_for_prm.reshape((num_y, num_x))
-        rough_values_2d = rough_for_prm.reshape((num_y, num_x))
-        terrain_values_2d = terrain_real.reshape((num_y, num_x))
-
-        self.prm_graph.update_local_grid_data(
-            grad_values_2d=grad_values_2d,
-            rough_values_2d=rough_values_2d,
-            terrain_values_2d=terrain_values_2d,
-            valid_2d=spot_grid.slope_usable_mask(is_valid, cells_obstacle_dist, (num_y, num_x)),
-            grid_origin_x=grid_origin_x,
-            grid_origin_y=grid_origin_y,
-            cell_size=cell_size
-        )
-
-        HANDOFF.mark("scan into the PRM")
+        """Edge update on the scan of the cycle. Its terrain, slope and roughness are already in
+        the PRM (planning_cycle.scan_into_maps, earlier in the same cycle); here the scan goes
+        into the preliminary edge discard and the edges are rebuilt where there is new data."""
+        shape = (scan.num_y, scan.num_x)
         # The scan just made also goes into the preliminary edge discard
         # (edge_evaluation.LIVE_PREFILTER_OD_M): at build time the global map has not yet
         # confirmed anything about this place, and the edges crossing the obstacles just
-        # seen would stay valid. Here obstacle_distance is the raw one: the filtered
-        # snapshot is born in the planning cycle (planning_cycle.scan_into_maps).
+        # seen would stay valid. Here obstacle_distance is the raw one.
         self.prm_graph.set_live_obstacles(
-            np.asarray(cells_obstacle_dist, dtype=np.float64).reshape((num_y, num_x)),
-            np.asarray(valid_values, dtype=np.float64).reshape((num_y, num_x)) >= spot_grid.TERRAIN_VALID_MIN,
-            grid_origin_x, grid_origin_y, cell_size, self.robot_x, self.robot_y, self.robot_yaw)
+            np.asarray(scan.od, dtype=np.float64).reshape(shape),
+            np.asarray(scan.valid, dtype=np.float64).reshape(shape) >= spot_grid.TERRAIN_VALID_MIN,
+            scan.grid_origin_x, scan.grid_origin_y, scan.cell_size, self.robot_x, self.robot_y, self.robot_yaw)
 
         t_build = time.perf_counter()
         # The candidate pairs are those of the mission graph (see mission_prm.build_mission_prm);
@@ -74,9 +42,8 @@ class ScanSteps:
         mission_prm.rebuild_prm_edges(self.prm_graph, self.global_map)
         HANDOFF.mark("graph update")
         timing_add('graph construction', time.perf_counter() - t_build)
-        _upd = getattr(getattr(self.prm_graph, 'mission_graph', None), 'last_update', None)
-        ML.attempt_scan_timing_local_update_full_build(t_build, _upd)
-        if getattr(self.prm_graph, 'live_veto_last', 0):
+        ML.attempt_scan_timing_local_update_full_build(t_build, self.prm_graph.mission_graph.last_update)
+        if self.prm_graph.live_veto_last:
             ML.attempt_scan_edges_edges_discarded_once_live(self)
         # A new attempt: the edges taken out for the previous attempt (_ATTEMPT_MARK) no longer
         # apply. The penalties are a layer separate from the edges, so they survive the
@@ -85,25 +52,13 @@ class ScanSteps:
 
     def _goal_and_path(self, scan):
         """Robot node, goal node (the attempt's goal point, target_x/target_y), starting
-        breadcrumb and first path."""
-        pts, cells_obstacle_dist, valid_values = scan.pts, scan.od, scan.valid
-        num_x, num_y, cell_size = scan.num_x, scan.num_y, scan.cell_size
-        terrain_real, obstacle_mask = scan.terrain, scan.obstacle_mask
-        grad_values, rough_values = scan.grad, scan.rough
-        save_path = os.path.join(self.mission_folder,
-                                 f"iteration_{self.iteration}_start.png") if self.mission_folder else None
-
-
-        # --- Start and arrival nodes: Existing graph nodes ------------------------------------
+        breadcrumb and first path (path_waypoints, [] if there is none)."""
         # add_stop_node attaches the position to the suitable node instead of creating one.
         self.robot_node_id = self.prm_graph.add_stop_node(
             self.robot_x, self.robot_y, self.global_map, geometry.PRM_EDGE_SAFETY_MARGIN_M,
             label="attempt start")
         self.prm_graph.set_robot_node(self.robot_node_id, 0.0)
         HANDOFF.mark("robot node")
-
-
-        valid_samples, rejected_samples = [(float(self.target_x), float(self.target_y))], []
 
         # GraphNav breadcrumb at the attempt's starting point: it is the one the robot needs to
         # be able to go back to if the goal turns out to be a dead end. Robot still walking
@@ -117,7 +72,6 @@ class ScanSteps:
         self.goal_id = self.prm_graph.add_stop_node(
             self.target_x, self.target_y, self.global_map, geometry.PRM_EDGE_SAFETY_MARGIN_M,
             label="goal of the attempt", is_robot=False)
-        self.prm_graph.set_robot_node(self.robot_node_id, 0.0)
         path_ids = self.prm_graph.find_path_dijkstra(self.robot_node_id, self.goal_id)
         HANDOFF.mark("goal node and path")
 
@@ -125,26 +79,18 @@ class ScanSteps:
             ML.attempt_scan_no_path_to_goal(self)
             ML.attempt_scan_graph_disconnected_robot_start_coordinates(self)
             ML.attempt_scan_graph_disconnected_goal_coordinates(self)
+        self.path_waypoints = [] if path_ids is None else self._waypoints_from_ids(path_ids)
 
-
-        self.full_path_coords = None
-        self.path_waypoints = []
-
-        if path_ids is not None:
-            self.full_path_coords = [self.prm_graph.nodes[nid] for nid in path_ids]
-            self.path_waypoints = self._waypoints_from_ids(path_ids)
-        else:
-            self.path_waypoints = None
-
+        save_path = (os.path.join(self.mission_folder, f"iteration_{self.iteration}_start.png")
+                     if self.mission_folder else None)
         visualize_grid_with_candidates(
-            pts=pts, terrain_real=terrain_real, obstacle_mask=obstacle_mask,
+            pts=scan.pts, terrain_real=scan.terrain, obstacle_mask=scan.obstacle_mask,
             robot_x=self.robot_x, robot_y=self.robot_y,
-            candidates={'rejected': rejected_samples, 'valid': valid_samples},
+            candidates={'rejected': [], 'valid': [(float(self.target_x), float(self.target_y))]},
             chosen_point=(self.target_x, self.target_y), iteration=self.iteration, env=self.env,
-            save_path=save_path, prm_graph=self.prm_graph, chosen_path=self.full_path_coords,
-            cells_obstacle_dist=cells_obstacle_dist, valid_values=valid_values,
-            grad_values=grad_values, rough_values=rough_values
-        )
+            save_path=save_path, prm_graph=self.prm_graph,
+            chosen_path=None if path_ids is None else [self.prm_graph.nodes[n] for n in path_ids],
+            cells_obstacle_dist=scan.od, valid_values=scan.valid,
+            grad_values=scan.grad, rough_values=scan.rough)
         HANDOFF.mark("figure data")
-        return None
 
