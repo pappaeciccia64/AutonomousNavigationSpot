@@ -6,13 +6,12 @@ Frontier goals (`run_mission.py --goals frontier`, mission/frontier.py) without 
 
   1. frontier_nodes on a small lattice with a fake global map: only the nodes seen, free,
      with an edge towards a node never seen;
-  2. the route of the visit as a cost (PRM.set_route_line): zero on the line, growing with the
-     distance, saturated; none without a line (the cells' path search is unchanged);
-  3. the goal left in an attempt (choose's exclude): the next choice is another node, beyond
+  2. the goal left in an attempt (choose's exclude): the next choice is another node, beyond
      FRONTIER_REFUSED_RADIUS_M of it;
-  4. the whole fake mission of tests/test_mission.py (world A, in cruise) with --goals
+  3. the whole fake mission of tests/test_mission.py (world A, in cruise) with --goals
      frontier: it ends by itself, sees most of the area, goes from one frontier goal to the
      next while walking, no traceback; the option is in the log.
+The route of the visit and the cruise/GraphNav rule, used by both goal sources: test_travel.py.
 """
 import contextlib
 import io
@@ -24,7 +23,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.dirname(HERE), HERE]
 
 import numpy as np                                                   # noqa: E402
-from spot_explorer.mission import frontier, travel       # noqa: E402
+from spot_explorer.mission import frontier                           # noqa: E402
 from spot_explorer.planning import roadmap                           # noqa: E402
 
 FAILS = []
@@ -87,16 +86,6 @@ def units():
     f2 = frontier.frontier_nodes(prm, FakeMap(), FakeEnv())
     check(ids[(3, 1)] not in f2, "a node whose only edge towards the unseen is vetoed is not frontier")
 
-    print("== the route of the visit as a cost ==")
-    prm, ids = lattice()
-    check(prm._route_cost(ids[(4, 4)]) == 0.0, "no line: no route cost")
-    prm.set_route_line([(0.0, 0.0), (4.0, 0.0)])
-    on, half, far = prm._route_cost(ids[(4, 0)]), prm._route_cost(ids[(4, 1)]), prm._route_cost(ids[(4, 4)])
-    check(on == 0.0 and abs(half - 0.5 * roadmap.ROUTE_WEIGHT) < 1e-9, f"0 on the line, 0.5 m away {half:.2f}")
-    check(abs(far - roadmap.ROUTE_WEIGHT * roadmap.ROUTE_SATURATION_M) < 1e-9, f"2 m away saturated at {far:.2f}")
-    prm.set_route_line(None)
-    check(prm._route_cost(ids[(4, 4)]) == 0.0, "line removed: no route cost")
-
     print("== a goal left in the attempt (exclude) ==")
     prm, ids = lattice()
     rules = frontier.FrontierRules(FakeEnv(), prm)
@@ -131,29 +120,8 @@ def mission():
     check(len(track) > 1 and float(np.sum(np.hypot(*np.diff(track, axis=0).T))) > 10.0, "the robot walked")
 
 
-def travel_rule():
-    print("\n== Cruise or GraphNav: one decision (travel.graphnav_waypoint) ==")
-
-    def choice(length, goal):
-        return travel.Choice(length, 1, goal)
-
-    wps = [dict(name='wp_0', x=0.0, y=0.0), dict(name='wp_7', x=9.0, y=0.0), dict(name='wp_98', x=3.0, y=4.0)]
-    near = travel.GRAPHNAV_MIN_WAY_M - 0.5
-    wp, how = travel.graphnav_waypoint((0.0, 0.0), choice(near, (7.0, 0.0)), wps)
-    check(wp is None, f"way of {near:.1f} m: cruise ({how})")
-    wp, how = travel.graphnav_waypoint((0.0, 0.0), choice(12.0, (10.0, 0.0)), wps)
-    check(wp is not None and wp['name'] == 'wp_7', f"far goal: GraphNav to the waypoint nearest to it ({how})")
-    wp, how = travel.graphnav_waypoint((3.05, 4.05), choice(12.0, (3.5, 4.5)), wps)
-    check(wp is None, f"robot already at the waypoint nearest to the goal (17:42, wp_98): cruise ({how})")
-    wp, how = travel.graphnav_waypoint((8.0, 1.0), choice(12.0, (10.0, 1.0)), wps)
-    check(wp is None, f"waypoint no nearer to the goal than the robot: cruise ({how})")
-    wp, how = travel.graphnav_waypoint((0.0, 0.0), choice(12.0, (10.0, 0.0)), [])
-    check(wp is None, f"no waypoint: cruise ({how})")
-
-
 def main():
     units()
-    travel_rule()
     mission()
     print(f"\n{'ALL OK' if not FAILS else f'{len(FAILS)} FAILED: ' + '; '.join(FAILS)}")
     return 1 if FAILS else 0

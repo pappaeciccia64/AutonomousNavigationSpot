@@ -166,7 +166,7 @@ What was discussed and decided with Andrea up to 30-11, for whoever goes on from
 - One branch, `continuous-motion`: `git pull` before working, push when a step is verified. No
   `Co-Authored-By` lines in commits.
 - Tests: only the fast ones after a change (`test_errors`, `test_log`,
-  `test_path_command`, `test_coverage`, `test_frontier`, `test_serpentine`, `test_cruise_along`, `test_sim_core`, plus
+  `test_path_command`, `test_coverage`, `test_frontier`, `test_serpentine`, `test_travel`, `test_cruise_along`, `test_sim_core`, plus
   `tools/behaviour_snapshot.py check ... --parts perception replay`). The long fake-robot tests
   (`test_mission`, `test_e2e_loop`, `test_cruise`, `test_any_goal`, cruise reference, snapshot
   missions) only when Andrea asks. Validation = real missions in the simulator: here
