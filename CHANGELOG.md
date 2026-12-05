@@ -8,13 +8,22 @@ Until 29-10-2026 the code was a flat set of Italian-named modules (`easy_walk.py
 
 ---
 
-## 2026-12-05 (cleanup of mission/, block E: the dated comments)
+## 2026-12-05 (cleanup of mission/, blocks E and F19)
 
 - The history out of the comments of `mission/` (`area.py`, `attempt_cruise.py`, `frontier.py`,
   `planning_cycle.py`, `run.py`, `travel.py`): dates and mission times removed, the reason kept in
   one line; the missions they named are in the entries of 30-11 and before. The `# ADD 26-11`
   marks out of `mission/` (they are for Gian's simulation code only), except those of
   `_diag_heading` / `[CRUISE-DIAG]`, which go with it (block F19). Comments only: fast tests OK.
+- **Block F19: the `[CRUISE-DIAG]` probe deleted** (`CruisePlanner._diag_heading`,
+  `DIAG_HEADING_DEG`, `DIAG_EVERY_S`, the scan bundle it forced, `ML.planning_cycle_cruise_diag_heading`,
+  the `CRUISE-DIAG` log switch). Added 26-11 to find why the robot spun on the spot with the
+  frontier goals (17:14, ~160 s); the causes were fixed 26-30/11 (simulated turn, rotations
+  decided once per edge, straight-line arrival, goal chosen from the node ahead). On 03-12 it only
+  wrote noise (395 lines in missions at 99%: corners of the path, backward stretches). Log only,
+  no change in the motion; the last version with it is `9d3039a` (`git show
+  9d3039a:spot_explorer/mission/planning_cycle.py`). Spinning on the spot still shows in
+  `trajectory.csv` and in `mission_report` (turning on the spot).
 
 ## 2026-12-03 late evening (cleanup of mission/, blocks A-D)
 

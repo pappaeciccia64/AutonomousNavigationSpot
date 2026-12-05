@@ -3,17 +3,17 @@
 # no physics, a few minutes each), before the validation in Isaac Sim. For each world and goal
 # mode: one mission with run_mission.py --sim, then its outcome (end lines, tracebacks).
 #
-#   tools/sim_missions.sh                                  # boxes and woods, cells and frontier, 3 x 4
+#   tools/sim_missions.sh                                  # boxes and woods, serpentine and frontier, 6 x 8 m
 #   WORLDS="boxes forest_hills" GOALS=frontier tools/sim_missions.sh
-#   ROWS=2 COLS=3 OUT=/some/dir tools/sim_missions.sh
+#   LENGTH=4 WIDTH=6 OUT=/some/dir tools/sim_missions.sh
 #
 # The mission logs go to $OUT (default: a new folder under /tmp). Exit status 1 if a mission
 # failed or printed a traceback.
 cd "$(dirname "$0")/.." || exit 1
 WORLDS=${WORLDS:-"boxes woods"}
-GOALS=${GOALS:-"cells frontier"}
-ROWS=${ROWS:-3}
-COLS=${COLS:-4}
+GOALS=${GOALS:-"serpentine frontier"}
+LENGTH=${LENGTH:-6}
+WIDTH=${WIDTH:-8}
 PORT=${PORT:-8771}
 OUT=${OUT:-$(mktemp -d /tmp/sim_missions_XXXX)}
 mkdir -p "$OUT"
@@ -24,7 +24,7 @@ for w in $WORLDS; do
     sp=$!
     sleep 3
     log="$OUT/mission_${g}_$w.log"
-    timeout 900 python3 run_mission.py --sim "127.0.0.1:$PORT" --rows "$ROWS" --cols "$COLS" --goals "$g" > "$log" 2>&1
+    timeout 900 python3 run_mission.py --sim "127.0.0.1:$PORT" --length "$LENGTH" --width "$WIDTH" --goals "$g" > "$log" 2>&1
     rc=$?
     kill "$sp" 2>/dev/null; wait "$sp" 2>/dev/null
     tb=$(grep -ac Traceback "$log")

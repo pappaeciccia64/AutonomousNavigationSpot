@@ -597,7 +597,6 @@ class CruisePlanner:
         turns = turns[:len(confirmed)]
         t1 = time.perf_counter(); ph['frontier'] = t1 - t; t = t1
         path_len = float(sum(np.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(polyline, polyline[1:])))
-        self._diag_heading(robot, confirmed, backward, remainder, prev_id, next_id, from_robot)  # ADD 26-11: diagnostic
         self._save_bundle(scan, snap, robot, polyline, remainder, next_id, frontier, advance, confirmed)
         terrain = self._terrain(confirmed, remainder)
         goal_seen = (attempt_common.goal_seen_fraction(self.env, self.global_map, self.prm.nodes.get(self.goal_id))
@@ -624,35 +623,6 @@ class CruisePlanner:
                 + f", {int(np.sum(dt <= 1e-6))} read twice out of {dt.size}"
         return txt
 
-    # ADD 26-11: diagnostic of the robot spinning on the spot with the frontier goals (26-11 17:14,
-    # slope: ~160 s turning between -30 and -168 deg near (1.0, 0.05) while every plan said
-    # "1.8 m confirmed ahead, 3 nodes", with the goal 0.85 m ahead). A [CRUISE-DIAG] line, and a
-    # scan bundle, when the heading the path asks at its start differs from the robot's by more
-    # than DIAG_HEADING_DEG, or flips by more than 90 deg from the previous plan. Log only.
-    DIAG_HEADING_DEG = 45.0
-    DIAG_EVERY_S = 1.0           # at most one line per second, a flip always
-
-    def _diag_heading(self, robot, confirmed, backward, ids, prev_id, next_id, from_robot):  # ADD 26-11
-        try:
-            seg = next(((a, b) for a, b in zip(confirmed, confirmed[1:])
-                        if np.hypot(b[0] - a[0], b[1] - a[1]) > 0.05), None)
-            if seg is None:
-                return
-            (ax, ay), (bx, by) = seg
-            d = float(np.arctan2(by - ay, bx - ax)) + (np.pi if backward and backward[0] else 0.0)
-            wrap = lambda a: float(np.arctan2(np.sin(a), np.cos(a)))
-            gap = np.degrees(wrap(d - robot[2]))
-            last = getattr(self, '_diag_last', None)
-            flip = last is not None and abs(wrap(d - last)) > np.pi / 2
-            now = time.time()
-            if (abs(gap) > self.DIAG_HEADING_DEG and now - getattr(self, '_diag_t', 0.0) >= self.DIAG_EVERY_S) or flip:
-                ML.planning_cycle_cruise_diag_heading(self, wrap, d, robot, gap, last, flip, prev_id, next_id, from_robot, ids, confirmed, backward)
-                self._diag_t = now
-                self._diag_force_bundle = True     # the next _save_bundle writes this scan
-            self._diag_last = d
-        except Exception:
-            pass
-
     def _save_bundle(self, scan, snap, robot, polyline, ids, next_id, frontier, advance, confirmed):
         """A scan bundle (decision 'cruise', target = end of the
         confirmed stretch), every CRUISE_BUNDLE_STEP_M walked, and when the reason of the
@@ -666,9 +636,7 @@ class CruisePlanner:
                                                       robot[1] - self._bundle_xy[1]) >= CRUISE_BUNDLE_STEP_M)
         new_reason = (self._bundle_why is not None and frontier['reason'] != self._bundle_why[0]
                       and now - self._bundle_why[1] >= CRUISE_BUNDLE_REASON_S)
-        diag = getattr(self, '_diag_force_bundle', False)   # ADD 26-11: a [CRUISE-DIAG] line asked for this scan
-        self._diag_force_bundle = False
-        if not (walked or new_reason or diag):
+        if not (walked or new_reason):
             return
         with optional("[CRUISE] scan bundle"):
             b = self.bundle

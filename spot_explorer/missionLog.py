@@ -38,7 +38,6 @@ LOG_ENABLED = {
     'CONFIG': True,
     'COVERAGE': True,
     'CRUISE': True,
-    'CRUISE-DIAG': True,
     'DATA SAVE': True,
     'DEFER': True,
     'DETOUR': True,
@@ -1246,17 +1245,6 @@ def planning_cycle_path_closed(frontier, edge, tmp, self):
         print(f"[CRUISE] Path closed by {frontier['reason']} on edge "
               f"{'robot' if edge[0] == tmp else edge[0]}->{edge[1]}: "
               f"another way (cycle {self.cycles}).")
-
-
-def planning_cycle_cruise_diag_heading(self, wrap, d, robot, gap, last, flip, prev_id, next_id, from_robot, ids, confirmed, backward):
-    if enabled('CRUISE-DIAG'):
-        import numpy as np
-        print(f"[CRUISE-DIAG] cycle {self.cycles}: path asks heading {np.degrees(wrap(d)):.0f} deg, robot "
-              f"{np.degrees(robot[2]):.0f} deg (gap {gap:+.0f})"
-              + (f", FLIPPED from {np.degrees(last):.0f} deg of the previous plan" if flip else "")
-              + f" | robot ({robot[0]:.2f}, {robot[1]:.2f}) on edge {prev_id}->{next_id}, path "
-              f"{'from the robot' if from_robot else 'from the edge'}, nodes {list(ids)[:5]}, first points "
-              f"{[(round(float(p[0]), 2), round(float(p[1]), 2)) for p in confirmed[:3]]}, backward {list(backward)[:3]}")
 
 
 def planning_cycle_rotation_not_clear_no_way(where, closed, exits, self):
