@@ -5,8 +5,8 @@ the robot.
 
     python3 tests/test_coverage.py
 
-  1. the area seen counted on the raster (known_many) equals the old count point by point on
-     the keys of the global map, on maps filled at random;
+  1. the area seen counted on the raster (known_many) equals a reference count, point by point
+     on the keys of the global map, on maps filled at random;
   2. a [COVERAGE] line every COVERAGE_STEP of growth and one at the end, coverage.csv written;
   3. the whole fake mission of tests/test_mission.py (world A): [COVERAGE] lines with the area
      growing, coverage.csv and the coverage in the progress of the summary, and the
@@ -48,13 +48,13 @@ def bare_mission(gm, length=10.0, width=8.0):
     return m
 
 
-def old_count(m, gm):
+def reference_count(m, gm):
     keys = np.floor(m._area_points / gm.resolution).astype(int)
     return sum(1 for gx, gy in keys if (gx, gy) in gm.grid) / len(keys)
 
 
 def unit():
-    print("== the area seen: raster against the old count ==")
+    print("== the area seen: raster against the reference count ==")
     rng = np.random.default_rng(3)
     same = True
     for k in range(5):
@@ -64,7 +64,7 @@ def unit():
                           -1.0 if rng.random() < 0.2 else 1.0)
         m = bare_mission(gm)
         new = m._seen_area_pct()
-        same &= abs(new - old_count(m, gm)) < 1e-12
+        same &= abs(new - reference_count(m, gm)) < 1e-12
     check(same, "same fraction on 5 random maps")
     print("== [COVERAGE] lines and coverage.csv ==")
     folder = tempfile.mkdtemp(prefix="coverage_")
