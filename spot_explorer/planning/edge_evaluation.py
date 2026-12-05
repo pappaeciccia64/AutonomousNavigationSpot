@@ -115,10 +115,8 @@ REFRESH_CLOSER_M = 0.5
 def body_slope(prof):
     """
     (long, lat, has) to use for veto, cost and gait, given the result of
-    compute_arc_slope_profile: with 6 values (body=True) those with the body (the worse of
-    edge and edge extended by half a body, see slopes._body_slope); with 3 values those of
-    the edge. If the edge has no data of its own the edge values remain: the extension does
-    not turn an edge never seen into a measured one.
+    slope_profile: with 6 values (body=True) those with the body; with 3 values those of
+    the edge. If the edge has no data of its own the edge values remain.
     """
     if prof[2] and len(prof) == 6:
         return prof[3], prof[4], True
@@ -241,7 +239,7 @@ class EdgeEvaluation:
         self.current_rough_2d = rough_values_2d
         self.current_terrain_2d = terrain_values_2d
         # reliable cells (is_valid of correct_terrain): filled heights do not enter
-        # the slope profile -- see slopes.compute_arc_slope_profile
+        # the slope profile -- see slope_profile
         self.current_valid_2d = valid_2d
         self._plane_field = None          # computed at the first use
         self.grid_origin_x = grid_origin_x
@@ -729,7 +727,7 @@ class EdgeEvaluation:
         x1, y1 = self.nodes[idx1]
         x2, y2 = self.nodes[idx2]
         prof = (live_prof if live_prof is not None
-                else self.compute_arc_slope_profile(x1, y1, x2, y2, body=True))
+                else self.slope_profile(x1, y1, x2, y2, body=True))
         slope = body_slope(prof)
         vetoed = False
         if slope[2]:
@@ -777,24 +775,18 @@ class EdgeEvaluation:
         # edge was blocked by occupancy).
         return None if bool(occ_blocked) else prof
 
-    def compute_arc_slope_profile(self, x1: float, y1: float, x2: float, y2: float,
-                                   perp_sample_spacing_m: float = 0.10, body: bool = False):
+    def slope_profile(self, x1: float, y1: float, x2: float, y2: float, body: bool = False):
         """
-        slopes.compute_arc_slope_profile on the live grid of this loop (see
-        update_local_grid_data). Returns (longitudinal slope, lateral, has_data);
-        with body=True the edge is extended by half a body on each side.
+        The plane slope of the edge on the live grid of this loop (see update_local_grid_data):
+        (longitudinal slope, lateral, has_data), the same three again with body=True. Without
+        a scan, "no data".
         """
-        if self._live_plane_field() is not None:
-            gx, gy = self._plane_field
-            return slopes.plane_slope_profile(gx, gy, self.grid_origin_x, self.grid_origin_y, self.cell_size,
-                                              x1, y1, x2, y2,
-                                              body_ext_m=(slopes.ARC_BODY_EXTENSION_M if body else 0.0))
-        return slopes.compute_arc_slope_profile(
-            self.current_terrain_2d, self.grid_origin_x, self.grid_origin_y, self.cell_size,
-            x1, y1, x2, y2, perp_sample_spacing_m=perp_sample_spacing_m,
-            valid_2d=self.current_valid_2d,
-            body_ext_m=(slopes.ARC_BODY_EXTENSION_M if body else 0.0)
-        )
+        ext = slopes.ARC_BODY_EXTENSION_M if body else 0.0
+        if self._live_plane_field() is None:
+            return (0.0, 0.0, False) if ext <= 0 else (0.0, 0.0, False, 0.0, 0.0, False)
+        gx, gy = self._plane_field
+        return slopes.plane_slope_profile(gx, gy, self.grid_origin_x, self.grid_origin_y, self.cell_size,
+                                          x1, y1, x2, y2, body_ext_m=ext)
 
     def _live_plane_field(self):
         """Plane gradient field of the live scan, once per scan."""
@@ -815,7 +807,7 @@ class EdgeEvaluation:
         Difficulty of the stretch (x1, y1) -> (x2, y2): (longitudinal slope, lateral slope,
         roughness). Used for the edge cost and the gait choice.
 
-        Slope: directional, with the body (body_slope on compute_arc_slope_profile). Sources,
+        Slope: directional, with the body (body_slope on slope_profile). Sources,
         from the best to the coarsest:
           1. the current scan (self.current_terrain_2d);
           2. the global height map, for a stretch already seen but now outside the window;
@@ -854,7 +846,7 @@ class EdgeEvaluation:
 
         # --- Slope: directional and with the body (body_slope), from the live scan ---
         if precomputed_slope is None:
-            precomputed_slope = self.compute_arc_slope_profile(x1, y1, x2, y2, body=True)
+            precomputed_slope = self.slope_profile(x1, y1, x2, y2, body=True)
         longitudinal_slope, lateral_slope, has_slope_data = body_slope(precomputed_slope)
         source = 'live'
 
@@ -911,8 +903,8 @@ class EdgeEvaluation:
             # edge extended by half a body, only if the edge has data of its own.
             ext = slopes.ARC_BODY_EXTENSION_M
             if ext <= 0:
-                return tm.compute_arc_slope_profile(x1, y1, x2, y2)
-            r = tm.compute_arc_slope_profile(x1, y1, x2, y2, body_ext_m=ext)
+                return tm.slope_profile(x1, y1, x2, y2)
+            r = tm.slope_profile(x1, y1, x2, y2, body_ext_m=ext)
             return (r[3], r[4], True) if r[2] else r[:3]
 
         cacheable = (idx1 is not None and idx2 is not None and idx1 in self.nodes and idx2 in self.nodes
@@ -1106,12 +1098,12 @@ class EdgeEvaluation:
     def precompute_arc_slopes(self, pairs, skip=None):
         """
         Slope of many pairs in one go, with the matrices of
-        slopes.arc_slope_profiles_batch: numbers identical to the edge-by-edge computation.
+        slopes.plane_slope_profiles_batch: numbers identical to the edge-by-edge computation.
 
         pairs: [(idx1, idx2, dist)], in the direction they will be evaluated; skip: mask of
         the pairs not to compute (e.g. already discarded for occupancy).
         Returns, for every pair, the live profile (6 values, like
-        compute_arc_slope_profile(..., body=True)) or None if skipped. Also fills the global
+        slope_profile(..., body=True)) or None if skipped. Also fills the global
         slope cache (_gslope_cache) for the pairs without live data, with the same value and
         the same direction _global_slope would compute at the first call.
         """
@@ -1131,21 +1123,17 @@ class EdgeEvaluation:
             live = slopes.plane_slope_profiles_batch(gx, gy, self.grid_origin_x, self.grid_origin_y,
                                                      self.cell_size, xy1[:, 0], xy1[:, 1], xy2[:, 0], xy2[:, 1])
         else:
-            live = slopes.compute_arc_slope_profiles_batch(
-                self.current_terrain_2d, self.grid_origin_x, self.grid_origin_y, self.cell_size,
-                xy1[:, 0], xy1[:, 1], xy2[:, 0], xy2[:, 1],
-                valid_2d=self.current_valid_2d, body_ext_m=ext)
+            live = np.zeros((idx.size, 6))        # no scan: "no data"
         for j, i in enumerate(idx):
             r = live[j]
             out[i] = (float(r[0]), float(r[1]), bool(r[2]), float(r[3]), float(r[4]), bool(r[5]))
         tm = self.global_terrain_map
-        if tm is not None and hasattr(tm, 'compute_arc_slope_profiles_batch') and ext > 0:
+        if tm is not None and hasattr(tm, 'slope_profiles_batch') and ext > 0:
             need = [j for j, i in enumerate(idx) if not live[j, 2]
                     and (min(pairs[i][0], pairs[i][1]), max(pairs[i][0], pairs[i][1])) not in self._gslope_cache]
             if need:
                 need = np.array(need)
-                g = tm.compute_arc_slope_profiles_batch(xy1[need, 0], xy1[need, 1], xy2[need, 0], xy2[need, 1],
-                                                        body_ext_m=ext)
+                g = tm.slope_profiles_batch(xy1[need, 0], xy1[need, 1], xy2[need, 0], xy2[need, 1])
                 for j, r in zip(need, g):
                     a, b = pairs[idx[j]][0], pairs[idx[j]][1]
                     # like _global_slope._with_body: with the body if the edge has data of its own
@@ -1155,8 +1143,8 @@ class EdgeEvaluation:
 
     def _live_slope_certainly_nodata(self, pairs):
         """
-        For every pair: True if compute_arc_slope_profile on the live scan would exit at once
-        with "no data" (its own quick exit, same numbers).
+        For every pair: True if slope_profile on the live scan would certainly answer
+        "no data": the edge, widened by a margin, is outside the scan.
         """
         n = len(pairs)
         out = np.ones(n, dtype=bool)

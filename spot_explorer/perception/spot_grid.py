@@ -585,7 +585,7 @@ class LocalGrid:
         SLOPE: centred difference over a physical base (see SLOPE_BASELINE_M: ~0.48 m,
         about one step) instead of over the 3 cm cell, on which a small edge would count as
         much as a real climb. This per-cell field is used for nodes and figures; the slope
-        that decides is the per-edge one (compute_arc_slope_profile).
+        that decides is the per-edge one (slopes.plane_slope_profile).
 
         ROUGHNESS: standard deviation of the height over a short window (5 cells, 15 cm),
         for the irregular ground under the foot: widening it would hide exactly that.
@@ -662,7 +662,7 @@ class LocalGrid:
         obstacle_distance <= obstacle_threshold or roughness > rough_threshold; an
         unreliable (filled) cell is never an obstacle.
 
-        The slope does not enter here: it is evaluated per EDGE (compute_arc_slope_profile),
+        The slope does not enter here: it is evaluated per EDGE (slopes.plane_slope_profile),
         over its whole length and in both directions. Roughness instead is a local property.
         """
         cells_obstacle_dist = cells_obstacle_dist.ravel()
@@ -728,7 +728,7 @@ def slope_usable_mask(is_valid_flat, cells_obstacle_dist, shape):
 
     The mask is combined HERE and not inside roadmap because this is where both arrays
     are at hand, and because in roadmap `current_valid_2d` serves one thing only -- the
-    per-edge slope profile (compute_arc_slope_profile) -- so narrowing it has no other
+    per-edge slope profile (slopes.plane_slope_profile) -- so narrowing it has no other
     effects. Whoever reads roadmap.update_local_grid_data finds `valid_2d` documented as
     "reliable cells": here it means "reliable as TERRAIN".
     """

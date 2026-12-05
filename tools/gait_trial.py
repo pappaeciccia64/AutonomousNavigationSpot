@@ -57,8 +57,7 @@ from bosdyn.client.frame_helpers import VISION_FRAME_NAME                    # n
 from bosdyn.client.robot_command import RobotCommandClient, blocking_stand, blocking_sit   # noqa: E402
 
 from spot_explorer.perception import gait, slopes, spot_grid                 # noqa: E402
-from spot_explorer.planning.edge_evaluation import (OCCUPANCY_SAMPLES_MIN, OCCUPANCY_SAMPLES_PER_M,  # noqa: E402
-                                                    body_slope)
+from spot_explorer.planning.edge_evaluation import OCCUPANCY_SAMPLES_MIN, OCCUPANCY_SAMPLES_PER_M  # noqa: E402
 from spot_explorer.records import MISSION_STATS, _ground_plane_slopes_deg, _quat_to_roll_pitch_deg  # noqa: E402
 from spot_explorer.robot import connection, motion                           # noqa: E402
 
@@ -176,8 +175,10 @@ def charge(robot_state_client):
 
 
 def estimate_track(local_grid, robot_state_client, dist):
-    """Slope (with the body) and roughness of the track ahead of the robot, from the scan of now,
-    with the PRM computation and with the local plane. Sees only the first ESTIMATE_MAX_M metres."""
+    """Slope and roughness of the track ahead of the robot, from the scan of now, with the local
+    plane as the mission (est_long/est_lat as tangents, est_plane_*_deg the same in degrees).
+    Sees only the first ESTIMATE_MAX_M metres. The old estimate, height differences on a base,
+    is compared on the recorded missions by varianti/tools/slope_check.py."""
     empty = dict(long=np.nan, lat=np.nan, rough=np.nan, has=False, grad=np.nan, plane_long=np.nan, plane_lat=np.nan)
     try:
         scan = local_grid.fetch_scan(robot_state_client)
@@ -193,9 +194,6 @@ def estimate_track(local_grid, robot_state_client, dist):
         ox, oy = local_grid.grid_origin(scan)
         L = min(dist, ESTIMATE_MAX_M)
         x2, y2 = x + L * np.cos(yaw), y + L * np.sin(yaw)
-        prof = slopes.compute_arc_slope_profile(terrain_2d, ox, oy, scan.cell_size, x, y, x2, y2,
-                                                valid_2d=usable, body_ext_m=slopes.ARC_BODY_EXTENSION_M)
-        lo, la, has = body_slope(prof)
         gx, gy, _ = slopes.plane_gradient_field(np.where(usable, terrain_2d, np.nan), usable, scan.cell_size,
                                                 half_window_m=slopes.PLANE_EDGE_HALF_WINDOW_M)
         plo, pla, phas = slopes.plane_slope_along(gx, gy, ox, oy, scan.cell_size, x, y, x2, y2)
@@ -208,12 +206,10 @@ def estimate_track(local_grid, robot_state_client, dist):
                                            x + t * (x2 - x), y + t * (y2 - y))
         rough = float(slopes.p90(r[inside])) if inside.any() else np.nan
         deg = lambda v: float(np.degrees(np.arctan(v)))
-        print(f"[ESTIMATE] First {L:.1f} m: slope long {lo:.3f} ({deg(lo):.1f}°), lat {la:.3f} ({deg(la):.1f}°), "
-              f"roughness {rough:.3f}, {'with data' if has else 'NOT ENOUGH DATA'} | local plane: long "
-              f"{deg(plo):.1f}°, lat {deg(pla):.1f}°{'' if phas else ' (not enough data)'}")
-        # The slope the gait level is chosen on: the estimate of the mission (the plane).
-        grad = max(plo, pla) if phas else max(lo, la)
-        return dict(long=float(lo), lat=float(la), rough=rough, has=bool(has), grad=float(grad),
+        print(f"[ESTIMATE] First {L:.1f} m: slope long {plo:.3f} ({deg(plo):.1f}°), lat {pla:.3f} ({deg(pla):.1f}°), "
+              f"roughness {rough:.3f}, {'with data' if phas else 'NOT ENOUGH DATA'}")
+        # The slope the gait level is chosen on: the estimate of the mission (0 without data).
+        return dict(long=float(plo), lat=float(pla), rough=rough, has=bool(phas), grad=float(max(plo, pla)),
                     plane_long=deg(plo) if phas else np.nan, plane_lat=deg(pla) if phas else np.nan)
     except Exception as e:
         print(f"[ESTIMATE] Estimate failed: {e}")

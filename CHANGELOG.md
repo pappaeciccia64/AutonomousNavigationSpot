@@ -10,6 +10,18 @@ Until 29-10-2026 the code was a flat set of Italian-named modules (`easy_walk.py
 
 ## 2026-12-05 (cleanup of mission/, blocks E, F19 and F20)
 
+- **The old slope estimate out of the main code, into `varianti/tools/slope_baseline.py`** (user
+  05-12). Since 04-11 the edge slope is the local plane, live and on the global map; the height
+  differences over a 0.48 m base (`compute_arc_slope_profile`, its batch version, `_body_slope`,
+  `p90_rows`...) were still the fallback when the scan had no plane field, that is when it had no
+  terrain: then they also answered "no data". Now "no data" directly. The old estimate stays only
+  for the comparisons, `varianti/tools/slope_check.py` and `plane_thresholds.py` (same numbers as
+  before, checked on 04-11 14:08 and 13-10 12:40). Renamed after what they compute:
+  `EdgeEvaluation.slope_profile`, `GlobalTerrainGrid.slope_profile` and `slope_profiles_batch`.
+  `tools/gait_trial.py` prints and uses the plane only (the gait was already chosen on it).
+  `tests/test_replay.py`: the gait check on the plane, its reference to redo with the long tests.
+  Same graph chain on the 40 real scans of 04-11 14:08. spot_explorer: -389 lines.
+
 - **Mission data in the repository: a selection** (user 05-12). Before: 16 missions of October
   tracked with everything (GraphNav maps in `graph/`, 713 MB; views, global maps) and ~160 more
   only on disk. Now 21 real-robot missions, chosen to cover different cases (indoors/outdoors,

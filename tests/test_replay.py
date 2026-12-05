@@ -377,7 +377,7 @@ def replay_mission(job):
             live = slopes.plane_slope_profile(pgx, pgy, a['ox'], a['oy'], a['cs'], *p, *q)
             if not live[2]:
                 continue
-            glob_ = single.compute_arc_slope_profile(*p, *q)
+            glob_ = single.slope_profile(*p, *q)
             gl_total += 1
             gl_same += bool(glob_[2] and abs(glob_[0] - live[0]) < 0.02 and abs(glob_[1] - live[1]) < 0.02)
     out['invariants']['local_graph_equals_full'] = [full_same, full_checks]
@@ -450,9 +450,12 @@ def gait_check(m):
         a = scan_arrays(np.load(prev[-1]))
         usable = spot_grid.slope_usable_mask(a['valid'].ravel(), a['od_raw'].ravel(), (a['ny'], a['nx']))
         seg = [float(x[k]) for k in ('x_from', 'y_from', 'x_to', 'y_to')]
-        prof = slopes.compute_arc_slope_profile(a['z'], a['ox'], a['oy'], a['cs'], *seg, valid_2d=usable,
-                                            body_ext_m=slopes.ARC_BODY_EXTENSION_M)
-        lo, la, has = edge_evaluation.body_slope(prof)
+        # The slope of the mission (the local plane); the reference was made with the old
+        # estimate, to be redone with the long tests.
+        u2 = np.asarray(usable, dtype=bool).reshape(a['z'].shape)
+        pgx, pgy, _ = slopes.plane_gradient_field(np.where(u2, a['z'], np.nan), u2, a['cs'],
+                                                  half_window_m=slopes.PLANE_EDGE_HALF_WINDOW_M)
+        lo, la, has = slopes.plane_slope_along(pgx, pgy, a['ox'], a['oy'], a['cs'], *seg)
         if not has:
             continue
         with _quiet():

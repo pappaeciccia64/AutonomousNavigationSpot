@@ -531,7 +531,7 @@ class GlobalTerrainGrid:
     """
     Global, persistent map of the terrain height (mean of the observations per cell), not
     of the slope: the slope depends on how an edge is travelled and is recomputed on the
-    fly (compute_arc_slope_profile). Same resolution as the local grid; if memory became a
+    fly (slope_profile). Same resolution as the local grid; if memory became a
     problem in long missions, the lever is `resolution`.
 
     It is fed only with corrected heights (LocalGrid.correct_terrain) and with the same
@@ -594,7 +594,7 @@ class GlobalTerrainGrid:
     height_count = property(lambda self: _counted_view(self._h_r, 'n', 'n'))
 
     # --- Slope with the plane ---------------------------------------------------------------
-    # The same estimate as the live scan (edge_evaluation.compute_arc_slope_profile): the plane
+    # The same estimate as the live scan (edge_evaluation.EdgeEvaluation.slope_profile): the plane
     # fitted in a window of +/-PLANE_EDGE_HALF_WINDOW_M around every cell, here on the mean
     # heights of the map; along the edge the 90th percentile of the slope along and across it.
     # Using the same estimate keeps an edge's cost from changing just because it left the scan
@@ -669,22 +669,18 @@ class GlobalTerrainGrid:
             return np.zeros((x1.size, 6))
         return slopes.plane_slope_profiles_lookup(self._plane_lookup, self.resolution, x1, y1, x2, y2)
 
-    def compute_arc_slope_profiles_batch(self, x1, y1, x2, y2, perp_sample_spacing_m=0.10, body_ext_m=0.0):
+    def slope_profiles_batch(self, x1, y1, x2, y2):
         """The plane slope of the global map for many edges (arrays): rows (long, lat, has, long,
-        lat, has), the last three with the body. The spacing and extension arguments are those
-        of slopes.compute_arc_slope_profiles_batch, which this replaces outside the window; the
-        plane field already covers the body."""
+        lat, has), the last three with the body (the same: the plane window covers it)."""
         x1 = np.asarray(x1, dtype=np.float64); y1 = np.asarray(y1, dtype=np.float64)
         x2 = np.asarray(x2, dtype=np.float64); y2 = np.asarray(y2, dtype=np.float64)
         return self._plane_profiles(x1, y1, x2, y2)
 
-    def compute_arc_slope_profile(self, x1, y1, x2, y2, perp_sample_spacing_m=0.10, body_ext_m=0.0):
+    def slope_profile(self, x1, y1, x2, y2, body_ext_m=0.0):
         """
-        Like slopes.compute_arc_slope_profile, but on the global map with the plane: used for
-        the edges outside the current window in areas already seen before.
-
-        Returns:
-            (longitudinal_slope, lateral_slope, has_data)
+        The plane slope of one edge on the global map: used for the edges outside the current
+        window in areas already seen before. Returns (longitudinal_slope, lateral_slope,
+        has_data), and the same three again with body_ext_m > 0.
         """
         r = self._plane_profiles(*(np.array([v], dtype=np.float64) for v in (x1, y1, x2, y2)))[0]
         r = (float(r[0]), float(r[1]), bool(r[2]), float(r[3]), float(r[4]), bool(r[5]))
@@ -701,7 +697,7 @@ class GlobalTerrainGrid:
 
     def certainly_no_slope_data(self, x1, y1, x2, y2, min_sample_fraction=MIN_ARC_SAMPLE_FRACTION):
         """
-        For many edges together (arrays): True where compute_arc_slope_profile would certainly
+        For many edges together (arrays): True where slope_profile would certainly
         answer "no data": no seen cell within the plane window around the edge. Where it answers
         False the real function is called: only useless calls are avoided.
         """

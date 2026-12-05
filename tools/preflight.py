@@ -38,7 +38,7 @@ METHODS = [
     ("spot_explorer.perception.global_maps", "GlobalGrid", "is_known"),
     ("spot_explorer.perception.global_maps", "GlobalGrid", "_set_state"),
     ("spot_explorer.perception.global_maps", "GlobalGrid", "mark_hazard"),
-    ("spot_explorer.perception.global_maps", "GlobalTerrainGrid", "compute_arc_slope_profile"),
+    ("spot_explorer.perception.global_maps", "GlobalTerrainGrid", "slope_profile"),
     ("spot_explorer.perception.spot_grid", "LocalGrid", "compute_robot_footprint_mask"),
     ("spot_explorer.perception.spot_grid", "LocalGrid", "correct_terrain"),
     ("spot_explorer.perception.spot_grid", "LocalGrid", "_cells_above_ground"),
