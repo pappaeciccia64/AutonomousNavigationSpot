@@ -1,28 +1,17 @@
 """Switches and end-of-mission summary: diagnostics only, never raises to the caller."""
-import os
 import json
-
-from spot_explorer.robot import motion
-from spot_explorer.mission import planning_cycle
-from spot_explorer.mission import exploration
-from spot_explorer.mission import travel
-from spot_explorer.perception import geometry
-from spot_explorer.perception import slopes
-from spot_explorer.perception import spot_grid
-
+import os
 
 from spot_explorer import config as P
-from spot_explorer.records import MISSION_STATS, MISSION_CTX
-from spot_explorer.robot.errors import optional
 from spot_explorer import missionLog as ML
+from spot_explorer.mission import exploration, planning_cycle, travel
+from spot_explorer.perception import geometry, slopes, spot_grid
+from spot_explorer.records import MISSION_CTX, MISSION_STATS
+from spot_explorer.robot import motion
+from spot_explorer.robot.errors import optional
 
-
-
-# =========================================================================
-# Switches and summary -- diagnostics only: no robot decision depends on these
-# functions, and they never raise to the caller (a failing log must not stop or alter
-# a movement). Logs and statistics live in records.py.
-# =========================================================================
+# No robot decision depends on these functions, and they never raise to the caller (a failing
+# log must not stop or alter a movement). Logs and statistics live in records.py.
 
 
 def mission_switches():

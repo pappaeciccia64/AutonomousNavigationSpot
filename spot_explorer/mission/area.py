@@ -32,13 +32,13 @@ START_POSITIONS = (
     'bottom-right', 'bottom-left', 'top-right', 'top-left', 'centre',
     'bottom-centre', 'top-centre', 'centre-right', 'centre-left',
 )
-_START_ALIASES = {'centre-centre': 'centre', 'center': 'centre'}
+_START_ALIASES = {'centre-centre': 'centre'}
 
 
 def axis_stops(a, b, step=POINT_SPACING_M):
     """Points from a to b (either way), the first and the last half a step inside, at most `step`
     apart, evenly spaced; one in the middle if the side is not longer than step."""
-    n = max(1, int(np.ceil((abs(b - a) - step) / step - 1e-9)) + 1) if abs(b - a) > step else 1
+    n = max(1, int(np.ceil(abs(b - a) / step - 1e-9)))
     if n == 1:
         return [(a + b) / 2.0]
     lo, hi = a + np.sign(b - a) * step / 2.0, b - np.sign(b - a) * step / 2.0

@@ -1,20 +1,11 @@
 """Getting away after a fall: the walked retreat along the way the robot came."""
 import numpy as np
 
-from spot_explorer.robot import motion
-from spot_explorer.robot import connection
-from spot_explorer.planning import safe_frontier
-
-
 from spot_explorer import config as P
-from spot_explorer.records import TrajectoryLog
 from spot_explorer import missionLog as ML
-
-
-
-# =========================================================================
-# The walked retreat after a fall
-# =========================================================================
+from spot_explorer.planning import safe_frontier
+from spot_explorer.records import TrajectoryLog
+from spot_explorer.robot import connection, motion
 
 
 def retreat_along_traveled_path(env, robot_state_client, command_client,

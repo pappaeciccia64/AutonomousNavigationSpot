@@ -50,21 +50,15 @@ def serpentine_points(env):
     return pts
 
 
-def seen_fraction(global_map, x, y, radius):
-    """Share of the disc of `radius` around (x, y) already observed (attempt_common.disc_seen_fraction)."""
-    return attempt_common.disc_seen_fraction(global_map, x, y, radius)
-
-
 class SerpentineRules:
     """The goal choice of the serpentine goals, with the choose() of frontier.FrontierRules."""
 
-    def __init__(self, env, prm):
+    def __init__(self, env, prm, points=None):
         self.env, self.prm = env, prm
-        self.points = serpentine_points(env)
+        self.points = serpentine_points(env) if points is None else points
         self.first = 0                     # points before this are seen or done: never looked at again
         self.reached = set()               # indices of the points whose goal was done
         self.refused = []                  # (x, y) of the goals that failed
-        self.last = None
         self.areas = {}                    # (x, y) of a goal node, rounded to the cm -> its point's disc
         self.point_of = {}                 # (x, y) of a goal node, rounded to the cm -> its point's index
 
@@ -85,11 +79,11 @@ class SerpentineRules:
         if k is not None:
             self.reached.add(k)
 
-    def _goal_node(self, px, py, global_map, reached):
-        """The node nearest to (px, py) within SNAP_M, reachable (in `reached`, a Dijkstra search
-        from the robot) and not occupied in the global map; None if none."""
+    def _goal_node(self, px, py, global_map, dist):
+        """The node nearest to (px, py) within SNAP_M, reachable (in `dist`, the costs of a
+        Dijkstra search from the robot) and not occupied in the global map; None if none."""
         best, best_d = None, SNAP_M
-        for i in reached:
+        for i in dist:
             if i == edge_evaluation.TEMP_NODE or i not in self.prm.nodes:
                 continue
             nx, ny = self.prm.nodes[i]
@@ -117,7 +111,7 @@ class SerpentineRules:
         skipped = 0
         for k in range(self.first, len(self.points)):
             px, py = self.points[k]
-            if k in self.reached or seen_fraction(global_map, px, py, radius) >= SEEN_FRACTION:
+            if k in self.reached or attempt_common.disc_seen_fraction(global_map, px, py, radius) >= SEEN_FRACTION:
                 if k == self.first:
                     self.first += 1            # seen or done, and every point before it too: for good
                 skipped += 1
@@ -132,7 +126,6 @@ class SerpentineRules:
                 continue
             self.areas[(round(gx, 2), round(gy, 2))] = (float(px), float(py), radius)
             self.point_of[(round(gx, 2), round(gy, 2))] = k
-            self.last = (node, gx, gy, float(dist[node]), k)
             stat_add('serpentine_goals')
             ML.serpentine_goal(k, len(self.points), px, py, node, gx, gy, dist[node], start_node, skipped)
             return travel.Choice(dist[node], node, (gx, gy))
@@ -147,13 +140,14 @@ class SerpentineMission(frontier.FrontierMission):
 
     def __init__(self, *a, **k):
         super().__init__(*a, **k)
-        self.prm.set_route_line(serpentine_points(self.env))
+        self.points = serpentine_points(self.env)
+        self.prm.set_route_line(self.points)
 
     def make_rules(self):
-        return SerpentineRules(self.env, self.prm)
+        return SerpentineRules(self.env, self.prm, self.points)
 
     def intro(self):
-        n = len(serpentine_points(self.env))
+        n = len(self.points)
         xs, ys = self.env.point_axes()
         gap = lambda v: f"{v[1] - v[0]:.2f}" if len(v) > 1 else "-"
         return (f"Goals along the serpentine: {n} points, strips {gap(ys)} m apart, one every {gap(xs)} m "

@@ -10,6 +10,14 @@ Until 29-10-2026 the code was a flat set of Italian-named modules (`easy_walk.py
 
 ## 2026-12-05 (cleanup of mission/, blocks E, F19 and F20)
 
+- **Read-through of the small files of `mission/`**: `area.axis_stops` with the plain
+  `ceil(side / spacing)` (the same count, checked on 4000 lengths), the dead `'center'` alias;
+  `serpentine.seen_fraction` (a plain call of `attempt_common.disc_seen_fraction`) out, the
+  serpentine points computed once (`SerpentineMission.points`), `_goal_node(dist)` instead of
+  `reached`; `last` of the serpentine and frontier rules (written, never read) out; imports of
+  `summary.py` and `recovery.py` in order. No change in behaviour (perception identical,
+  kinematic sim as before).
+
 - **Block F20: the running state of the mission in one object**, `mission/state.py`
   `MissionState`, created with the area (`MissionArea.state`): the 15 attributes hung on the area
   with an underscore and read with `getattr(env, '_x', None)` (goal source, hand-off, gait,

@@ -70,7 +70,6 @@ class FrontierRules:
     def __init__(self, env, prm):
         self.env, self.prm = env, prm
         self.refused = []                  # (x, y) of the goals that failed
-        self.last = None                   # (node, x, y, cost, frontier nodes) of the last choice
 
     def refuse(self, x, y):
         self.refused.append((float(x), float(y)))
@@ -112,7 +111,6 @@ class FrontierRules:
         if beyond is not None:
             end = beyond
         gx, gy = (float(v) for v in prm.nodes[end])
-        self.last = (end, gx, gy, float(dist[frontier_node]), len(front))
         stat_add('frontier_goals')
         fx, fy = (float(v) for v in prm.nodes[frontier_node])
         ML.frontier_goal(end, gx, gy, dist, frontier_node, start_node, prm, front, fx, fy, beyond)

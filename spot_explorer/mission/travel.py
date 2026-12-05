@@ -13,8 +13,8 @@ nearer to the goal than it is now by more than GOAL_REACHED_TOLERANCE_M: not wit
 already at the waypoint (a GraphNav trip of 0.0 m, then a turn on the spot for the arrival
 heading), nor towards a waypoint no nearer to the goal than the robot.
 
-GRAPHNAV_MIN_WAY_M is provisional: to be set in the field with
-drift.csv; the simulated GraphNav has no drift, so the simulator only shows its cost.
+GRAPHNAV_MIN_WAY_M is provisional: to be set in the field with drift.csv; the simulated GraphNav
+has no drift, so the simulator only shows its cost.
 """
 import numpy as np
 
