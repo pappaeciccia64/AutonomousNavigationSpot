@@ -11,8 +11,11 @@ only, in ~/spotSDK/varianti_git_until_2026-12-05 and ~/spotSDK/varianti_2026-11-
   MissionMap, graph) let them find the code and the data as they did in tools/.
 - `tools/slope_baseline.py`: the old edge slope (height differences over a 0.48 m base), out of
   the main code on 05-12; slope_check.py and plane_thresholds.py compare it with the plane.
-- Tools that compared switches since removed (bench_edges, bench_refresh, compare_cell_rules,
-  plane_thresholds) only work on the code of the tag `switches-before-cleanup-2026-11-20`.
+- Tools that compared switches since removed (bench_edges, bench_refresh) only work on the code
+  of the tag `switches-before-cleanup-2026-11-20`.
+- The cells left the main code on 03-12; what only served them (side_rules, cell_on_the_way,
+  route_line, compare_cell_rules, compare_route_line, run_legacy_mission) was removed on 06-12
+  (user: not wanted any more); they are still in commit d10f767.
 
 ## Launch and check
 
