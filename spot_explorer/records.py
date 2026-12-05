@@ -47,7 +47,6 @@ MISSION_STATS = {
     'time_s': {},        # seconds spent per phase, see timing_add / [TIMING]
     'scan_bundles': 0,
     'goals_refused': 0,       # goals refused for the rest of the mission (attempt_cruise._on_no_path)
-    'goals_unreachable': 0,   # goal choices without any reachable point in the graph
     'sdk_loop_calls': 0,      # successful Spot loop closures (with an answer)
     'sdk_loop_s': 0.0,        # seconds spent in those calls
     'sdk_loop_edges': 0,      # edges created by Spot
@@ -88,8 +87,9 @@ MISSION_CTX = {
 _CSV_LOCK = threading.Lock()
 
 
-# trajectory.csv columns. 'move' tells what kind of movement produced the sample: 'prm'
-# (navigation loop leg), 'cruise', 'graphnav', 'cone', 'backoff', 'retreat'.
+# trajectory.csv columns. 'move' tells what kind of movement produced the sample: 'cruise',
+# 'graphnav' (navigation.graphnav_navigate_to), 'retreat' (older missions: also 'prm', 'cone',
+# 'backoff', 'graphnav_correction', read by the tools).
 _TRAJECTORY_COLUMNS = ['time', 'iteration', 'loop_iter', 'node_from', 'node_to',
                        'x', 'y', 'yaw_deg', 'roll_deg', 'pitch_deg', 'target_x', 'target_y', 'move',
                        'gpe_long_deg', 'gpe_lat_deg']
@@ -417,8 +417,8 @@ def append_trajectory(samples, move, target_xy=(np.nan, np.nan), seg_id=None):
 
 class TrajectoryLog:
     """
-    Record in trajectory.csv where the robot passes during a move that is not a leg of
-    the navigation loop (GraphNav, cone, back-offs). Never raises to the caller.
+    Record in trajectory.csv where the robot passes during a move that is not a cruise
+    (GraphNav, the retreat). Never raises to the caller.
 
         with TrajectoryLog(robot_state_client, 'graphnav', (x, y)):
             ... move ...
@@ -439,31 +439,18 @@ class TrajectoryLog:
         return False
 
 
-def visualize_grid_with_candidates(pts, terrain_real, obstacle_mask, robot_x, robot_y,
-                                   candidates, chosen_point, iteration, env, save_path,
-                                   prm_graph=None, chosen_path=None,
-                                   cells_obstacle_dist=None,
-                                   valid_values=None, grad_values=None, rough_values=None):
+def save_visualization_bundle(save_path, pts, terrain_real, obstacle_mask, robot_x, robot_y,
+                              candidates, chosen_point, iteration, env, prm_graph=None, chosen_path=None,
+                              cells_obstacle_dist=None, valid_values=None, grad_values=None,
+                              rough_values=None):
     """
-    Data of a figure (scan, candidates, chosen point, PRM graph, path) saved in
-    <name>_vis.npz. Nothing is drawn during the mission: mission_viewer.py makes the
-    figures afterwards, from these files.
+    Instead of a figure: all the data the figure would have shown (scan, candidates, chosen
+    point, PRM graph at that moment, path) in <save_path name>_vis.npz; mission_viewer.py draws
+    it afterwards, nothing is drawn during the mission. Saved at the attempt start and at the
+    final scan, not at every scan. Nothing without save_path.
     """
     if save_path is None:
         return
-    save_visualization_bundle(save_path, pts, terrain_real, obstacle_mask, robot_x, robot_y,
-                               candidates, chosen_point, iteration, env, prm_graph, chosen_path,
-                               cells_obstacle_dist, valid_values, grad_values, rough_values)
-
-
-def save_visualization_bundle(save_path, pts, terrain_real, obstacle_mask, robot_x, robot_y,
-                               candidates, chosen_point, iteration, env, prm_graph, chosen_path,
-                               cells_obstacle_dist, valid_values, grad_values, rough_values):
-    """
-    Instead of a figure: all the data the figure would have shown, including the PRM graph
-    at that moment. Called when the graph changes (attempt start, replan, block), so the
-    graph is saved here and not at every scan.
-    """
     t0 = time.perf_counter()
     with optional("[DATA SAVE] figure data"):
         def _arr(a, dtype=np.float64):

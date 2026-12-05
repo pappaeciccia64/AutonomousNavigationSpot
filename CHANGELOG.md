@@ -10,6 +10,14 @@ Until 29-10-2026 the code was a flat set of Italian-named modules (`easy_walk.py
 
 ## 2026-12-05 (cleanup of mission/, blocks E, F19 and F20)
 
+- **`missionLog.py`, `records.py`, `config.py`** (the log as Gian made it, only what is superfluous
+  out, user 05-12): 33 switches of `LOG_ENABLED` for tags that no line of today's code writes
+  (stop-and-go and cells: CONE, BACKOFF, DEFER, DETOUR, SIDE, REPLAN FAILED, ...; a tag not
+  listed is written anyway, the old logs are still read through legacy.py). `goals_unreachable`
+  (never counted, printed always 0) out. `visualize_grid_with_candidates` was only a call of
+  `save_visualization_bundle`: one function, with that name. trajectory.csv: the moves of today
+  in the comment. `config.py` and `legacy.py`: every parameter and name in use, nothing to take out.
+
 - **Read-through of `goal_attempt.py`, `attempt_scan.py`, `exploration.py`, `run.py`**:
   `attempt_scan._local_data_into_graph` loaded the scan's terrain into the PRM a second time
   (`planning_cycle.scan_into_maps` does it earlier in the same cycle, same arrays: only the

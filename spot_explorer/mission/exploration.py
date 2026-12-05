@@ -10,7 +10,7 @@ from spot_explorer import missionLog as ML
 from spot_explorer.graphnav import map_shortcuts, navigation
 from spot_explorer.mission import attempt_common, attempt_cruise, goal_attempt, travel
 from spot_explorer.perception import global_maps
-from spot_explorer.records import HANDOFF, MISSION_STATS, append_csv, stat_add, visualize_grid_with_candidates
+from spot_explorer.records import HANDOFF, MISSION_STATS, append_csv, stat_add, save_visualization_bundle
 from spot_explorer.robot import connection, motion
 from spot_explorer.robot.errors import optional
 
@@ -218,7 +218,7 @@ class Mission:
             self.mission_folder, f"iteration_{self.visualization_counter}_FINAL_SCAN.png"
         ) if self.mission_folder else None
 
-        visualize_grid_with_candidates(
+        save_visualization_bundle(
             pts=scan.pts, terrain_real=scan.terrain, obstacle_mask=scan.obstacle_mask,
             robot_x=x_final, robot_y=y_final,
             candidates={'rejected': [], 'valid': []},

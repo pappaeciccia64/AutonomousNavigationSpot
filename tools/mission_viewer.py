@@ -3,7 +3,7 @@
 Mission data viewer. Runs on any computer: it only needs numpy and matplotlib, NOT the
 Spot SDK.
 
-During the mission the robot draws no figures (see visualize_grid_with_candidates in
+During the mission the robot draws no figures (see save_visualization_bundle in
 records.py): it saves the raw data, and the figures are made here, afterwards.
 
     python3 tools/mission_viewer.py                                  # (or Run key) the latest mission in MissionMap/

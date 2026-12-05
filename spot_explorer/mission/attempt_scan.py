@@ -10,7 +10,7 @@ from spot_explorer import missionLog as ML
 from spot_explorer.graphnav import map_recording
 from spot_explorer.mission import mission_prm
 from spot_explorer.perception import geometry, global_maps, spot_grid
-from spot_explorer.records import HANDOFF, timing_add, visualize_grid_with_candidates
+from spot_explorer.records import HANDOFF, timing_add, save_visualization_bundle
 
 
 class ScanSteps:
@@ -83,7 +83,7 @@ class ScanSteps:
 
         save_path = (os.path.join(self.mission_folder, f"iteration_{self.iteration}_start.png")
                      if self.mission_folder else None)
-        visualize_grid_with_candidates(
+        save_visualization_bundle(
             pts=scan.pts, terrain_real=scan.terrain, obstacle_mask=scan.obstacle_mask,
             robot_x=self.robot_x, robot_y=self.robot_y,
             candidates={'rejected': [], 'valid': [(float(self.target_x), float(self.target_y))]},

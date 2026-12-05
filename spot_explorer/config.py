@@ -121,7 +121,7 @@ REPLAN_FAIL_ROBOT_FREE_NODES = 6
 # ==================================================================
 # Mission data.
 #   Nothing is drawn during the mission: every figure is saved as data in a <name>_vis.npz (see
-#   visualize_grid_with_candidates) and drawn afterwards with tools/mission_viewer.py.
+#   save_visualization_bundle) and drawn afterwards with tools/mission_viewer.py.
 #   SAVE_SCAN_BUNDLES -- one .npz for every scan of the navigation loop, in scans/: the raw
 #       layers from Spot (terrain, terrain_valid, obstacle_distance), the derived ones used to
 #       decide, the georeferencing (grid origin and cell size, robot pose, estimated ground), path, frontier
