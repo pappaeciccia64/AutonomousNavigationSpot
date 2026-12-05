@@ -800,8 +800,8 @@ class CruiseSteps:
         # The robot on the goal while the path goes round (a goal chosen while walking, close
         # to the node behind the robot: the path from the edge goes to its end node, back and
         # then to the goal): arrived, by the same straight-line tolerance as the frontier
-        # (frontier.py). Isaac 30-11 11:41, boscaglia: 1.5-3 min turning on the spot 0.1-0.3 m
-        # from the goal, the path 2.4-3.8 m long.
+        # (frontier.py). Without it the robot turned on the spot for minutes 0.1-0.3 m from the
+        # goal, the path 2.4-3.8 m long.
         gx, gy = plan['polyline'][-1]
         straight = float(np.hypot(rx - gx, ry - gy))
         if straight <= P.GOAL_REACHED_TOLERANCE_M < to_go:
@@ -968,7 +968,7 @@ class CruiseSteps:
         # the choice and the path agree: the costs and FRONTIER_MIN_DIST_M are the path's.
         # Chosen from the robot, a goal just beyond that node with no edge from it (closer than
         # the shortest edge) or behind the robot got a path to the node, back and to the goal:
-        # Isaac 30-11 11:41, boscaglia, three times minutes turning on the spot on the goal.
+        # minutes turning on the spot on the goal.
         start = next_id if next_id != edge_evaluation.TEMP_NODE and next_id in prm.nodes else None
         kw = dict(start_node=start) if start is not None else {}
         # The goal done counts as done for the goal source before the next choice: its GraphNav

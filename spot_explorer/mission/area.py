@@ -8,9 +8,8 @@ The POINTS of the area are a regular set, POINT_SPACING_M apart: along each axis
 the last are half a spacing inside the border, the others evenly spaced between them, at most
 POINT_SPACING_M apart (axis_stops). They are the goals of the serpentine (mission/serpentine.py),
 the fixed nodes of the mission graph (planning/mission_graph.py), and the robot stands on one of
-them at power-on: so it is half a spacing (1 m) inside the borders near it. Until 03-12-2026 the
-area was a grid of 2 m cells, the robot at the centre of one, and the points were the cell
-centres: with sides multiple of 2 m the points, the area and the graph are the same as then.
+them at power-on: so it is half a spacing (1 m) inside the borders near it. With sides multiple
+of 2 m the points, the area and the graph are those of the old 2 m cells (their centres).
 
 Where the robot stands (START_POSITIONS, config.MISSION_START_POSITION), looking at the area
 from above with the robot's forward direction up:

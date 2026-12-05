@@ -8,6 +8,14 @@ Until 29-10-2026 the code was a flat set of Italian-named modules (`easy_walk.py
 
 ---
 
+## 2026-12-05 (cleanup of mission/, block E: the dated comments)
+
+- The history out of the comments of `mission/` (`area.py`, `attempt_cruise.py`, `frontier.py`,
+  `planning_cycle.py`, `run.py`, `travel.py`): dates and mission times removed, the reason kept in
+  one line; the missions they named are in the entries of 30-11 and before. The `# ADD 26-11`
+  marks out of `mission/` (they are for Gian's simulation code only), except those of
+  `_diag_heading` / `[CRUISE-DIAG]`, which go with it (block F19). Comments only: fast tests OK.
+
 ## 2026-12-03 late evening (cleanup of mission/, blocks A-D)
 
 - **Dead code out**: `attempt_cruise._main_timing` (duplicate of `ML.cruise_main_thread_timing`),

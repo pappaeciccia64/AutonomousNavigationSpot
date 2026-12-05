@@ -231,7 +231,7 @@ def refresh_graph(prm, snap, global_map, robot_xyyaw, refresh, quiet=False):
     return touched_nodes
 
 
-def graph_window_arrays(prm, scan, margin_m=1.0):  # ADD 26-11: graph of the moment in the scan bundles
+def graph_window_arrays(prm, scan, margin_m=1.0):
     """The PRM graph as it is at this scan, around its window (window + margin_m): nodes and
     edges still in the graph, i.e. after the vetoes of the live scan (they remove the edges
     from prm.edges). Saved in the scan bundles (prm_live_*): the *_vis.npz views are saved
@@ -683,7 +683,7 @@ class CruisePlanner:
                 self.local_grid, dict(
                 time=time.time(), iteration=b['iteration'], loop_iter=b['loop_iter'],
                 **scan_bundle_arrays(scan, snap, self.local_grid, (robot[0], robot[1], tf.position.z), robot[2]),
-                **graph_window_arrays(self.prm, scan),  # ADD 26-11: graph of this scan, for the viewers
+                **graph_window_arrays(self.prm, scan),  # graph of this scan, for the viewers
                 **self._frontier_arrays(),
                 polyline=np.array(polyline), path_node_ids=np.array(ids), robot_node_id=next_id,
                 goal_xy=np.array(goal if goal is not None else (np.nan, np.nan)),

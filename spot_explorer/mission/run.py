@@ -55,8 +55,8 @@ def _emergency_shutdown(robot, command_client, recordingInterface, exc):
     Mission interrupted (exception or Ctrl+C) with the robot powered and the lease still
     held: stop it, sit it down and power off the motors, then download the GraphNav map,
     which lives only on the robot and would be erased at the start of the next mission.
-    Before, the program just exited: robot standing until the software E-Stop, no longer
-    renewed, cut the power (~9 s), and map lost. If the robot has fallen it is not sat down
+    Otherwise the robot would stand until the software E-Stop, no longer renewed, cut the
+    power (~9 s), and the map would be lost. If the robot has fallen it is not sat down
     (it is already on the ground). Each step is tried on its own: never raises from here.
 
     The only place in the mission that catches every error, on purpose: whatever went wrong
@@ -226,8 +226,8 @@ def easy_walk(options):
             if P.SAVE_BLOCK_PHOTOS:
                 photos.init(robot, mission_folder)
             ML.print_configuration()
-            if getattr(robot, 'is_sim', False):  # ADD 26-11: which simulated world, in the mission log
-                ML.run_sim_robot(robot)   # was printed only before the log file opened
+            if getattr(robot, 'is_sim', False):  # which simulated world, in the mission log
+                ML.run_sim_robot(robot)
                 ML.run_sim_world(robot)
 
         command_client = robot.ensure_client(RobotCommandClient.default_service_name)
@@ -344,7 +344,7 @@ def _parse_args(argv=None):
     p.add_argument('--goals', choices=tuple(GOAL_MODES), default=None,
                    help=f"where the goals come from: the points of a serpentine over the area with "
                         f"something left to see, or the cheapest frontier node (default {P.MISSION_GOALS})")
-    p.add_argument('--frontier-beyond', type=float, default=None, metavar='M',  # ADD 26-11
+    p.add_argument('--frontier-beyond', type=float, default=None, metavar='M',
                    help="with --goals frontier: the goal up to M m beyond the frontier node, into the "
                         f"unseen (default {frontier.FRONTIER_BEYOND_M:g} = the frontier node itself; tried: 1.0)")
     p.add_argument('--seen-range', type=float, default=None, metavar='M',
@@ -410,7 +410,7 @@ def main():
     options.start_position = args.start
     if args.goals is not None:
         P.MISSION_GOALS = args.goals
-    if args.frontier_beyond is not None:  # ADD 26-11
+    if args.frontier_beyond is not None:
         if args.frontier_beyond < 0:
             sys.exit("--frontier-beyond must be 0 or more")
         frontier.FRONTIER_BEYOND_M = args.frontier_beyond

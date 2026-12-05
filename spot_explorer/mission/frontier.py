@@ -34,13 +34,12 @@ FRONTIER_END_SEEN = 0.97          # mission area seen: the exploration ends
 FRONTIER_MIN_DIST_M = 0.75        # a frontier node nearer than this to the robot is not a goal
 FRONTIER_REFUSED_RADIUS_M = 0.6   # around a goal that failed, no goal for the rest of the mission
 FRONTIER_MAX_FAILURES = 6         # failed goals in a row: the exploration ends
-# ADD 26-11: goal beyond the edge (--frontier-beyond B). 0 = off: the goal is the frontier node
+# Goal beyond the edge (--frontier-beyond B). 0 = off: the goal is the frontier node
 # (seen, free, next to the unseen). B > 0: the goal is the node up to B m beyond it, into the
 # unseen, furthest along the direction robot -> frontier node, reached through valid edges and
 # not near a refused goal. Longer goals, fewer changes of goal: each change can turn the robot
-# round (the path starts from the end of the edge being walked). Tried on 20-11 with fake missions
-# (tools/compare_route_line.py, then in varianti/): 1.0 m = 40% fewer goals, none failed, same
-# area and time; 1.5 m = goals inside obstacles not seen yet, refused.
+# round (the path starts from the end of the edge being walked). In fake missions 1.0 m gave 40%
+# fewer goals, same area and time; 1.5 m put goals inside obstacles not seen yet (CHANGELOG).
 FRONTIER_BEYOND_M = 0.0
 
 
@@ -109,7 +108,7 @@ class FrontierRules:
         if end is None:
             return None
         frontier_node = end
-        beyond = self._beyond(end, x, y, global_map) if FRONTIER_BEYOND_M > 0 else None  # ADD 26-11
+        beyond = self._beyond(end, x, y, global_map) if FRONTIER_BEYOND_M > 0 else None
         if beyond is not None:
             end = beyond
         gx, gy = (float(v) for v in prm.nodes[end])
@@ -119,7 +118,7 @@ class FrontierRules:
         ML.frontier_goal(end, gx, gy, dist, frontier_node, start_node, prm, front, fx, fy, beyond)
         return travel.Choice(dist[frontier_node], end, (gx, gy))
 
-    def _beyond(self, start, rx, ry, global_map):  # ADD 26-11: goal beyond the edge (FRONTIER_BEYOND_M)
+    def _beyond(self, start, rx, ry, global_map):
         """The node up to FRONTIER_BEYOND_M beyond the frontier node start, into the unseen: reached
         from start through valid edges (finite weight) over nodes never seen, inside the mission
         area, not near a refused goal; the one furthest along the direction robot -> start.
