@@ -30,6 +30,7 @@ from bosdyn.util import seconds_to_duration, seconds_to_timestamp
 from google.protobuf import wrappers_pb2
 
 from spot_explorer import config as P
+from spot_explorer import planar
 from spot_explorer.perception import gait
 from spot_explorer.records import MISSION_STATS
 from spot_explorer.robot import connection
@@ -501,19 +502,10 @@ PATH_STILL_M = 0.03
 PATH_STILL_DEG = 3.0              # turning on the spot is moving too
 
 
-def angle_diff(a, b):
-    """a - b in (-pi, pi]."""
-    return float(np.arctan2(np.sin(a - b), np.cos(a - b)))
-
-
-def _wrap(a):
-    return float(np.arctan2(np.sin(a), np.cos(a)))
-
-
 def _turn_delta(frm, to, checked=0.0):
     """Signed rotation from heading frm to heading to: on the side of the rotation checked
     (its sign) if that is at most PATH_TURN_SIDE_MARGIN_DEG more than it, else the shorter."""
-    d = angle_diff(to, frm)
+    d = planar.angle_diff(to, frm)
     if checked and abs(d) > 1e-9 and np.sign(d) != np.sign(checked):
         other = d + np.sign(checked) * 2.0 * np.pi
         if abs(other) <= abs(checked) + np.radians(PATH_TURN_SIDE_MARGIN_DEG):
@@ -524,7 +516,7 @@ def _turn_delta(frm, to, checked=0.0):
 def _turn_poses(x, y, frm, delta):
     """Poses of a rotation on the spot by delta from heading frm, at most PATH_TURN_STEP_DEG apart."""
     n = max(1, int(np.ceil(abs(delta) / np.radians(PATH_TURN_STEP_DEG) - 1e-9)))
-    return [(x, y, _wrap(frm + delta * i / n)) for i in range(1, n + 1)]
+    return [(x, y, planar.wrap(frm + delta * i / n)) for i in range(1, n + 1)]
 
 
 def path_trajectory(path_xy, start_xy, start_yaw, max_linear_vel, max_angular_vel,
@@ -550,7 +542,7 @@ def path_trajectory(path_xy, start_xy, start_yaw, max_linear_vel, max_angular_ve
     if len(pts) < 2:
         return [(pts[0][0], pts[0][1], float(start_yaw), 0.0)]
     # Heading of the body on each segment: its direction, or the opposite one backwards.
-    seg = [_wrap(float(np.arctan2(b[1] - a[1], b[0] - a[0])) + (np.pi if r else 0.0))
+    seg = [planar.wrap(float(np.arctan2(b[1] - a[1], b[0] - a[0])) + (np.pi if r else 0.0))
            for a, b, r in zip(pts, pts[1:], back)]
     lengths = [float(np.hypot(b[0] - a[0], b[1] - a[1])) for a, b in zip(pts, pts[1:])]
     # first_is_step: the first segment is the step back onto the line (projection of the robot
@@ -584,32 +576,20 @@ def path_trajectory(path_xy, start_xy, start_yaw, max_linear_vel, max_angular_ve
             poses.append((bx, by, seg[k]))
             poses += _turn_poses(bx, by, seg[k], _turn_delta(seg[k], seg[k + 1], rot[k + 1]))
         else:
-            poses.append((bx, by, _wrap(seg[k] + 0.5 * angle_diff(seg[k + 1], seg[k]))))
+            poses.append((bx, by, planar.wrap(seg[k] + 0.5 * planar.angle_diff(seg[k + 1], seg[k]))))
 
     v, w = abs(float(max_linear_vel)) or 0.1, abs(float(max_angular_vel)) or 0.1
     vb = min(v, RETREAT_MAX_LINEAR_VEL_MPS)
-    out = [(poses[0][0], poses[0][1], _wrap(poses[0][2]), 0.0)]
+    out = [(poses[0][0], poses[0][1], planar.wrap(poses[0][2]), 0.0)]
     for (px, py, ph), (qx, qy, qh) in zip(poses, poses[1:]):
         ds = float(np.hypot(qx - px, qy - py))
-        dh = abs(angle_diff(qh, ph))
+        dh = abs(planar.angle_diff(qh, ph))
         # Backwards: the step goes against the heading it ends with.
         tail = ds > 1e-9 and np.cos(np.arctan2(qy - py, qx - px) - qh) < 0
         # Walking and turning happen together: the longer of the two times, not their sum
         # (with the sum a turn while walking would crawl).
-        out.append((qx, qy, _wrap(qh), out[-1][3] + time_factor * max(ds / (vb if tail else v), dh / w)))
+        out.append((qx, qy, planar.wrap(qh), out[-1][3] + time_factor * max(ds / (vb if tail else v), dh / w)))
     return out
-
-
-def distance_from_polyline(x, y, xy):
-    """Distance of (x, y) from the broken line through the points xy."""
-    if len(xy) == 1:
-        return float(np.hypot(x - xy[0][0], y - xy[0][1]))
-    best = np.inf
-    for (ax, ay), (bx, by) in zip(xy, xy[1:]):
-        abx, aby = bx - ax, by - ay
-        t = float(np.clip(((x - ax) * abx + (y - ay) * aby) / max(abx * abx + aby * aby, 1e-12), 0.0, 1.0))
-        best = min(best, float(np.hypot(x - ax - t * abx, y - ay - t * aby)))
-    return best
 
 
 def path_progress(path_xy, x, y, from_seg=0, passed_m=PATH_NODE_PASSED_M):
@@ -633,9 +613,7 @@ def path_progress(path_xy, x, y, from_seg=0, passed_m=PATH_NODE_PASSED_M):
     last = len(path) - 2
 
     def param(k):
-        (ax, ay), (bx, by) = path[k], path[k + 1]
-        abx, aby = bx - ax, by - ay
-        return ((x - ax) * abx + (y - ay) * aby) / max(abx * abx + aby * aby, 1e-12)
+        return planar.segment_param(x, y, *path[k], *path[k + 1])
 
     k = min(max(int(from_seg), 0), last)
     while k < last and (param(k) >= 1.0 or np.hypot(x - path[k + 1][0], y - path[k + 1][1]) <= passed_m):
@@ -784,7 +762,7 @@ class PathCommand:
 
         mobility = feedback.feedback.synchronized_feedback.mobility_command_feedback
         traj = mobility.se2_trajectory_feedback
-        self.deviation = distance_from_polyline(x, y, [(p[0], p[1]) for p in self.points])
+        self.deviation = planar.distance_from_polyline(x, y, [(p[0], p[1]) for p in self.points])
         # Rotation on the spot at the start (first points at the start position): see
         # PATH_MAX_DEVIATION_TURN_M.
         turn_end_t = 0.0
@@ -807,7 +785,7 @@ class PathCommand:
             return self._result('stopped')
         now = time.time()
         if (self._still_xy is None or np.hypot(x - self._still_xy[0], y - self._still_xy[1]) > PATH_STILL_M
-                or abs(angle_diff(yaw, self._still_xy[2])) > np.radians(PATH_STILL_DEG)):
+                or abs(planar.angle_diff(yaw, self._still_xy[2])) > np.radians(PATH_STILL_DEG)):
             self._still_xy, self._still_t = (x, y, yaw), now
         blocked = traj.final_goal_status == traj.FINAL_GOAL_STATUS_BLOCKED
         if blocked and not self.goal_blocked:
@@ -955,7 +933,7 @@ def navigate_to(target_x, target_y, robot_x, robot_y, robot_state_client, comman
 
     quat = vision_tform_body.rotation
     current_yaw = connection.yaw_of(quat)
-    dyaw = np.arctan2(np.sin(target_yaw - current_yaw), np.cos(target_yaw - current_yaw))
+    dyaw = planar.angle_diff(target_yaw, current_yaw)
 
     if keep_heading:
         ML.motion_info_reaching_point_without_rotating(distance, dyaw)

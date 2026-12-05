@@ -82,6 +82,17 @@ in `__init__`, docstrings) done. E (the dated comments), F19 (`[CRUISE-DIAG]` de
 **Planning period** (later, on the real robot): 0.4 s stays (1.0 s worse in Isaac 30-11); the
 switches `SETTLED_EDGES`, `SLOPE_ONCE` (off) cut the edge phase, ~70% of the cycle, for the CORE.
 
+**After the cleanup, with the simulator: the thresholds of a rotation on the spot** (user 05-12:
+write it down, work on it when it can be validated; different thresholds may be right if they
+serve different behaviours). "When is a rotation made on the spot (and checked) instead of
+while walking" has three values today: 10 deg at the start with the robot standing
+(`geometry.ROTATION_CHECK_MIN_DYAW_DEG`, used by the command as `motion.LEG_START_IN_PLACE_DEG`),
+35 deg at the start of a new command while walking (`motion.PATH_START_IN_PLACE_DEG`: a new send
+halfway through a turn must not stop the robot), 60 deg at a node of the path
+(`motion.PATH_TURN_IN_PLACE_DEG`). Checked 05-12: no gap today, every rotation the command makes
+on the spot is checked by the planner (it checks beyond 10 deg at the start, beyond 60 deg at a
+node). To see in Isaac: whether one rule (or two, standing/walking) does as well.
+
 **After the cleanup: the cruise as an object of its own** (decided with the user 05-12, not
 before the Isaac check of 09-12). `GoalAttempt` is one object made of three files through mixins
 (`class GoalAttempt(ScanSteps, CruiseSteps)`): `CruiseSteps` (attempt_cruise.py, ~1150 lines)
@@ -115,7 +126,7 @@ What was discussed and decided with Andrea up to 30-11, for whoever goes on from
 - One branch, `continuous-motion`: `git pull` before working, push when a step is verified. No
   `Co-Authored-By` lines in commits.
 - Tests: only the fast ones after a change (`test_errors`, `test_log`,
-  `test_path_command`, `test_coverage`, `test_frontier`, `test_serpentine`, `test_sim_core`, plus
+  `test_path_command`, `test_coverage`, `test_frontier`, `test_serpentine`, `test_cruise_along`, `test_sim_core`, plus
   `tools/behaviour_snapshot.py check ... --parts perception replay`). The long fake-robot tests
   (`test_mission`, `test_e2e_loop`, `test_cruise`, `test_any_goal`, cruise reference, snapshot
   missions) only when Andrea asks. Validation = real missions in the simulator: here

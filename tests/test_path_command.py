@@ -23,6 +23,7 @@ from bosdyn.client.exceptions import RpcError              # noqa: E402
 from bosdyn.util import duration_to_seconds                # noqa: E402
 
 from fake_spot import FakeSpot                             # noqa: E402
+from spot_explorer import planar                           # noqa: E402
 from spot_explorer.robot import motion                     # noqa: E402
 
 FAILS = []
@@ -380,12 +381,12 @@ def test_turn_sides():
         return [round(float(np.degrees(p[2]))) for p in pts]
 
     def steps_ok(pts):
-        return all(abs(np.degrees(motion.angle_diff(b[2], a[2]))) <= motion.PATH_TURN_STEP_DEG + 1e-6
+        return all(abs(np.degrees(planar.angle_diff(b[2], a[2]))) <= motion.PATH_TURN_STEP_DEG + 1e-6
                    for a, b in zip(pts, pts[1:]))
 
     def side(pts):
         """Sum of the heading changes (deg): the side and the size of the rotation made."""
-        return float(np.degrees(sum(motion.angle_diff(b[2], a[2]) for a, b in zip(pts, pts[1:]))))
+        return float(np.degrees(sum(planar.angle_diff(b[2], a[2]) for a, b in zip(pts, pts[1:]))))
 
     # 14:58:27 of Mission_30-11-2026_14-52-08: yaw -25, first edge at 142.
     edge = [(np.cos(R(142)), np.sin(R(142)))]
@@ -415,11 +416,11 @@ def test_turn_sides():
     pc = motion.PathCommand(spot, spot)
     pc.send([(0.0, 0.0)] + edge, hold_s=None, turns=[R(-193), 0.0])
     yaws = []
-    while spot.now < 20.0 and abs(motion.angle_diff(spot.yaw, R(142))) > R(3):
+    while spot.now < 20.0 and abs(planar.angle_diff(spot.yaw, R(142))) > R(3):
         spot.advance(DT)
         pc.poll()
         yaws.append(spot.yaw)
-    turned = float(np.degrees(sum(motion.angle_diff(b, a) for a, b in zip([R(-25)] + yaws, yaws))))
+    turned = float(np.degrees(sum(planar.angle_diff(b, a) for a, b in zip([R(-25)] + yaws, yaws))))
     check(turned < -150, f"the fake Spot turns clockwise as commanded ({turned:.0f} deg)")
 
 

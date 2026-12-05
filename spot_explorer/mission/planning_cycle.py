@@ -31,6 +31,7 @@ from spot_explorer.robot import motion
 from spot_explorer.robot import connection
 from spot_explorer.robot.errors import ROBOT_ERRORS, optional
 from spot_explorer import missionLog as ML
+from spot_explorer import planar
 
 PLAN_PERIOD_S = 0.4            # one cycle every 0.4 s at most (2.5 Hz); run_mission.py --plan-period
 # Phases of a cycle, timed for the log: scan download, processing + global maps, edge
@@ -596,7 +597,7 @@ class CruisePlanner:
         backward = backward[:max(len(confirmed) - 1, 0)]
         turns = turns[:len(confirmed)]
         t1 = time.perf_counter(); ph['frontier'] = t1 - t; t = t1
-        path_len = float(sum(np.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(polyline, polyline[1:])))
+        path_len = planar.polyline_length(polyline)
         self._save_bundle(scan, snap, robot, polyline, remainder, next_id, frontier, advance, confirmed)
         terrain = self._terrain(confirmed, remainder)
         goal_seen = (attempt_common.goal_seen_fraction(self.env, self.global_map, self.prm.nodes.get(self.goal_id))
@@ -763,8 +764,7 @@ class CruisePlanner:
         """
         def clear(e):
             return CruisePlanner._clear(snap, x, y, h, e)
-        short = [(float(np.arctan2(np.sin(d + (np.pi if back else 0.0) - h), np.cos(d + (np.pi if back else 0.0) - h))), back)
-                 for back in (False, True)]
+        short = [(planar.angle_diff(d + (np.pi if back else 0.0), h), back) for back in (False, True)]
         for e, back in short:
             if abs(e) <= limit or clear(e):
                 return e, back
@@ -812,7 +812,7 @@ class CruisePlanner:
             turn = None
             if start and first is not None:
                 back, side, rot = first
-                e = float(np.arctan2(np.sin(d + (np.pi if back else 0.0) - h), np.cos(d + (np.pi if back else 0.0) - h)))
+                e = planar.angle_diff(d + (np.pi if back else 0.0), h)
                 if side and np.sign(e) != side and abs(e) > np.pi / 2:
                     e -= np.copysign(2.0 * np.pi, e)            # the rest of the rotation, on its side
                 if rot is None or CruisePlanner._clear(snap, *rot):
@@ -824,7 +824,7 @@ class CruisePlanner:
             dyaw, backward[i] = turn
             if abs(dyaw) > limit:
                 turns[i] = dyaw
-            h = float(np.arctan2(np.sin(h + dyaw), np.cos(h + dyaw)))
+            h = planar.wrap(h + dyaw)
             s += L
             if s > advance:
                 break

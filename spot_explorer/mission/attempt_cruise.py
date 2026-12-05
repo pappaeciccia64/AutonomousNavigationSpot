@@ -49,6 +49,7 @@ import numpy as np
 
 from spot_explorer import config as P
 from spot_explorer import missionLog as ML
+from spot_explorer import planar
 from spot_explorer.graphnav import map_recording
 from spot_explorer.mission import attempt_common, planning_cycle, travel
 from spot_explorer.mission.attempt_common import CONTINUE, FAILED, STOP, battery_return_due
@@ -161,24 +162,15 @@ def _close_track(env):
         append_trajectory(getattr(recorder, 'samples', []), 'cruise', target, seg_id)
 
 
-def _length(polyline):
-    """Length of the broken line through the points of polyline."""
-    return float(sum(np.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(polyline, polyline[1:])))
-
-
 def _along(polyline, x, y):
-    """Distance along the polyline of the projection of (x, y) on its nearest segment."""
-    best, best_s, s0 = np.inf, 0.0, 0.0
-    for (ax, ay), (bx, by) in zip(polyline, polyline[1:]):
-        abx, aby = bx - ax, by - ay
-        L2 = abx * abx + aby * aby
-        L = float(np.sqrt(L2))
-        t = float(np.clip(((x - ax) * abx + (y - ay) * aby) / max(L2, 1e-12), 0.0, 1.0))
-        d = float(np.hypot(x - ax - t * abx, y - ay - t * aby))
-        if d < best:
-            best, best_s = d, s0 + t * L
-        s0 += L
-    return best_s
+    """How far along the polyline (a plan, starting where the robot was) the robot at (x, y) is:
+    motion.path_progress, the rule of the planner and of the command sent. The projection on the nearest segment took the way back of a path coming
+    back over the edge being walked (a goal behind the robot): a false end of the confirmed
+    stretch, or a goal within CRUISE_HANDOFF_M (tests/test_cruise_along.py). Made for a robot
+    near the start of the plan (a plan is at most a few tenths of a second old): from the first
+    segment, in order, it does not jump ahead to a later segment passing near the robot."""
+    ahead, _seg = motion.path_progress(polyline, x, y)
+    return planar.polyline_length(polyline) - planar.polyline_length(ahead)
 
 
 _TIERS = ('PLAIN', 'MODERATE', 'HARD')
@@ -474,7 +466,7 @@ class CruiseSteps:
         on the spot (beyond PATH_START_IN_PLACE_DEG), inside the command, without stopping."""
         (ax, ay), (bx, by) = plan['confirmed'][:2]
         back = bool(plan['backward'] and plan['backward'][0])
-        dyaw = np.degrees(motion.angle_diff(np.arctan2(by - ay, bx - ax) + (np.pi if back else 0.0),
+        dyaw = np.degrees(planar.angle_diff(np.arctan2(by - ay, bx - ax) + (np.pi if back else 0.0),
                                              self.robot_yaw))
         if abs(dyaw) > motion.PATH_START_IN_PLACE_DEG:
             ML.cruise_turn_on_spot_towards_next_goal(dyaw, back)
@@ -538,7 +530,7 @@ class CruiseSteps:
         c.ids = [planner.path_ids[0]] + list(plan0['ids'])
         adv, turn_stop = plan0['advance'], plan0['turn_stop']
         c.gait0 = self._cruise_gait(plan0['terrain'])
-        path_len = _length(self.polyline)
+        path_len = planar.polyline_length(self.polyline)
         c.to_goal = turn_stop is None and adv >= path_len - 0.01
         HANDOFF.mark("cruise setup")
         ML.cruise_start(self, c, path_len, adv, turn_stop)
@@ -737,7 +729,7 @@ class CruiseSteps:
         # still far from the new path, the plan is a moment old -- the robot keeps
         # walking the stretch sent (safe up to its frontier) and the next plan starts
         # from where it is.
-        off = motion.distance_from_polyline(rx, ry, plan['confirmed'])
+        off = planar.distance_from_polyline(rx, ry, plan['confirmed'])
         if off > CRUISE_REJOIN_MAX_M:
             stat_add('cruise_stale_plans')
             return
@@ -773,7 +765,7 @@ class CruiseSteps:
         or the goal confirmed and within CRUISE_HANDOFF_M; or the frontier stopping for an
         obstacle (roughness, slope) with the goal within GOAL_REACHED_TOLERANCE_M along the
         path, the arrival accepted with the robot standing too."""
-        to_go = _length(plan['polyline']) - _along(plan['polyline'], rx, ry)
+        to_go = planar.polyline_length(plan['polyline']) - _along(plan['polyline'], rx, ry)
         seen = plan.get('goal_seen')
         if seen is not None and seen >= attempt_common.GOAL_SEEN_FRACTION:
             return (f"{SEEN_WHY} {100 * seen:.0f}% (threshold {100 * attempt_common.GOAL_SEEN_FRACTION:.0f}%), "
@@ -1076,7 +1068,7 @@ class CruiseSteps:
                 time.sleep(0.1)
                 now = pc.pose()
                 if (np.hypot(now[0] - prev[0], now[1] - prev[1]) < 0.01
-                        and abs(np.degrees(np.arctan2(np.sin(now[2] - prev[2]), np.cos(now[2] - prev[2])))) < 1.0):
+                        and abs(np.degrees(planar.angle_diff(now[2], prev[2]))) < 1.0):
                     return
                 prev = now
         except ROBOT_ERRORS as e:

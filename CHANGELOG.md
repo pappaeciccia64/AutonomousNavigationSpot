@@ -10,6 +10,25 @@ Until 29-10-2026 the code was a flat set of Italian-named modules (`easy_walk.py
 
 ## 2026-12-05 (cleanup of mission/, blocks E, F19 and F20)
 
+- **Cruise: where the robot is along the plan, by the one rule of the planner** (`attempt_cruise._along`,
+  found reading the code, reproduced by the new `tests/test_cruise_along.py`). `ahead` (the
+  confirmed stretch still ahead: below CRUISE_MIN_AHEAD_M a block, the goal refused) and `to_go`
+  (the way left to the goal: the hand-off within CRUISE_HANDOFF_M) projected the robot on the
+  NEAREST segment of the plan. A goal chosen while walking behind the robot gives a path that goes
+  on to the end of the edge and comes back over it: the robot is as near to the way back as to
+  the way out (the same line), and the rounding chose. In the test (2000 random cases) 975
+  measures wrong, up to 2.2 m: 925 false ends of the confirmed stretch (a goal refused for
+  nothing) and 9 false "goal within 0.5 m". Not seen in the kinematic missions of 05-12. Now
+  `motion.path_progress`, the rule of 30-11 for the planner and the command sent, the same one
+  (with its 0.20 m for a node passed, user 05-12: one rule per question, no variants): 0 false
+  blocks, 0 false hand-offs, the measure within the node margin; on paths that do not come
+  back, the robot near the start of the plan as in the cruise, right in 2000 cases out of 2000.
+- **`spot_explorer/planar.py`: plane geometry in one place** (user 05-12: no duplicated code).
+  `wrap`, `angle_diff` (were in motion, private, and written out by hand 5 more times in
+  motion, attempt_cruise, planning_cycle), `segment_param`, `distance_to_segment`,
+  `distance_from_polyline` (was in motion; written again in `roadmap.route_distance` and
+  `global_maps.segment_hits_hazard`), `polyline_length` (attempt_cruise and planning_cycle).
+  Same formulas: no change in behaviour.
 - **Read-through of `attempt_cruise.py`**: `motion.mobility_tier` (the gait level, one place:
   `select_mobility_params` and the cruise's gait hold used two copies of the thresholds);
   `motion.angle_diff` public (the cruise used the private one); `_length(polyline)` for the three

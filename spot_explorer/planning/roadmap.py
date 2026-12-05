@@ -21,6 +21,7 @@ from spot_explorer.planning.edge_evaluation import (OCCUPANCY_SAMPLES_MIN, OCCUP
                                                     EdgeEvaluation)
 from spot_explorer.planning.edge_stats import EdgeStats
 from spot_explorer import missionLog as ML
+from spot_explorer import planar
 
 
 # --- Attaching the robot position to the graph ---------------------------------------------
@@ -204,11 +205,8 @@ class PRM(EdgeEvaluation, EdgeStats):
             line = getattr(self, 'route_line', None)
             if line is None or idx not in self.nodes:
                 return float('inf')
-            a, b = line[:-1], line[1:]
-            p = np.asarray(self.nodes[idx], dtype=np.float64)
-            ab = b - a
-            t = np.clip(np.einsum('ij,ij->i', p - a, ab) / np.maximum(np.einsum('ij,ij->i', ab, ab), 1e-12), 0.0, 1.0)
-            d = cache[idx] = float(np.min(np.hypot(*(a + t[:, None] * ab - p).T)))
+            x, y = (float(v) for v in self.nodes[idx])
+            d = cache[idx] = planar.distance_from_polyline(x, y, line)
         return d
 
     def _route_cost(self, idx: int) -> float:

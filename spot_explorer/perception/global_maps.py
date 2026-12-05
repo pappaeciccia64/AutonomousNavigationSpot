@@ -11,6 +11,7 @@ from spot_explorer.perception.spot_grid import slope_usable_mask
 from spot_explorer.records import MISSION_CTX, timing_add
 from spot_explorer import missionLog as ML
 from spot_explorer import config as P
+from spot_explorer import planar
 
 # =========================================================================
 # Global obstacle map (see GlobalGrid.update)
@@ -457,13 +458,8 @@ class GlobalGrid:
 
     def segment_hits_hazard(self, x1, y1, x2, y2, margin=0.0):
         """True if the segment passes within (radius + margin) of the centre of a hazard disk."""
-        for hx, hy, hr in getattr(self, 'hazards', []):
-            dx, dy = x2 - x1, y2 - y1
-            L2 = dx * dx + dy * dy
-            t = 0.0 if L2 < 1e-12 else max(0.0, min(1.0, ((hx - x1) * dx + (hy - y1) * dy) / L2))
-            if np.hypot(x1 + t * dx - hx, y1 + t * dy - hy) <= hr + margin:
-                return True
-        return False
+        return any(planar.distance_to_segment(hx, hy, x1, y1, x2, y2) <= hr + margin
+                   for hx, hy, hr in getattr(self, 'hazards', []))
 
     def is_known(self, x, y):
         """
