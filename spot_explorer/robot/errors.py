@@ -22,6 +22,7 @@ The two rules for errors, used everywhere in the package.
 
 In the parts that decide the motion a bug is not caught: it reaches the emergency procedure
 of mission/run.py (robot stopped and sat down, map saved).
+The one exception: the battery monitor (robot/battery.py), which never stops the mission.
 """
 import contextlib
 

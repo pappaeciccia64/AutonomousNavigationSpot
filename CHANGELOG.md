@@ -10,6 +10,16 @@ Until 29-10-2026 the code was a flat set of Italian-named modules (`easy_walk.py
 
 ## 2026-12-05 (cleanup of mission/, blocks E, F19 and F20)
 
+- **Docs against the code of today**: FIELD_TEST.md (mission size with `--length/--width/--start`,
+  the goal and progress lines of the serpentine, no cells, no lattice, no `test_goal_selection`;
+  test_replay not usable until the long tests are adapted), SIMULATOR.md (baseline = serpentine,
+  `tools/sim_missions.sh`), README.md (the long tests on cells marked as not running, the checks
+  of a change as they are done today).
+
+- `robot/`: nothing to remove. `BatteryMonitor.check` catches every error, bugs included, though
+  it decides the return: kept on purpose (user 05-12: a mission going on without the battery
+  check is better than one stopped by it), written in battery.py and errors.py.
+
 - **`robot/motion.py`**: `navigate_to` (turn towards a point, then walk straight: the legs of the
   stop-and-go; the `navigate_to` of graphnav/navigation.py is the SDK's GraphNav one) and its 3
   log functions out, never called. The comment of `LEG_START_IN_PLACE_DEG` says what it is for

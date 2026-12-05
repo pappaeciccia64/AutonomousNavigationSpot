@@ -12,7 +12,10 @@ BATTERY: charge, consumption during the mission and early return on low battery.
                       summary, map closure, return to wp_0 with GraphNav, saving).
 
 The monitor does not move the robot and never raises to its caller: a failed reading
-counts as "charge unknown" and does not trigger the return. Readings are made in the
+counts as "charge unknown" and does not trigger the return. This is the one decision of the
+mission that catches every error, bugs included (robot/errors.py), on purpose (user,
+05-12-2026): a mission going on without the battery check is better than a mission stopped by
+it. The error is printed every time (ML.battery_battery_reading_failed). Readings are made in the
 mission thread, at most one every P.BATTERY_SAMPLE_S seconds (except labelled ones,
 which are always made): no extra thread.
 
@@ -142,7 +145,7 @@ class BatteryMonitor:
                 return self.return_due
             self._record(now, b, x, y, where or 'loop')
             return self.return_due
-        except Exception as e:      # the monitor never stops the mission (module docstring)
+        except Exception as e:      # on purpose, bugs included: see the module docstring
             ML.battery_battery_reading_failed(e)
             return self.return_due
 

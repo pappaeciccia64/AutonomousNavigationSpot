@@ -169,18 +169,19 @@ python3 tests/test_replay.py --all --graph random --distribution halton --seed 7
 
 - **`mission_report.py`**: one page with area, goals, timings, smoothness of the motion, gaits and tilts, frontier stops, return to wp_0, and the **test checks** (OK / CHECK / NOT TRIGGERED / DECISION).
 - **`mission_viewer.py`**: the figures are made here, afterwards; during the mission the robot draws nothing.
+- **The long tests** (`test_replay.py`, `test_e2e_loop.py`, `test_cruise.py`, `test_mission.py`, `test_any_goal.py`, and the tools built on them: `bench_cruise.py`, `profile_cycle.py`, `replay_cruise_ends.py`) are still written for the mission cells and do not run since 03-12-2026: to adapt (TODO.md). What they did:
 - **`test_replay.py`**: checks a change without the robot, on the real scans of 10 missions (`--all`, about 5 minutes): invariants that must always hold, and comparison with the reference behaviour (`replay_reference.json`). With `--graph` (and `--distribution`, `--density`, `--seed`, `--min-edge`, `--max-edge`) it replays the same scans with another graph: the final table (paths found, length, edges per path, graph time) is compared with that of the lattice.
 - **`test_e2e_loop.py`**: the fake robot and worlds (corridors, traps, walls) the other tests use, and the attempt against them.
 - **`test_frontier.py`**, **`test_serpentine.py`**, **`test_any_goal.py`**: the frontier goals; the serpentine goals (a refused goal never chosen again, one failure per point); any node of the graph as the goal, reached or refused, never a hang.
 - **`test_coverage.py`**, **`test_errors.py`**, **`test_sim_core.py`**: the area seen; the error rules; the simulator without the SDK.
 - **`test_cruise_along.py`**: where the robot is along the plan of the cruise (the confirmed stretch ahead, the way left to the goal), also when the path comes back over the edge being walked.
 - **`test_path_command.py`**: the multi-point path command of the continuous motion (`motion.PathCommand`) against `fake_spot.py`, a fake Spot with a simulated clock that reads the real command protos: corner without stopping, new sends while walking, dead man, stop, goal blocked, network errors.
-- **`test_cruise.py`**: the cruise (continuous motion) with the real planning thread in the worlds of `test_e2e_loop.py`, the fake Spot in real time (~4 min): open field, path changes while walking, a box appearing ahead, new goal while walking, hand-offs between cells, big turns.
+- **`test_cruise.py`**: the cruise (continuous motion) with the real planning thread in the worlds of `test_e2e_loop.py`, the fake Spot in real time (~4 min): open field, path changes while walking, a box appearing ahead, new goal while walking, hand-offs between goals, big turns.
 - **`test_mission.py`**: the whole mission (the real `run.main()`) with a fake robot and GraphNav, in several worlds: walls, closed cell, blocks, returns, forced failures, low-battery return, emergency shutdown, correction of the return to wp_0.
 - **`compare_logs.py`**: compares the logs of two versions (`E2E_LOG_DIR=<folder> python3 tests/test_e2e_loop.py`, same for `test_mission.py`), removing times and durations: a change that must not alter the behaviour must give identical logs.
 - **`preflight.py`**: checks that the modules are consistent with each other.
 
-Every change is checked with the tests (`tests/`), `test_replay.py --all`, `tools/behaviour_snapshot.py` and `preflight.py` before going on the robot.
+Every change is checked before going on the robot with the fast tests (`test_errors`, `test_log`, `test_path_command`, `test_coverage`, `test_frontier`, `test_serpentine`, `test_cruise_along`, `test_sim_core`), `tools/behaviour_snapshot.py check ... --parts perception` (the perception on recorded real scans, identical or explained), the missions of `tools/sim_missions.sh` in the kinematic simulator, then Isaac Sim, and `preflight.py`.
 
 ---
 

@@ -20,6 +20,9 @@ over a socket). What changed when it was brought onto this code (see CHANGELOG 2
 - the layers the simulation does not have (intensity, no_step) are simply not saved.
 
 Tests: `tests/test_sim_core.py` (no SDK, no simulator), `tools/sim_selftest.py [--sim HOST:PORT]`.
+The quick check of a change: `tools/sim_missions.sh` (kinematic simulator, serpentine and
+frontier on two worlds, 6 x 8 m, a few minutes). What to look at in Isaac next: TODO.md, "For the
+Isaac session".
 
 ## Test plan for the first days in the simulator
 
@@ -36,13 +39,13 @@ some of them on is `python3 varianti/run.py --with name,name -- --sim ...` (`--l
    - path: one `PathCommand` to a point 2 m ahead -- `arrived` in about the commanded time,
      `blocked` before a wall; then the same while the next one replaces it (cruise);
    - robot state: body pitch / roll on a slope match the scene, `gpe` under the feet;
-   - a 2 x 2 cells mission on flat ground, cells mode: it ends, returns to wp_0.
+   - a 4 x 6 m mission on flat ground (`--length 4 --width 6`): it ends, returns to wp_0.
 
-**2. Baseline, cells mode** (the behaviour of the robot today), three scenes: open ground
-with a few boxes, a hill or a slope of 10-15 degrees, a corridor with obstacles on one side.
-Measure: cells closed, area seen and its growth (`coverage.csv`), metres, minutes, cruise speed
-and stops (`[CRUISE] End`), plans read (`cruise_timing.py`). Expected from the fake missions:
-all reachable cells, 98-100% seen, cruise 0.3-0.35 m/s.
+**2. Baseline, serpentine goals** (the default), three scenes: open ground with a few boxes, a
+hill or a slope of 10-15 degrees, a corridor with obstacles on one side. Measure: goals done,
+area seen and its growth (`coverage.csv`), metres, minutes, cruise speed and stops
+(`[CRUISE] End`), plans read (`cruise_timing.py`). Reference: Isaac 03-12, boscaglia 14 x 14 m,
+99% seen in ~7.3 min, cruise 0.3-0.35 m/s.
 
 **3. Timing variants** (FIELD_TEST.md, "Timing of the cruise"), one at a time on the open
 scene: `cruise_state_cache`, `event_driven_planning`, `ground_from_grid` (only if the simulator
@@ -62,7 +65,7 @@ code reads the size from the protos), run the frontier with it: there it should 
 (`[GAIT]`), edge slopes against the ground under the feet (`varianti/tools/slope_check.py`), no stop
 in front of a step Spot can take.
 
-**6. Write down** a table per run (scene, variant, cells, % seen, metres, minutes, cruise
+**6. Write down** a table per run (scene, variant, goals, % seen, metres, minutes, cruise
 speed, stops, failures) -- the comparison of 4 and 3 decides what to try next on the robot.
 
 ## What a simulator will not tell

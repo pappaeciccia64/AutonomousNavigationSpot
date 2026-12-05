@@ -68,16 +68,21 @@ narrow seen band every goal uncovers little. Before 1.5 m with the frontier: cho
 area gained against cost (or frontier clusters), not the nearest node. Still to see: bosco_fitto;
 on the real robot the gain (Isaac's sensor is valid at any distance). Then decide the default.
 
-**Code cleanup, file by file (decided 03-12: no new features meanwhile)**. Each block: fast
-tests + preflight, an Isaac serpentine on boscaglia (`--length 14 --width 14 --seed 177747119
---density 5`, reference 17:14: 99% in ~7.3 min, 47 goals, 39 done, 7 excluded, ~129 waypoints),
-then the commit. `mission/`: blocks A-C (dead code, leftovers of the switches in `varianti/` and
-of the cells) and D (`records.stat_add`, one no-path branch in `CruisePlanner._path`, attributes
-in `__init__`, docstrings) done. E (the dated comments), F19 (`[CRUISE-DIAG]` deleted) and F20 (`mission/state.py`
-`MissionState`) done 05-12. Then `missionLog.py`,
-`planning/`, `perception/`, `graphnav/`, `robot/`, `records.py`/`config.py`, tools and tests
-(the long tests still on cells), the mission data tracked in git (`graph/` 731 MB, `MissionMap/`
-84 MB of October missions: which ones `test_replay` needs; untrack the rest).
+**Code cleanup, file by file (decided 03-12: no new features meanwhile)** -- 05-12 (home PC,
+no Isaac): the whole `spot_explorer/` done (mission/, missionLog, records, config, planning/,
+perception/, graphnav/, robot/; CHANGELOG 05-12), 18273 -> ~17370 lines, committed locally up to
+`f595932` and after (not pushed: the user pushes). Every block checked with the fast tests,
+`behaviour_snapshot --parts perception` (identical) and `tools/sim_missions.sh`; the refactors
+also against the previous commit on real scans (tools/saved_scan.py decoding; the graph chain
+on 40 scans of 04-11 14:08). Docs aligned (FIELD_TEST, SIMULATOR, README). Left:
+- **the long tests** (`test_mission`, `test_e2e_loop`, `test_cruise`, `test_any_goal`,
+  `test_replay`) still on cells, and the tools built on them (`bench_cruise`, `profile_cycle`,
+  `replay_cruise_ends`): adapt to the serpentine (the general mechanics: cruise, rotations,
+  blocks, returns) or drop the parts about cell rules -- with the user, after the cleanup;
+- **the mission data tracked in git** (`graph/`, `MissionMap/` of October): which ones
+  `test_replay` needs; untrack the rest (user's choice). The sim missions also write into
+  `MissionMap/` and `MissionLogs/` (untracked);
+- `sim/`, `spot_explorer/sim/` (Gian's): only the `# FIX/ADD dd-mm` marks agreed with him.
 
 **Planning period** (later, on the real robot): 0.4 s stays (1.0 s worse in Isaac 30-11); the
 switches `SETTLED_EDGES`, `SLOPE_ONCE` (off) cut the edge phase, ~70% of the cycle, for the CORE.
