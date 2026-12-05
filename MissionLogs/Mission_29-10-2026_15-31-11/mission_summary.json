@@ -1,0 +1,172 @@
+{
+  "prm": {
+    "slope_source_counts": {
+      "live": 4400,
+      "global_map": 4,
+      "fallback_nodes": 28765
+    },
+    "veto_evaluations": {
+      "longitudinal": 0,
+      "lateral": 0,
+      "occupancy": 7673
+    },
+    "veto_distinct_arcs": {
+      "longitudinal": 0,
+      "lateral": 0,
+      "occupancy": 2059
+    },
+    "max_slope_seen": {
+      "long": 0.28812841873893175,
+      "lat": 0.29979129632314094
+    },
+    "slope_flip_count": 0,
+    "slope_threshold": 0.6,
+    "slope_baseline_m": 0.25,
+    "lateral_slice_half_width_m": 0.3,
+    "beta": 2.0,
+    "beta_lateral": 2.0,
+    "gamma": 0.0,
+    "alpha": 1.0
+  },
+  "mission_stats": {
+    "gait_tier_counts": {
+      "PLAIN": 3,
+      "MODERATE": 0,
+      "HARD": 0
+    },
+    "replan_count": 0,
+    "near_threshold_saves": 0,
+    "segments_logged": 2,
+    "last_tier": "PLAIN",
+    "time_s": {
+      "costruzione grafo": 0.7470187699946109,
+      "dati figure": 0.07389087400224525,
+      "scansione": 0.5233763569995062,
+      "elaborazione griglia": 0.02205153000249993,
+      "mappe globali": 0.13559892000921536,
+      "PRM e ripianificazione": 0.44700602897501085,
+      "fronte e decisione": 0.15897252300055698,
+      "movimento": 10.870565176010132
+    },
+    "scan_bundles": 4,
+    "frontier_blocks": 0,
+    "frontier_aborts": 0,
+    "rotation_refusals": 0,
+    "straight_retreats": 0,
+    "goal_repicks": 1,
+    "goals_refused": 1,
+    "goals_unreachable": 1,
+    "arrivals_near_goal": 1,
+    "backtracks_in_place": 0,
+    "sdk_loop_calls": 0,
+    "sdk_loop_s": 0.0,
+    "sdk_loop_edges": 0,
+    "sdk_loop_partial": 0,
+    "sdk_loop_failures": 0,
+    "drift_samples": 0,
+    "drift_max_m": 0.0,
+    "drift_last_m": 0.0,
+    "graphnav_trips_avoided": 0,
+    "cone_moves": 0,
+    "retreats_suppressed": 0,
+    "early_replans": 0,
+    "traps_detected": 0,
+    "arrival_refusals": 0,
+    "graphnav_backtracks": 0,
+    "graphnav_backtrack_fail": 0,
+    "nodes_pruned": 1,
+    "idle_loops": 0,
+    "multinode_cut": 0,
+    "multinode_moves": 0,
+    "multinode_nodes": 0,
+    "prm_refresh": 4,
+    "prm_refresh_skipped": 0,
+    "rotation_maneuvers": 0,
+    "shortcuts": 0,
+    "falls": 0,
+    "self_rights": 0,
+    "graphnav_ok": 0,
+    "graphnav_fail": 0,
+    "battery_samples": 3,
+    "battery_start_pct": 59.0,
+    "battery_last_pct": 58.0,
+    "battery_min_pct": 58.0,
+    "battery_dist_m": 2.1,
+    "battery_elapsed_min": 0.3,
+    "battery_pct_per_min": null,
+    "battery_pct_per_m": null,
+    "progresso": {
+      "celle_chiuse": 2,
+      "celle_totali": 40,
+      "percentuale": 5.0,
+      "visitate": 2,
+      "bloccate": 0,
+      "area_vista": 6.6,
+      "minuti": 0.1,
+      "minuti_a_cella": 0.11,
+      "batteria": 59.0,
+      "finale": false
+    },
+    "live_arc_vetoes": 2903,
+    "replan_fail_repicks": 1
+  },
+  "lateral_slope_cost_multiplier": 1.0,
+  "slope_threshold": 0.6,
+  "near_threshold_margin_fraction": 0.15,
+  "slope_baseline_m": 0.25,
+  "lateral_slice_half_width_m": 0.3,
+  "min_arc_sample_fraction": 0.5,
+  "terrain_valid_min": 0.5,
+  "goal_reached_tolerance_m": 0.65,
+  "interruttori": {
+    "parametri.MISSION_GRAPH_SAMPLING": "casuale",
+    "mission_graph.BATCH_SLOPES": true,
+    "prm_graph.REFRESH_BATCH_SLOPES": true,
+    "parametri.PLAN_ONLY_EXPLORED_CELLS": true,
+    "parametri.GRAPHNAV_SHORTCUTS": true,
+    "parametri.GRAPHNAV_PRECHECK": true,
+    "parametri.REPICK_ON_REPLAN_FAIL": true,
+    "parametri.GRAPHNAV_ARRIVAL_HEADING": "verso_obiettivo",
+    "parametri.WP0_FIDUCIAL_CORRECTION": true,
+    "parametri.MOVE_NEAR_GOAL_M": 0.1,
+    "parametri.GRAPHNAV_SDK_LOOP_CLOSURE": true,
+    "parametri.GRAPHNAV_SDK_LOOP_BUDGET_FINAL_S": 45.0,
+    "parametri.SAVE_SCAN_BUNDLES": true,
+    "parametri.SAVE_EXTRA_LAYERS": [
+      "intensity",
+      "no_step"
+    ],
+    "movements.DISABLE_FOOT_OBSTACLE_AVOIDANCE_DEFAULT": true,
+    "spotGrid.ARC_BODY_EXTENSION_M": 0.55,
+    "spotGrid.ROBOT_CLEARANCE_AIR_M": 0.0,
+    "spotGrid.PLAN_CLEARANCE_EXTRA_M": 0.03,
+    "parametri.BATTERY_RETURN_PCT": 30.0
+  },
+  "fiducial_partenza": {
+    "id": 546,
+    "xy": [
+      53.867947464802086,
+      -26.611359176983953
+    ],
+    "robot_nel_tag": [
+      0.17680941289085245,
+      0.5590478399943121,
+      1.0312377234901713
+    ],
+    "dist": 1.120270599505447,
+    "avanti": -0.605871706602588,
+    "sinistra": -0.942298090444187,
+    "camera": "right"
+  },
+  "grafo": {
+    "metodo": "casuale",
+    "nodi": 1480,
+    "coppie": 25173,
+    "arco_min_m": 0.5,
+    "arco_max_m": 1.25,
+    "copertura_m": 0.367,
+    "distribuzione": "poisson",
+    "densita_nodi_m2": 9.0,
+    "seme": 827456648
+  }
+}

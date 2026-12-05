@@ -149,6 +149,41 @@ Every mission has a name `Mission_<day-month-year>_<time>` and three folders:
 
 ---
 
+## Missions in the repository
+
+New missions are written to `MissionLogs/`, `MissionMap/` and `graph/` and are **not** tracked
+(`.gitignore`). A selection of real-robot missions is tracked, for the tests and the comparisons:
+their logs (`MissionLogs/<mission>/`) and their scans (`MissionMap/<mission>/scans/`), no photos,
+no GraphNav map (`graph/`), no views or global maps (they are rebuilt from the scans). Chosen on
+05-12-2026 to cover different cases; to add one: `git add -f MissionLogs/<mission> MissionMap/<mission>/scans`
+and a row here.
+
+| Mission | Where, how | Why it is here |
+|---|---|---|
+| 08-10 16:29 | indoors, stop-and-go | the trials of 08-10: 12 blocks, narrow passages |
+| 12-10 14:47 | indoors, stop-and-go | 12 blocks, the longest of 12-10 |
+| 12-10 17:16 | outdoors, slopes | first day outside: HARD gait |
+| 12-10 17:32 | outdoors, slopes | replay test; slope log |
+| 13-10 11:22 | indoors, stop-and-go | 19 blocks among close obstacles; replay test |
+| 13-10 12:14 | outdoors, slope | perception check (`behaviour_snapshot`); replay test |
+| 13-10 12:40 | outdoors, slope | perception check; replay test |
+| 22-10 16:04 | outdoors, the longest stop-and-go | 23 GraphNav trips, 57 blocks |
+| 26-10 15:11 | outdoors, hill, long | perception check; 8 GraphNav trips |
+| 28-10 13:50 | grass | perception check; GraphNav STUCK |
+| 28-10 14:17 | tall grass at the start | blocked almost at once: a limit case |
+| 28-10 14:23 | tall grass | drift measured with the tag at the end (1.09 m in 26 min) |
+| 29-10 10:57 | grass uphill | the largest drift (2.8 m in 15 min) |
+| 29-10 15:31 | from the laptop | an emergency shutdown |
+| 03-11 16:02 | indoors, cruise | the first days of the cruise in the room |
+| 04-11 14:08 | outdoors, cruise, 19 min | the only long cruise outside: slopes, 66 HARD gait changes |
+| 04-11 16:52 | cruise on the CORE I/O | slow hand-offs (4.1-4.7 s); GraphNav ROUTE_BLOCKED |
+| 09-11 13:01 | CORE I/O, no laptop | the first mission with the E-Stop on the CORE |
+| 09-11 14:36 | CORE I/O | where the cruise broke (the place of the ping-pong) |
+| 09-11 14:53 | CORE I/O | the 2-minute ping-pong: goal within tolerance, path back and forth |
+| 09-11 15:32 | CORE I/O | an emergency shutdown |
+
+---
+
 ## During the mission
 
 ```bash

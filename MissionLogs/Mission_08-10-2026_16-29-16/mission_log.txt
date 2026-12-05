@@ -1,0 +1,1658 @@
+16:29:16.592 [LOG] Copia completa dell'output su file: /home/andrea/spotSDK/v2/AutonomousNavigationSpot/MissionLogs/Mission_08-10-2026_16-29-16/mission_log.txt
+16:29:16.592 [LOG] Cartella log: /home/andrea/spotSDK/v2/AutonomousNavigationSpot/MissionLogs/Mission_08-10-2026_16-29-16  |  dati e immagini: /home/andrea/spotSDK/v2/AutonomousNavigationSpot/MissionMap/Mission_08-10-2026_16-29-16
+16:29:16.592 [CONFIG] SLOPE_THRESHOLD=0.6  LATERAL_SLOPE_COST_MULTIPLIER=1.0  OBSTACLE_THRESHOLD=0.15  ROUGH_THRESHOLD=0.15  NEAR_THRESHOLD_MARGIN_FRACTION=0.15
+16:29:16.592 [CONFIG] PROFILO ARCO: base=0.25m  fetta_laterale=+/-0.3m  copertura_minima=50%
+16:29:16.592 [CONFIG] GAIT: plain<0.15/0.05  moderate<0.35/0.1  mu=0.8/0.6/0.4
+16:29:16.592 [CONFIG] TERRENO: terrain_valid >= 0.5 (era > 0.0, dipendeva dal segno di un residuo numerico)  celle mai scritte: plateau >= 100 celle, almeno 80% marcate non valide da Spot
+16:29:16.592 [CONFIG] ROTAZIONE: prefiltro 0.604 m (aria 0.00 m, separata dai 0.05 m dell'avanzamento), poi controllo sul settore spazzato a passi di 5 gradi (tolleranza 0.15 m sul rumore); MARCIA DI TRAVERSO DISATTIVATA
+16:29:16.592 [CONFIG] SE NON PUO' RUOTARE: 1) ventaglio nel cono +/-90 gradi a passi di 10, si va nella direzione piu' libera fra quelle che avvicinano di almeno 0.20 m; 2) arretramento dritto fino a 0.60 m SOLO se da li' la rotazione diventa possibile, max 2 consecutivi; 3) si scarta il tratto
+16:29:16.592 [CONFIG] TRAPPOLA: ventaglio a 360 gradi a passi di 15 (24 direzioni); una direzione vale se concede 0.30 m E il robot puo' girarsi per puntarla. Zero direzioni -> si ripercorre il tratto da cui si e' venuti SUBITO, senza scartare archi. Controllo sulla posa d'arrivo per i passi sotto 0.40 m o con obstacle_distance sotto 0.50 m, max 3 rifiuti. Scarto da [SUBITO] e da [ARRIVO]: NON permanente
+16:29:16.592 [CONFIG] RITORNI: briciola GraphNav ogni 0.75 m, ritorno con GraphNav fino a 3 waypoint indietro riprovando la pianificazione a ogni tappa, poi si rimanda la cella; ritirata a zampe solo come ultima rete. Nodi PRM scartati sotto 0.30 m di spazio libero, solo dove visti. Deroga di 0.70 m alla mappa globale attorno al robot: ora solo dopo una caduta
+16:29:16.592 [CONFIG] OSTACOLI: mediana su 3 scansioni + isteresi 0.04 m attorno a 0.30 m (rumore misurato 1.5 cm tipici, 7.3 di punta); celle-ostacolo escluse dal campionamento della pendenza d'arco
+16:29:16.592 [CONFIG] OBIETTIVO: tolleranza d'arrivo 0.65 m (= meta' corpo + margine del fronte), riscelta del punto fino a 3 volte se risulta irraggiungibile; ripianificazione alla PRIMA cella bloccante, fino a 4 volte per tentativo
+16:29:22.661 [GRAPH_CACHE] Downloading fresh graph from robot...
+16:29:22.774 [GRAPH_CACHE] Cache invalidated
+16:29:22.774 Successfully started recording a map.
+16:29:22.774 
+16:29:22.774 [========================================]
+16:29:22.774 [FIDUCIAL INIT] Starting initialization via FIDUCIAL...
+16:29:22.792 [FIDUCIAL INIT] Target: Fiducial ID 549
+16:29:22.841 [FIDUCIAL INIT] ✗ FAILED: bosdyn.api.graph_nav.SetLocalizationResponse (ResponseError): Code: 8 (STATUS_NO_MATCHING_FIDUCIAL)
+16:29:22.841 [FIDUCIAL INIT] Possible reasons:
+16:29:22.841   1. Fiducial 549 is not visible
+16:29:22.841   2. Robot is too far from fiducial (should be ~1m)
+16:29:22.841   3. Robot is not facing the fiducial
+16:29:22.841   4. Lighting conditions are poor
+16:29:22.841   5. Map not cleared before initialization (call clear_map() first)
+16:29:22.841 [FIDUCIAL INIT] The system can continue without fiducial - first waypoint will be origin.
+16:29:22.841 [========================================]
+16:29:22.841 
+16:29:22.858 [GRAPH_CACHE] Downloading fresh graph from robot...
+16:29:22.880 
+16:29:22.880 [WAYPOINT CREATION] Creating new MANUAL waypoint:
+16:29:22.880   Name: wp_0 (manual waypoint format)
+16:29:22.880   Number: 0
+16:29:22.880   Position: (55.449, -32.600, -0.835)
+16:29:22.881   Orientation (yaw): 4.4°
+16:29:22.881   Cell: (0, 0)
+16:29:23.028 [WAYPOINT CREATION] ✓ Successfully created waypoint:
+16:29:23.029   Name: wp_0
+16:29:23.029   ID: giving-adder-82kZ0o.zo6WgfThhTkVs4Q==
+16:29:23.029   Pose saved for future realignment
+16:29:23.029   Cell saved: (0, 0)
+16:29:23.029   Status: 1
+16:29:23.029 
+16:29:23.029 [GRAPH_CACHE] Cache invalidated
+16:29:23.029 [CONFIG] Griglia di missione: 2 x 4 celle da 5.0 m (10 m a sinistra x 20 m davanti; fonte: default)
+16:29:23.029 [CONFIG] Reticolo: passo richiesto 0.250 m, anelli 2
+16:29:23.045 [OK] Origin set at world coordinates (55.45, -32.60)
+16:29:23.045 [OK] Initial orientation: 4.4°
+16:29:23.045 [OK] Starting cell (0, 0) marked as visited
+16:29:23.064 [QUOTE] Riferimento quote = suolo all'avvio missione: z=-1.351 m nel frame VISION (piano del suolo di Spot), cioe' -1.35 m rispetto all'accensione -- il robot e' stato acceso a un'altra quota (scale?). La navigazione non ne risente; il valore e' salvato come mission_z0 in ogni file e mission_viewer mostra le quote rispetto all'avvio missione.
+16:29:23.730 [GRAFO] Missione 2x4 celle da 5.0 m = 200 m2; reticolo rettangolare, passo 0.2500 m (= 5.0/20), anelli 2
+16:29:23.730 [GRAFO] 3321 nodi, 16.00 nodi/m2, 25120 archi, grado medio 15.1 (min 5, max 16)
+16:29:23.730 [GRAFO] Lunghezze degli archi 0.50-0.71 m [0.50, 0.56, 0.71], min_edge_length=0.50 m, 12920 coppie di vicini troppo vicini, non collegate
+16:29:23.730 [GRAFO] Copertura 0.18 m (un corridoio utile al fronte e' largo almeno 0.60 m)
+16:29:23.730 [GRAFO] Obiettivi di cella: 8 su 8, tutti nel centro geometrico esatto
+16:29:23.730 [GRAFO] Connessione geometrica: UNICA componente, nessun nodo isolato
+16:29:23.730 [GRAFO] Accensione = centro della cella di partenza = nodo 820 (nessun nodo di boot da aggiungere)
+16:29:23.750 ArcVerificationTracker (fronte sicuro) avviato in background.
+16:29:23.750 [INFO] Graph download path set to: /home/andrea/spotSDK/v2/AutonomousNavigationSpot/graph/Mission_08-10-2026_16-29-16
+16:29:23.762 
+16:29:23.762 [ADJACENT] Searching for adjacent unexplored neighbors from cell (0,0)
+16:29:23.762   ✓ Neighbor south: (1,0) with rank=7
+16:29:23.762   ✓ Neighbor east: (0,1) with rank=1
+16:29:23.762 [ADJACENT] ✓ Found 2 unexplored neighbors
+16:29:23.762 [ADJACENT] Neighbor with lowest rank: (0,1) rank=1
+16:29:23.762 [(0, 1, 1), (1, 0, 7)]
+16:29:23.783 
+16:29:23.783 [ADJACENT] Searching for adjacent unexplored neighbors from cell (0,0)
+16:29:23.783   ✓ Neighbor south: (1,0) with rank=7
+16:29:23.783   ✓ Neighbor east: (0,1) with rank=1
+16:29:23.783 [ADJACENT] ✓ Found 2 unexplored neighbors
+16:29:23.783 [ADJACENT] Neighbor with lowest rank: (0,1) rank=1
+16:29:23.783 
+16:29:23.783 [ATTEMPT] Trying to enter cell (0,1) from current position...
+16:29:23.905 [MAP] Inizializzata nuova mappa di occupazione globale persistente.
+16:29:23.922 [MAP] Inizializzata nuova mappa globale persistente del terreno (altezza).
+16:29:23.926 [GROUND-FILTER] scan-iniziale: 123 celle scartate, fino a 1.29 m sopra il suolo (suolo z=-1.357, stimato sotto il robot su 894 celle)
+16:29:23.926 [GROUND-FILTER] scan-iniziale: 3756 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota -0.0003 m
+16:29:23.929 [FOOTPRINT-DIAG] scan-cella: celle sotto il corpo marcate ostacolo: 0/802 (0.0%)
+16:29:24.055 [MAP] Mappa globale salvata correttamente in /home/andrea/spotSDK/v2/AutonomousNavigationSpot/MissionMap/Mission_08-10-2026_16-29-16/global_occupancy_map.pkl
+16:29:24.154 [MAP] Mappa globale del terreno salvata correttamente in /home/andrea/spotSDK/v2/AutonomousNavigationSpot/MissionMap/Mission_08-10-2026_16-29-16/global_terrain_map.pkl
+16:29:24.154 [MAP] Dimensione mappe globali -- occupazione: 12212 celle, terreno: 11602 celle
+16:29:24.155 [DATA SAVE] Matrici .npy salvate per cella (0,1)
+16:29:27.008 [SLOPE-VETO] Arco 1140-1300: LATERALE 1.018 > soglia 0.600 (long=0.011)
+16:29:28.533 [GRAFO] 25119 archi ammessi su 25120 coppie del reticolo (3321 nodi, passo 0.2500 m)
+16:29:28.533 [TEMPO] costruzione completa del grafo: 4.38 s
+16:29:28.536 [TARGET] Cella (0,1): uso il centro geometrico (60.43, -32.21)  [liberi=0 ignoti=400 occupati=0]
+16:29:28.541 [PIANO] Percorsi ammessi solo nelle celle [(0, 0), (0, 1)]: 840 nodi su 3321. Se serve passare da una cella non visitata, rinuncio a questo lato e passo a un'altra cella.
+16:29:28.542 [NODO] partenza tentativo: agganciato al nodo 820 in (55.45, -32.60), a 0.00 m da (55.45, -32.60) -- nessun nodo nuovo
+16:29:28.559 [GRAPH_CACHE] Downloading fresh graph from robot...
+16:29:28.565 
+16:29:28.565 [WAYPOINT CREATION] Creating new MANUAL waypoint:
+16:29:28.565   Name: wp_1 (manual waypoint format)
+16:29:28.565   Number: 1
+16:29:28.565   Position: (55.449, -32.601, -0.835)
+16:29:28.565   Orientation (yaw): 4.4°
+16:29:28.565   Cell: (0, 1)
+16:29:28.654 [WAYPOINT CREATION] ✓ Successfully created waypoint:
+16:29:28.654   Name: wp_1
+16:29:28.654   ID: riled-burro-OKb+ZEudQbKIIYXePohq9Q==
+16:29:28.654   Pose saved for future realignment
+16:29:28.654   Cell saved: (0, 1)
+16:29:28.654   Status: 1
+16:29:28.654 
+16:29:28.654 [GRAPH_CACHE] Cache invalidated
+16:29:28.666 [GRAPH_CACHE] Downloading fresh graph from robot...
+16:29:28.676 
+16:29:28.676 [LOCALIZATION STATE] ✓ Robot is LOCALIZED
+16:29:28.677   Waypoint ID: riled-burro-OKb+ZEudQbKIIYXePohq9Q==
+16:29:28.677   Waypoint Name: wp_1
+16:29:28.677   Position relative to waypoint: (0.000, 0.000, 0.000)
+16:29:28.677 [BRICIOLA] Waypoint wp_1 in (55.45, -32.60), nodo PRM 820 (traccia: 1 waypoint).
+16:29:28.678 [NODO] obiettivo cella (0,1): agganciato al nodo 840 in (60.43, -32.21), a 0.00 m da (60.43, -32.21) -- nessun nodo nuovo
+16:29:28.778 [GROUND-FILTER] scan-passo: 111 celle scartate, fino a 1.29 m sopra il suolo (suolo z=-1.359, stimato sotto il robot su 1619 celle)
+16:29:28.778 [GROUND-FILTER] scan-passo: 3678 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota -0.0008 m
+16:29:28.780 [FOOTPRINT-DIAG] scan-passo: celle sotto il corpo marcate ostacolo: 0/802 (0.0%)
+16:29:29.460 [NODI] 85 nodi scartati: meno di 0.30 m di spazio libero dove li vediamo (primi: [256, 257, 332, 333, 334, 335, 336, 337]).
+16:29:29.467 [REPLAN STABILE] Percorso invariato da 820 a 840 (239 nodi locali rivalutati): l'alternativa non supera la soglia di stabilita'. Proseguo sul piano corrente.
+16:29:29.471 [SCORCIATOIA] Tratto diretto confermato libero verso il nodo 824: salto 1 nodi intermedi [822].
+16:29:29.471 [FRONTE] 1.91 m confermati su 5.00 m di percorso, avanzamento consentito 1.26 m -- si ferma sul bordo dei dati in (57.36, -32.45): avanzo e riguardo
+16:29:29.472 [TEMPO] scansione 0.07 s | elaborazione 0.01 | mappe 0.04 | PRM 0.64 | fronte 0.00 | decisione: move
+16:29:29.472 [OK] Tratto 820->824 confermato libero dal fronte. Eseguo movimento...
+16:29:29.473 [SLOPE-SOURCE] Arco 820->824: LIVE (long=0.026, lat=0.029)
+16:29:29.479 [SLOPE-CHECK] Arco 820->824: in uso long=0.026 lat=0.029 | interpolata long=0.077 lat=0.046 | campioni dentro griglia: lungo arco 100%, laterali 100%
+16:29:29.479 [GAIT] Terrain tier: PLAIN (gradient=0.029, roughness=0.002) -> locomotion_hint=1, swing_height=2, ground_mu_hint=0.8, vel_max=0.50 m/s, rot_max=0.60 rad/s
+16:29:29.491 [INFO] Step 1: Rotating to face target...
+16:29:30.405 Arrived at the goal (traveled 0.00m)
+16:29:30.405 [INFO] Step 2: Moving forward 1.00m...
+16:29:33.515 Arrived at the goal (traveled 1.04m)
+16:29:33.522 [TILT] Arco 820->824: picco roll=0.6 deg, pitch=0.3 deg (21 campioni) | stimato long=0.026 (~1.5 deg), lat=0.029 (~1.7 deg) | tier=PLAIN, 4.0s
+16:29:33.522 [INFO] Spostamento completato con successo su (56.45, -32.52)
+16:29:33.536 [GRAPH_CACHE] Using cached graph
+16:29:33.536 
+16:29:33.536 [WAYPOINT CREATION] Creating new MANUAL waypoint:
+16:29:33.536   Name: wp_2 (manual waypoint format)
+16:29:33.536   Number: 2
+16:29:33.536   Position: (56.482, -32.524, -0.838)
+16:29:33.536   Orientation (yaw): 4.5°
+16:29:33.536   Cell: (0, 1)
+16:29:34.590 [WAYPOINT CREATION] ✓ Successfully created waypoint:
+16:29:34.590   Name: wp_2
+16:29:34.590   ID: pilary-tick-2B3x5RNRB5X3nVrhnePnUA==
+16:29:34.590   Pose saved for future realignment
+16:29:34.590   Cell saved: (0, 1)
+16:29:34.590   Status: 1
+16:29:34.590 
+16:29:34.590 [GRAPH_CACHE] Cache invalidated
+16:29:34.664 [GRAPH_CACHE] Downloading fresh graph from robot...
+16:29:34.672 
+16:29:34.672 [LOCALIZATION STATE] ✓ Robot is LOCALIZED
+16:29:34.672   Waypoint ID: pilary-tick-2B3x5RNRB5X3nVrhnePnUA==
+16:29:34.672   Waypoint Name: wp_2
+16:29:34.672   Position relative to waypoint: (0.000, 0.000, 0.000)
+16:29:34.672 [BRICIOLA] Waypoint wp_2 in (56.48, -32.52), nodo PRM 824 (traccia: 2 waypoint).
+16:29:34.775 [GROUND-FILTER] scan-passo: 83 celle scartate, fino a 1.38 m sopra il suolo (suolo z=-1.357, stimato sotto il robot su 1696 celle)
+16:29:34.775 [GROUND-FILTER] scan-passo: 1596 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota +0.0000 m
+16:29:34.776 [FOOTPRINT-DIAG] scan-passo: celle sotto il corpo marcate ostacolo: 0/798 (0.0%)
+16:29:35.781 [NODI] 54 nodi scartati: meno di 0.30 m di spazio libero dove li vediamo (primi: [341, 343, 344, 422, 423, 424, 425, 426]).
+16:29:35.786 [REPLAN] Percorso aggiornato (239 nodi locali rivalutati): 8 waypoint rimanenti.
+16:29:35.805 [SCORCIATOIA] Tratto diretto confermato libero verso il nodo 747: salto 1 nodi intermedi [745].
+16:29:35.806 [FRONTE] 1.93 m confermati su 4.05 m di percorso, avanzamento consentito 1.28 m -- si ferma sul bordo dei dati in (58.40, -32.62): avanzo e riguardo
+16:29:35.806 [TEMPO] scansione 0.10 s | elaborazione 0.00 | mappe 0.03 | PRM 0.99 | fronte 0.01 | decisione: move
+16:29:35.806 [OK] Tratto 824->747 confermato libero dal fronte. Eseguo movimento...
+16:29:35.807 [SLOPE-SOURCE] Arco 824->747: LIVE (long=0.008, lat=0.021)
+16:29:35.812 [SLOPE-CHECK] Arco 824->747: in uso long=0.008 lat=0.021 | interpolata long=0.034 lat=0.044 | campioni dentro griglia: lungo arco 100%, laterali 100%
+16:29:35.812 [GAIT] Terrain tier: PLAIN (gradient=0.021, roughness=0.002) -> locomotion_hint=1, swing_height=2, ground_mu_hint=0.8, vel_max=0.50 m/s, rot_max=0.60 rad/s
+16:29:35.821 [INFO] Step 1: Rotating to face target...
+16:29:37.193 Arrived at the goal (traveled 0.02m)
+16:29:37.193 [INFO] Step 2: Moving forward 0.99m...
+16:29:40.338 Arrived at the goal (traveled 1.00m)
+16:29:40.348 [TILT] Arco 824->747: picco roll=0.5 deg, pitch=0.3 deg (23 campioni) | stimato long=0.008 (~0.5 deg), lat=0.021 (~1.2 deg) | tier=PLAIN, 4.5s
+16:29:40.348 [INFO] Spostamento completato con successo su (57.46, -32.70)
+16:29:40.366 [GRAPH_CACHE] Using cached graph
+16:29:40.366 
+16:29:40.366 [WAYPOINT CREATION] Creating new MANUAL waypoint:
+16:29:40.366   Name: wp_3 (manual waypoint format)
+16:29:40.366   Number: 3
+16:29:40.366   Position: (57.484, -32.701, -0.840)
+16:29:40.366   Orientation (yaw): -10.0°
+16:29:40.366   Cell: (0, 1)
+16:29:41.496 [WAYPOINT CREATION] ✓ Successfully created waypoint:
+16:29:41.496   Name: wp_3
+16:29:41.496   ID: jet-seal-ZQ3v+MUqyik.MUFzaKJnDw==
+16:29:41.496   Pose saved for future realignment
+16:29:41.496   Cell saved: (0, 1)
+16:29:41.496   Status: 1
+16:29:41.496 
+16:29:41.496 [GRAPH_CACHE] Cache invalidated
+16:29:41.523 [GRAPH_CACHE] Downloading fresh graph from robot...
+16:29:41.530 
+16:29:41.530 [LOCALIZATION STATE] ✓ Robot is LOCALIZED
+16:29:41.531   Waypoint ID: jet-seal-ZQ3v+MUqyik.MUFzaKJnDw==
+16:29:41.531   Waypoint Name: wp_3
+16:29:41.531   Position relative to waypoint: (0.000, 0.000, 0.000)
+16:29:41.531 [BRICIOLA] Waypoint wp_3 in (57.48, -32.70), nodo PRM 747 (traccia: 3 waypoint).
+16:29:41.620 [GROUND-FILTER] scan-passo: 32 celle scartate, fino a 1.38 m sopra il suolo (suolo z=-1.357, stimato sotto il robot su 1696 celle)
+16:29:41.620 [GROUND-FILTER] scan-passo: 2569 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota -0.0003 m
+16:29:41.623 [FOOTPRINT-DIAG] scan-passo: celle sotto il corpo marcate ostacolo: 3/802 (0.4%)
+16:29:41.623                  perche': prossimita'=3  rugosita'=0  entrambi=0   (celle non valide sotto il corpo: 0)
+16:29:41.623                  dove: nucleo=0/500  corona esterna=3/302
+16:29:42.506 [NODI] 45 nodi scartati: meno di 0.30 m di spazio libero dove li vediamo (primi: [345, 346, 347, 348, 427, 428, 429, 508]).
+16:29:42.509 [REPLAN STABILE] Percorso invariato da 747 a 840 (239 nodi locali rivalutati): l'alternativa non supera la soglia di stabilita'. Proseguo sul piano corrente.
+16:29:42.513 [SCORCIATOIA] Tratto diretto confermato libero verso il nodo 751: salto 1 nodi intermedi [749].
+16:29:42.514 [FRONTE] 1.95 m confermati su 3.04 m di percorso, avanzamento consentito 1.30 m -- si ferma sul bordo dei dati in (59.43, -32.54): avanzo e riguardo
+16:29:42.516 [TEMPO] scansione 0.09 s | elaborazione 0.01 | mappe 0.04 | PRM 0.85 | fronte 0.01 | decisione: move
+16:29:42.541 [OK] Tratto 747->751 confermato libero dal fronte. Eseguo movimento...
+16:29:42.541 [SLOPE-SOURCE] Arco 747->751: LIVE (long=0.008, lat=0.017)
+16:29:42.546 [SLOPE-CHECK] Arco 747->751: in uso long=0.008 lat=0.017 | interpolata long=0.026 lat=0.034 | campioni dentro griglia: lungo arco 100%, laterali 100%
+16:29:42.546 [GAIT] Terrain tier: PLAIN (gradient=0.017, roughness=0.001) -> locomotion_hint=1, swing_height=2, ground_mu_hint=0.8, vel_max=0.50 m/s, rot_max=0.60 rad/s
+16:29:42.556 [INFO] Step 1: Rotating to face target...
+16:29:43.919 Arrived at the goal (traveled 0.01m)
+16:29:43.919 [INFO] Step 2: Moving forward 0.98m...
+16:29:47.067 Arrived at the goal (traveled 1.00m)
+16:29:47.077 [TILT] Arco 747->751: picco roll=0.7 deg, pitch=0.5 deg (23 campioni) | stimato long=0.008 (~0.5 deg), lat=0.017 (~1.0 deg) | tier=PLAIN, 4.5s
+16:29:47.077 [INFO] Spostamento completato con successo su (58.46, -32.62)
+16:29:47.093 [GRAPH_CACHE] Using cached graph
+16:29:47.093 
+16:29:47.093 [WAYPOINT CREATION] Creating new MANUAL waypoint:
+16:29:47.093   Name: wp_4 (manual waypoint format)
+16:29:47.093   Number: 4
+16:29:47.093   Position: (58.477, -32.627, -0.844)
+16:29:47.093   Orientation (yaw): 4.4°
+16:29:47.093   Cell: (0, 1)
+16:29:48.243 [WAYPOINT CREATION] ✓ Successfully created waypoint:
+16:29:48.243   Name: wp_4
+16:29:48.243   ID: pseudo-ibis-gd8b4vQ6nqWtBDc.wFvSjA==
+16:29:48.243   Pose saved for future realignment
+16:29:48.243   Cell saved: (0, 1)
+16:29:48.243   Status: 1
+16:29:48.243 
+16:29:48.244 [GRAPH_CACHE] Cache invalidated
+16:29:48.257 [GRAPH_CACHE] Downloading fresh graph from robot...
+16:29:48.270 
+16:29:48.270 [LOCALIZATION STATE] ✓ Robot is LOCALIZED
+16:29:48.270   Waypoint ID: pseudo-ibis-gd8b4vQ6nqWtBDc.wFvSjA==
+16:29:48.270   Waypoint Name: wp_4
+16:29:48.270   Position relative to waypoint: (0.000, 0.000, 0.000)
+16:29:48.270 [BRICIOLA] Waypoint wp_4 in (58.48, -32.63), nodo PRM 751 (traccia: 4 waypoint).
+16:29:48.333 [GROUND-FILTER] scan-passo: 7 celle scartate, fino a 1.38 m sopra il suolo (suolo z=-1.361, stimato sotto il robot su 1696 celle)
+16:29:48.333 [GROUND-FILTER] scan-passo: 2478 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota -0.0005 m
+16:29:48.334 [FOOTPRINT-DIAG] scan-passo: celle sotto il corpo marcate ostacolo: 43/800 (5.4%)
+16:29:48.334                  perche': prossimita'=43  rugosita'=0  entrambi=0   (celle non valide sotto il corpo: 0)
+16:29:48.334                  dove: nucleo=0/502  corona esterna=43/298
+16:29:49.064 [NODI] 28 nodi scartati: meno di 0.30 m di spazio libero dove li vediamo (primi: [350, 351, 352, 430, 431, 432, 433, 434]).
+16:29:49.065 [REPLAN STABILE] Percorso invariato da 751 a 840 (239 nodi locali rivalutati): l'alternativa non supera la soglia di stabilita'. Proseguo sul piano corrente.
+16:29:49.068 [SCORCIATOIA] Tratto diretto confermato libero verso il nodo 755: salto 1 nodi intermedi [753].
+16:29:49.069 [FRONTE] 2.01 m confermati su 2.04 m di percorso, avanzamento consentito 1.36 m -- si ferma sul bordo dei dati in (60.41, -32.23): avanzo e riguardo
+16:29:49.070 [TEMPO] scansione 0.06 s | elaborazione 0.00 | mappe 0.03 | PRM 0.70 | fronte 0.00 | decisione: move
+16:29:49.104 [OK] Tratto 751->755 confermato libero dal fronte. Eseguo movimento...
+16:29:49.105 [SLOPE-SOURCE] Arco 751->755: LIVE (long=0.009, lat=0.015)
+16:29:49.109 [SLOPE-CHECK] Arco 751->755: in uso long=0.009 lat=0.015 | interpolata long=0.019 lat=0.036 | campioni dentro griglia: lungo arco 100%, laterali 100%
+16:29:49.110 [GAIT] Terrain tier: PLAIN (gradient=0.015, roughness=0.001) -> locomotion_hint=1, swing_height=2, ground_mu_hint=0.8, vel_max=0.50 m/s, rot_max=0.60 rad/s
+16:29:49.120 [INFO] Step 1: Rotating to face target...
+16:29:49.151 Arrived at the goal (traveled 0.00m)
+16:29:49.151 [INFO] Step 2: Moving forward 0.98m...
+16:29:52.270 Arrived at the goal (traveled 0.98m)
+16:29:52.284 [TILT] Arco 751->755: picco roll=0.7 deg, pitch=0.5 deg (16 campioni) | stimato long=0.009 (~0.5 deg), lat=0.015 (~0.8 deg) | tier=PLAIN, 3.2s
+16:29:52.284 [INFO] Spostamento completato con successo su (59.46, -32.54)
+16:29:52.304 [GRAPH_CACHE] Using cached graph
+16:29:52.304 
+16:29:52.304 [WAYPOINT CREATION] Creating new MANUAL waypoint:
+16:29:52.304   Name: wp_5 (manual waypoint format)
+16:29:52.304   Number: 5
+16:29:52.304   Position: (59.459, -32.566, -0.847)
+16:29:52.304   Orientation (yaw): 4.3°
+16:29:52.304   Cell: (0, 1)
+16:29:53.339 [WAYPOINT CREATION] ✓ Successfully created waypoint:
+16:29:53.339   Name: wp_5
+16:29:53.339   ID: upbeat-drill-vgAvHHdHjOfVL0tTo0iPfw==
+16:29:53.339   Pose saved for future realignment
+16:29:53.339   Cell saved: (0, 1)
+16:29:53.339   Status: 1
+16:29:53.339 
+16:29:53.339 [GRAPH_CACHE] Cache invalidated
+16:29:53.374 [GRAPH_CACHE] Downloading fresh graph from robot...
+16:29:53.386 
+16:29:53.386 [LOCALIZATION STATE] ✓ Robot is LOCALIZED
+16:29:53.386   Waypoint ID: upbeat-drill-vgAvHHdHjOfVL0tTo0iPfw==
+16:29:53.386   Waypoint Name: wp_5
+16:29:53.386   Position relative to waypoint: (0.000, 0.000, 0.000)
+16:29:53.386 [BRICIOLA] Waypoint wp_5 in (59.46, -32.57), nodo PRM 755 (traccia: 5 waypoint).
+16:29:53.447 [GROUND-FILTER] scan-passo: 128 celle scartate, fino a 1.39 m sopra il suolo (suolo z=-1.363, stimato sotto il robot su 1696 celle)
+16:29:53.448 [GROUND-FILTER] scan-passo: 2121 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota -0.0005 m
+16:29:53.449 [FOOTPRINT-DIAG] scan-passo: celle sotto il corpo marcate ostacolo: 20/799 (2.5%)
+16:29:53.449                  perche': prossimita'=20  rugosita'=0  entrambi=0   (celle non valide sotto il corpo: 0)
+16:29:53.449                  dove: nucleo=0/499  corona esterna=20/300
+16:29:54.155 [NODI] 45 nodi scartati: meno di 0.30 m di spazio libero dove li vediamo (primi: [270, 272, 273, 274, 275, 276, 353, 354]).
+16:29:54.162 [REPLAN FALLITO] Nessun percorso esistente da 755 a 840 nel grafo aggiornato. Mantengo il percorso precedente: il fronte sicuro decide comunque fin dove si puo' avanzare.
+16:29:54.164 [FRONTE] 0.91 m confermati su 1.06 m di percorso, avanzamento consentito 0.26 m -- ostacolo a 0.30 m dalla linea centrale in (60.31, -32.29) (minimo 0.30 m)
+16:29:54.164 [TEMPO] scansione 0.06 s | elaborazione 0.00 | mappe 0.03 | PRM 0.68 | fronte 0.00 | decisione: wait
+16:29:54.164 [TARGET] L'obiettivo (60.43, -32.21) ha obstacle_distance 0.15 m, sotto i 0.30 m che il fronte pretende: non e' raggiungibile da nessuna direzione. Ne cerco un altro nella cella (1/3).
+16:29:54.169 [TARGET] Cella (0,1): centro geometrico non utilizzabile, ripiego sul punto libero piu' vicino al centro (60.20, -32.48), a 0.35 m da esso  [liberi=84 ignoti=214 occupati=96]
+16:29:54.170 [NODO] obiettivo riscelto cella (0,1): agganciato al nodo 758 in (60.20, -32.48), a 0.00 m da (60.20, -32.48) -- nessun nodo nuovo
+16:29:54.171 [REPLAN] Verso il nuovo obiettivo (60.20, -32.48): 2 waypoint.
+16:29:54.233 [GROUND-FILTER] scan-passo: 126 celle scartate, fino a 1.39 m sopra il suolo (suolo z=-1.364, stimato sotto il robot su 1696 celle)
+16:29:54.233 [GROUND-FILTER] scan-passo: 2120 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota -0.0005 m
+16:29:54.235 [FOOTPRINT-DIAG] scan-passo: celle sotto il corpo marcate ostacolo: 20/799 (2.5%)
+16:29:54.235                  perche': prossimita'=20  rugosita'=0  entrambi=0   (celle non valide sotto il corpo: 0)
+16:29:54.235                  dove: nucleo=0/500  corona esterna=20/299
+16:29:54.596 [NODI] 2 nodi scartati: meno di 0.30 m di spazio libero dove li vediamo (primi: [672, 834]).
+16:29:54.597 [REPLAN STABILE] Percorso invariato da 755 a 758 (240 nodi locali rivalutati): l'alternativa non supera la soglia di stabilita'. Proseguo sul piano corrente.
+16:29:54.598 [SCORCIATOIA] Tratto diretto confermato libero verso il nodo 758: salto 1 nodi intermedi [918].
+16:29:54.600 [FRONTE] 1.30 m confermati su 0.75 m di percorso, avanzamento consentito 0.75 m -- percorso libero fino all'obiettivo
+16:29:54.600 [TEMPO] scansione 0.06 s | elaborazione 0.00 | mappe 0.03 | PRM 0.33 | fronte 0.00 | decisione: move
+16:29:54.600 [OK] Tratto 755->758 confermato libero dal fronte. Eseguo movimento...
+16:29:54.601 [SLOPE-SOURCE] Arco 755->758: LIVE (long=0.002, lat=0.013)
+16:29:54.604 [SLOPE-CHECK] Arco 755->758: in uso long=0.002 lat=0.013 | interpolata long=0.016 lat=0.032 | campioni dentro griglia: lungo arco 100%, laterali 100%
+16:29:54.604 [GAIT] Terrain tier: PLAIN (gradient=0.013, roughness=0.001) -> locomotion_hint=1, swing_height=2, ground_mu_hint=0.8, vel_max=0.50 m/s, rot_max=0.60 rad/s
+16:29:54.619 [INFO] Step 1: Rotating to face target...
+16:29:54.651 Arrived at the goal (traveled 0.00m)
+16:29:54.651 [INFO] Step 2: Moving forward 0.75m...
+16:29:57.378 Arrived at the goal (traveled 0.79m)
+16:29:57.388 [TILT] Arco 755->758: picco roll=0.6 deg, pitch=0.2 deg (15 campioni) | stimato long=0.002 (~0.1 deg), lat=0.013 (~0.7 deg) | tier=PLAIN, 2.8s
+16:29:57.388 [INFO] Spostamento completato con successo su (60.20, -32.48)
+16:29:57.410 [GRAPH_CACHE] Using cached graph
+16:29:57.410 
+16:29:57.410 [WAYPOINT CREATION] Creating new MANUAL waypoint:
+16:29:57.410   Name: wp_6 (manual waypoint format)
+16:29:57.410   Number: 6
+16:29:57.410   Position: (60.244, -32.494, -0.850)
+16:29:57.410   Orientation (yaw): 4.3°
+16:29:57.410   Cell: (0, 1)
+16:29:58.333 [WAYPOINT CREATION] ✓ Successfully created waypoint:
+16:29:58.334   Name: wp_6
+16:29:58.334   ID: pimply-pike-XFWne29sR2gzFZxaWXuxPg==
+16:29:58.334   Pose saved for future realignment
+16:29:58.334   Cell saved: (0, 1)
+16:29:58.334   Status: 1
+16:29:58.334 
+16:29:58.334 [GRAPH_CACHE] Cache invalidated
+16:29:58.347 [GRAPH_CACHE] Downloading fresh graph from robot...
+16:29:58.368 
+16:29:58.368 [LOCALIZATION STATE] ✓ Robot is LOCALIZED
+16:29:58.368   Waypoint ID: pimply-pike-XFWne29sR2gzFZxaWXuxPg==
+16:29:58.368   Waypoint Name: wp_6
+16:29:58.368   Position relative to waypoint: (0.000, 0.000, 0.000)
+16:29:58.368 [BRICIOLA] Waypoint wp_6 in (60.24, -32.49), nodo PRM 758 (traccia: 6 waypoint).
+16:29:58.387 [CHECK] Point (60.25,-32.49) IS inside cell (0,1)
+16:29:58.396 [MAP] Cell (0, 1) marked as visited (robot center inside)
+16:29:58.407 [GRAPH_CACHE] Using cached graph
+16:29:58.407 
+16:29:58.407 [WAYPOINT CREATION] Creating new MANUAL waypoint:
+16:29:58.407   Name: wp_7 (manual waypoint format)
+16:29:58.407   Number: 7
+16:29:58.407   Position: (60.247, -32.492, -0.850)
+16:29:58.407   Orientation (yaw): 4.3°
+16:29:58.407   Cell: (0, 1)
+16:29:58.467 [WAYPOINT CREATION] ✓ Successfully created waypoint:
+16:29:58.467   Name: wp_7
+16:29:58.467   ID: sold-puppy-wdNi2OblIDHfGtV.sfMFiw==
+16:29:58.467   Pose saved for future realignment
+16:29:58.467   Cell saved: (0, 1)
+16:29:58.467   Status: 1
+16:29:58.467 
+16:29:58.467 [GRAPH_CACHE] Cache invalidated
+16:29:58.467 [WAYPOINT] Registered waypoint #1 at (60.247, -32.492)
+16:29:58.467 [VISITED] Cell (0,1) marked as visited (value=1)
+16:29:58.467 
+16:29:58.467 [ADJACENT] Searching for adjacent unexplored neighbors from cell (0,1)
+16:29:58.467   ✓ Neighbor south: (1,1) with rank=6
+16:29:58.467   ✓ Neighbor east: (0,2) with rank=2
+16:29:58.467 [ADJACENT] ✓ Found 2 unexplored neighbors
+16:29:58.467 [ADJACENT] Neighbor with lowest rank: (0,2) rank=2
+16:29:58.467 [(1, 0, 7), (0, 2, 2), (1, 1, 6)]
+16:29:58.481 
+16:29:58.481 [ADJACENT] Searching for adjacent unexplored neighbors from cell (0,1)
+16:29:58.481   ✓ Neighbor south: (1,1) with rank=6
+16:29:58.481   ✓ Neighbor east: (0,2) with rank=2
+16:29:58.481 [ADJACENT] ✓ Found 2 unexplored neighbors
+16:29:58.481 [ADJACENT] Neighbor with lowest rank: (0,2) rank=2
+16:29:58.482 
+16:29:58.482 [ATTEMPT] Trying to enter cell (0,2) from current position...
+16:29:58.564 [GROUND-FILTER] scan-iniziale: 139 celle scartate, fino a 1.39 m sopra il suolo (suolo z=-1.367, stimato sotto il robot su 1696 celle)
+16:29:58.564 [GROUND-FILTER] scan-iniziale: 1845 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota -0.0005 m
+16:29:58.567 [FOOTPRINT-DIAG] scan-cella: celle sotto il corpo marcate ostacolo: 41/799 (5.1%)
+16:29:58.568                  perche': prossimita'=41  rugosita'=0  entrambi=0   (celle non valide sotto il corpo: 0)
+16:29:58.568                  dove: nucleo=4/499  corona esterna=37/300
+16:29:58.614 [MAP] Mappa globale salvata correttamente in /home/andrea/spotSDK/v2/AutonomousNavigationSpot/MissionMap/Mission_08-10-2026_16-29-16/global_occupancy_map.pkl
+16:29:58.726 [MAP] Mappa globale del terreno salvata correttamente in /home/andrea/spotSDK/v2/AutonomousNavigationSpot/MissionMap/Mission_08-10-2026_16-29-16/global_terrain_map.pkl
+16:29:58.726 [MAP] Dimensione mappe globali -- occupazione: 31041 celle, terreno: 31041 celle
+16:29:58.726 [DATA SAVE] Matrici .npy salvate per cella (0,2)
+16:30:01.017 [GRAFO] 22001 archi ammessi su 25120 coppie del reticolo (3321 nodi, passo 0.2500 m)
+16:30:01.017 [TEMPO] costruzione completa del grafo: 2.29 s
+16:30:01.021 [TARGET] Cella (0,2): uso il centro geometrico (65.42, -31.83)  [liberi=0 ignoti=442 occupati=0]
+16:30:01.021 [PIANO] Percorsi ammessi solo nelle celle [(0, 0), (0, 1), (0, 2)]: 1281 nodi su 3321. Se serve passare da una cella non visitata, rinuncio a questo lato e passo a un'altra cella.
+16:30:01.023 [NODO] partenza tentativo: agganciato al nodo 758 in (60.20, -32.48), a 0.04 m da (60.25, -32.49) -- nessun nodo nuovo
+16:30:01.041 [GRAPH_CACHE] Downloading fresh graph from robot...
+16:30:01.048 
+16:30:01.048 [WAYPOINT CREATION] Creating new MANUAL waypoint:
+16:30:01.048   Name: wp_8 (manual waypoint format)
+16:30:01.048   Number: 8
+16:30:01.048   Position: (60.247, -32.490, -0.850)
+16:30:01.048   Orientation (yaw): 4.3°
+16:30:01.048   Cell: (0, 2)
+16:30:01.140 [WAYPOINT CREATION] ✓ Successfully created waypoint:
+16:30:01.141   Name: wp_8
+16:30:01.141   ID: midway-parrot-X.tM+FFK7L3tsDXJ5Lv1zw==
+16:30:01.141   Pose saved for future realignment
+16:30:01.141   Cell saved: (0, 2)
+16:30:01.141   Status: 1
+16:30:01.141 
+16:30:01.141 [GRAPH_CACHE] Cache invalidated
+16:30:01.153 [GRAPH_CACHE] Downloading fresh graph from robot...
+16:30:01.161 
+16:30:01.161 [LOCALIZATION STATE] ✓ Robot is LOCALIZED
+16:30:01.161   Waypoint ID: midway-parrot-X.tM+FFK7L3tsDXJ5Lv1zw==
+16:30:01.161   Waypoint Name: wp_8
+16:30:01.161   Position relative to waypoint: (0.000, 0.000, 0.000)
+16:30:01.161 [BRICIOLA] Waypoint wp_8 in (60.25, -32.49), nodo PRM 758 (traccia: 7 waypoint).
+16:30:01.164 [NODO] obiettivo cella (0,2): agganciato al nodo 860 in (65.42, -31.83), a 0.00 m da (65.42, -31.83) -- nessun nodo nuovo
+16:30:01.293 [GROUND-FILTER] scan-passo: 140 celle scartate, fino a 1.39 m sopra il suolo (suolo z=-1.367, stimato sotto il robot su 1696 celle)
+16:30:01.293 [GROUND-FILTER] scan-passo: 1841 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota -0.0005 m
+16:30:01.295 [FOOTPRINT-DIAG] scan-passo: celle sotto il corpo marcate ostacolo: 43/799 (5.4%)
+16:30:01.295                  perche': prossimita'=43  rugosita'=0  entrambi=0   (celle non valide sotto il corpo: 0)
+16:30:01.295                  dove: nucleo=6/500  corona esterna=37/299
+16:30:01.624 [NODI] 21 nodi scartati: meno di 0.30 m di spazio libero dove li vediamo (primi: [277, 278, 279, 358, 359, 360, 764, 765]).
+16:30:01.633 [REPLAN] Percorso aggiornato (238 nodi locali rivalutati): 11 waypoint rimanenti.
+16:30:01.655 [SCORCIATOIA] Tratto diretto confermato libero verso il nodo 681: salto 1 nodi intermedi [679].
+16:30:01.656 [FRONTE] 1.96 m confermati su 5.55 m di percorso, avanzamento consentito 1.31 m -- si ferma sul bordo dei dati in (62.19, -32.58): avanzo e riguardo
+16:30:01.656 [TEMPO] scansione 0.08 s | elaborazione 0.00 | mappe 0.03 | PRM 0.32 | fronte 0.01 | decisione: move
+16:30:01.656 [OK] Tratto 758->681 confermato libero dal fronte. Eseguo movimento...
+16:30:01.657 [SLOPE-SOURCE] Arco 758->681: LIVE (long=0.010, lat=0.012)
+16:30:01.662 [SLOPE-CHECK] Arco 758->681: in uso long=0.010 lat=0.012 | interpolata long=0.023 lat=0.034 | campioni dentro griglia: lungo arco 100%, laterali 100%
+16:30:01.662 [GAIT] Terrain tier: PLAIN (gradient=0.012, roughness=0.001) -> locomotion_hint=1, swing_height=2, ground_mu_hint=0.8, vel_max=0.50 m/s, rot_max=0.60 rad/s
+16:30:01.680 [INFO] Step 1: Rotating to face target...
+16:30:03.026 Arrived at the goal (traveled 0.02m)
+16:30:03.026 [INFO] Step 2: Moving forward 0.99m...
+16:30:06.128 Arrived at the goal (traveled 1.00m)
+16:30:06.136 [TILT] Arco 758->681: picco roll=0.6 deg, pitch=0.7 deg (23 campioni) | stimato long=0.010 (~0.6 deg), lat=0.012 (~0.7 deg) | tier=PLAIN, 4.5s
+16:30:06.136 [INFO] Spostamento completato con successo su (61.22, -32.66)
+16:30:06.156 [GRAPH_CACHE] Using cached graph
+16:30:06.156 
+16:30:06.156 [WAYPOINT CREATION] Creating new MANUAL waypoint:
+16:30:06.156   Name: wp_9 (manual waypoint format)
+16:30:06.156   Number: 9
+16:30:06.156   Position: (61.251, -32.652, -0.857)
+16:30:06.156   Orientation (yaw): -9.3°
+16:30:06.156   Cell: (0, 2)
+16:30:07.185 [WAYPOINT CREATION] ✓ Successfully created waypoint:
+16:30:07.185   Name: wp_9
+16:30:07.185   ID: ruly-alpaca-4q.WTxDGHTPAtneu14Yv1A==
+16:30:07.185   Pose saved for future realignment
+16:30:07.185   Cell saved: (0, 2)
+16:30:07.185   Status: 1
+16:30:07.185 
+16:30:07.185 [GRAPH_CACHE] Cache invalidated
+16:30:07.207 [GRAPH_CACHE] Downloading fresh graph from robot...
+16:30:07.214 
+16:30:07.214 [LOCALIZATION STATE] ✓ Robot is LOCALIZED
+16:30:07.214   Waypoint ID: ruly-alpaca-4q.WTxDGHTPAtneu14Yv1A==
+16:30:07.214   Waypoint Name: wp_9
+16:30:07.214   Position relative to waypoint: (0.000, 0.000, 0.000)
+16:30:07.214 [BRICIOLA] Waypoint wp_9 in (61.25, -32.65), nodo PRM 681 (traccia: 8 waypoint).
+16:30:07.281 [GROUND-FILTER] scan-passo: 231 celle scartate, fino a 1.40 m sopra il suolo (suolo z=-1.375, stimato sotto il robot su 1696 celle)
+16:30:07.281 [GROUND-FILTER] scan-passo: 2479 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota -0.0005 m
+16:30:07.283 [FOOTPRINT-DIAG] scan-passo: celle sotto il corpo marcate ostacolo: 13/800 (1.6%)
+16:30:07.283                  perche': prossimita'=13  rugosita'=0  entrambi=0   (celle non valide sotto il corpo: 0)
+16:30:07.283                  dove: nucleo=0/499  corona esterna=13/301
+16:30:07.982 [NODI] 35 nodi scartati: meno di 0.30 m di spazio libero dove li vediamo (primi: [280, 281, 282, 283, 361, 362, 363, 364]).
+16:30:07.988 [REPLAN STABILE] Percorso invariato da 681 a 860 (239 nodi locali rivalutati): l'alternativa non supera la soglia di stabilita'. Proseguo sul piano corrente.
+16:30:07.992 [SCORCIATOIA] Tratto diretto confermato libero verso il nodo 685: salto 1 nodi intermedi [683].
+16:30:07.993 [FRONTE] 1.91 m confermati su 4.53 m di percorso, avanzamento consentito 1.26 m -- si ferma sul bordo dei dati in (63.16, -32.51): avanzo e riguardo
+16:30:07.994 [TEMPO] scansione 0.06 s | elaborazione 0.00 | mappe 0.03 | PRM 0.68 | fronte 0.01 | decisione: move
+16:30:08.030 [OK] Tratto 681->685 confermato libero dal fronte. Eseguo movimento...
+16:30:08.031 [SLOPE-SOURCE] Arco 681->685: LIVE (long=0.005, lat=0.010)
+16:30:08.036 [SLOPE-CHECK] Arco 681->685: in uso long=0.005 lat=0.010 | interpolata long=0.019 lat=0.033 | campioni dentro griglia: lungo arco 100%, laterali 100%
+16:30:08.036 [GAIT] Terrain tier: PLAIN (gradient=0.010, roughness=0.001) -> locomotion_hint=1, swing_height=2, ground_mu_hint=0.8, vel_max=0.50 m/s, rot_max=0.60 rad/s
+16:30:08.045 [INFO] Step 1: Rotating to face target...
+16:30:09.445 Arrived at the goal (traveled 0.01m)
+16:30:09.445 [INFO] Step 2: Moving forward 0.97m...
+16:30:12.614 Arrived at the goal (traveled 1.00m)
+16:30:12.625 [TILT] Arco 681->685: picco roll=0.7 deg, pitch=0.8 deg (23 campioni) | stimato long=0.005 (~0.3 deg), lat=0.010 (~0.6 deg) | tier=PLAIN, 4.6s
+16:30:12.625 [INFO] Spostamento completato con successo su (62.22, -32.58)
+16:30:12.643 [GRAPH_CACHE] Using cached graph
+16:30:12.644 
+16:30:12.644 [WAYPOINT CREATION] Creating new MANUAL waypoint:
+16:30:12.644   Name: wp_10 (manual waypoint format)
+16:30:12.644   Number: 10
+16:30:12.644   Position: (62.242, -32.592, -0.864)
+16:30:12.644   Orientation (yaw): 3.8°
+16:30:12.644   Cell: (0, 2)
+16:30:13.742 [WAYPOINT CREATION] ✓ Successfully created waypoint:
+16:30:13.742   Name: wp_10
+16:30:13.742   ID: grabby-eagle-B9obonOl34UBS2Fg9acZ4g==
+16:30:13.742   Pose saved for future realignment
+16:30:13.742   Cell saved: (0, 2)
+16:30:13.742   Status: 1
+16:30:13.742 
+16:30:13.742 [GRAPH_CACHE] Cache invalidated
+16:30:13.775 [GRAPH_CACHE] Downloading fresh graph from robot...
+16:30:13.787 
+16:30:13.787 [LOCALIZATION STATE] ✓ Robot is LOCALIZED
+16:30:13.787   Waypoint ID: grabby-eagle-B9obonOl34UBS2Fg9acZ4g==
+16:30:13.787   Waypoint Name: wp_10
+16:30:13.787   Position relative to waypoint: (0.000, 0.000, 0.000)
+16:30:13.788 [BRICIOLA] Waypoint wp_10 in (62.24, -32.59), nodo PRM 685 (traccia: 9 waypoint).
+16:30:13.872 [GROUND-FILTER] scan-passo: 279 celle scartate, fino a 1.39 m sopra il suolo (suolo z=-1.377, stimato sotto il robot su 1696 celle)
+16:30:13.872 [GROUND-FILTER] scan-passo: 2300 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota -0.0005 m
+16:30:13.875 [FOOTPRINT-DIAG] scan-passo: celle sotto il corpo marcate ostacolo: 0/798 (0.0%)
+16:30:14.523 [NODI] 36 nodi scartati: meno di 0.30 m di spazio libero dove li vediamo (primi: [284, 285, 286, 287, 365, 366, 367, 368]).
+16:30:14.526 [REPLAN STABILE] Percorso invariato da 685 a 860 (239 nodi locali rivalutati): l'alternativa non supera la soglia di stabilita'. Proseguo sul piano corrente.
+16:30:14.530 [SCORCIATOIA] Tratto diretto confermato libero verso il nodo 689: salto 1 nodi intermedi [687].
+16:30:14.531 [FRONTE] 1.86 m confermati su 3.53 m di percorso, avanzamento consentito 1.21 m -- si ferma sul bordo dei dati in (64.09, -32.43): avanzo e riguardo
+16:30:14.531 [TEMPO] scansione 0.08 s | elaborazione 0.01 | mappe 0.04 | PRM 0.61 | fronte 0.00 | decisione: move
+16:30:14.559 [OK] Tratto 685->689 confermato libero dal fronte. Eseguo movimento...
+16:30:14.560 [SLOPE-SOURCE] Arco 685->689: LIVE (long=0.006, lat=0.017)
+16:30:14.564 [SLOPE-CHECK] Arco 685->689: in uso long=0.006 lat=0.017 | interpolata long=0.010 lat=0.036 | campioni dentro griglia: lungo arco 100%, laterali 100%
+16:30:14.564 [GAIT] Terrain tier: PLAIN (gradient=0.017, roughness=0.001) -> locomotion_hint=1, swing_height=2, ground_mu_hint=0.8, vel_max=0.50 m/s, rot_max=0.60 rad/s
+16:30:14.577 [INFO] Step 1: Rotating to face target...
+16:30:14.616 Arrived at the goal (traveled 0.00m)
+16:30:14.616 [INFO] Step 2: Moving forward 0.97m...
+16:30:17.748 Arrived at the goal (traveled 0.98m)
+16:30:17.761 [TILT] Arco 685->689: picco roll=0.7 deg, pitch=0.3 deg (17 campioni) | stimato long=0.006 (~0.4 deg), lat=0.017 (~1.0 deg) | tier=PLAIN, 3.2s
+16:30:17.761 [INFO] Spostamento completato con successo su (63.22, -32.50)
+16:30:17.785 [GRAPH_CACHE] Using cached graph
+16:30:17.785 
+16:30:17.785 [WAYPOINT CREATION] Creating new MANUAL waypoint:
+16:30:17.785   Name: wp_11 (manual waypoint format)
+16:30:17.785   Number: 11
+16:30:17.785   Position: (63.224, -32.542, -0.865)
+16:30:17.785   Orientation (yaw): 3.8°
+16:30:17.785   Cell: (0, 2)
+16:30:18.801 [WAYPOINT CREATION] ✓ Successfully created waypoint:
+16:30:18.801   Name: wp_11
+16:30:18.801   ID: saline-afghan-OF1vcS5mvrosJqN7b7w3mA==
+16:30:18.801   Pose saved for future realignment
+16:30:18.801   Cell saved: (0, 2)
+16:30:18.801   Status: 1
+16:30:18.801 
+16:30:18.801 [GRAPH_CACHE] Cache invalidated
+16:30:18.820 [GRAPH_CACHE] Downloading fresh graph from robot...
+16:30:18.828 
+16:30:18.828 [LOCALIZATION STATE] ✓ Robot is LOCALIZED
+16:30:18.828   Waypoint ID: saline-afghan-OF1vcS5mvrosJqN7b7w3mA==
+16:30:18.828   Waypoint Name: wp_11
+16:30:18.828   Position relative to waypoint: (0.000, 0.000, 0.000)
+16:30:18.828 [BRICIOLA] Waypoint wp_11 in (63.22, -32.54), nodo PRM 689 (traccia: 10 waypoint).
+16:30:18.937 [GROUND-FILTER] scan-passo: 272 celle scartate, fino a 1.40 m sopra il suolo (suolo z=-1.383, stimato sotto il robot su 1696 celle)
+16:30:18.938 [GROUND-FILTER] scan-passo: 2209 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota +0.0000 m
+16:30:18.939 [FOOTPRINT-DIAG] scan-passo: celle sotto il corpo marcate ostacolo: 0/802 (0.0%)
+16:30:19.669 [NODI] 43 nodi scartati: meno di 0.30 m di spazio libero dove li vediamo (primi: [207, 209, 288, 289, 290, 291, 369, 370]).
+16:30:19.676 [DEVIAZIONE] Percorso 689->860 lungo 10.9 m, oltre il tetto di 5.6 m: lo considero impraticabile.
+16:30:19.676 [REPLAN FALLITO] Nessun percorso esistente da 689 a 860 nel grafo aggiornato. Mantengo il percorso precedente: il fronte sicuro decide comunque fin dove si puo' avanzare.
+16:30:19.680 [FRONTE] 1.23 m confermati su 2.55 m di percorso, avanzamento consentito 0.58 m -- ostacolo a 0.30 m dalla linea centrale in (64.45, -32.41) (minimo 0.30 m)
+16:30:19.680 [TEMPO] scansione 0.11 s | elaborazione 0.00 | mappe 0.04 | PRM 0.69 | fronte 0.00 | decisione: move
+16:30:19.711 [OK] Tratto 689->691 confermato libero dal fronte. Eseguo movimento...
+16:30:19.712 [SLOPE-SOURCE] Arco 689->691: LIVE (long=0.008, lat=0.019)
+16:30:19.713 [SLOPE-CHECK] Arco 689->691: in uso long=0.008 lat=0.019 | interpolata long=0.021 lat=0.033 | campioni dentro griglia: lungo arco 100%, laterali 100%
+16:30:19.714 [GAIT] Terrain tier: PLAIN (gradient=0.019, roughness=0.001) -> locomotion_hint=1, swing_height=2, ground_mu_hint=0.8, vel_max=0.50 m/s, rot_max=0.60 rad/s
+16:30:19.727 [INFO] Step 1: Rotating to face target...
+16:30:21.069 Arrived at the goal (traveled 0.01m)
+16:30:21.069 [INFO] Step 2: Moving forward 0.49m...
+16:30:23.086 Arrived at the goal (traveled 0.54m)
+16:30:23.097 [TILT] Arco 689->691: picco roll=0.7 deg, pitch=0.3 deg (17 campioni) | stimato long=0.008 (~0.5 deg), lat=0.019 (~1.1 deg) | tier=PLAIN, 3.4s
+16:30:23.097 [INFO] Spostamento completato con successo su (63.71, -32.46)
+16:30:23.182 [GROUND-FILTER] scan-passo: 330 celle scartate, fino a 1.41 m sopra il suolo (suolo z=-1.386, stimato sotto il robot su 1696 celle)
+16:30:23.182 [GROUND-FILTER] scan-passo: 2379 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota -0.0010 m
+16:30:23.183 [FOOTPRINT-DIAG] scan-passo: celle sotto il corpo marcate ostacolo: 51/801 (6.4%)
+16:30:23.183                  perche': prossimita'=51  rugosita'=0  entrambi=0   (celle non valide sotto il corpo: 0)
+16:30:23.183                  dove: nucleo=1/500  corona esterna=50/301
+16:30:23.674 [NODI] 32 nodi scartati: meno di 0.30 m di spazio libero dove li vediamo (primi: [212, 292, 293, 373, 451, 454, 455, 535]).
+16:30:23.685 [REPLAN FALLITO] Nessun percorso esistente da 691 a 860 nel grafo aggiornato. Mantengo il percorso precedente: il fronte sicuro decide comunque fin dove si puo' avanzare.
+16:30:23.687 [FRONTE] 0.70 m confermati su 2.02 m di percorso, avanzamento consentito 0.05 m -- ostacolo a 0.30 m dalla linea centrale in (64.45, -32.41) (minimo 0.30 m)
+16:30:23.687 [TEMPO] scansione 0.08 s | elaborazione 0.00 | mappe 0.03 | PRM 0.47 | fronte 0.00 | decisione: wait
+16:30:23.687 [TARGET] L'obiettivo (65.42, -31.83) ha obstacle_distance -0.03 m, sotto i 0.30 m che il fronte pretende: non e' raggiungibile da nessuna direzione. Ne cerco un altro nella cella (1/3).
+16:30:23.692 [TARGET] Cella (0,2): centro geometrico non utilizzabile, ripiego sul punto libero piu' vicino al centro (65.15, -31.60), a 0.35 m da esso  [liberi=49 ignoti=286 occupati=101]
+16:30:23.694 [NODO] obiettivo riscelto cella (0,2): agganciato al nodo 940 in (65.15, -31.60), a 0.00 m da (65.15, -31.60) -- nessun nodo nuovo
+16:30:23.705 [TARGET] Nessun percorso nel grafo verso il nuovo obiettivo.
+16:30:23.737 [SUBITO] ostacolo in (64.45, -32.41) sul tratto 693->695: lo scarto adesso e cerco un altro percorso, senza aspettare la conferma da fermo (1/4). Direzioni utilizzabili da qui: 1/24.
+16:30:23.748 [SUBITO] Il grafo non offre alternative da qui: resto sul percorso e lascio decidere il fronte.
+16:30:23.748 [FRONTE] Non posso avanzare nemmeno di 0.40 m: riguardo da fermo (1/3 scansioni).
+16:30:24.133 [GROUND-FILTER] scan-passo: 332 celle scartate, fino a 1.41 m sopra il suolo (suolo z=-1.386, stimato sotto il robot su 1696 celle)
+16:30:24.133 [GROUND-FILTER] scan-passo: 2188 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota -0.0008 m
+16:30:24.135 [FOOTPRINT-DIAG] scan-passo: celle sotto il corpo marcate ostacolo: 71/794 (8.9%)
+16:30:24.135                  perche': prossimita'=71  rugosita'=0  entrambi=0   (celle non valide sotto il corpo: 0)
+16:30:24.135                  dove: nucleo=10/499  corona esterna=61/295
+16:30:24.446 [NODI] 5 nodi scartati: meno di 0.30 m di spazio libero dove li vediamo (primi: [771, 772, 1185, 1334, 1335]).
+16:30:24.457 [REPLAN FALLITO] Nessun percorso esistente da 691 a 940 nel grafo aggiornato. Mantengo il percorso precedente: il fronte sicuro decide comunque fin dove si puo' avanzare.
+16:30:24.458 [FRONTE] 0.69 m confermati su 2.02 m di percorso, avanzamento consentito 0.04 m -- ostacolo a 0.30 m dalla linea centrale in (64.45, -32.41) (minimo 0.30 m)
+16:30:24.458 [TEMPO] scansione 0.08 s | elaborazione 0.00 | mappe 0.04 | PRM 0.29 | fronte 0.00 | decisione: wait
+16:30:24.458 [TARGET] L'obiettivo (65.15, -31.60) ha obstacle_distance 0.15 m, sotto i 0.30 m che il fronte pretende: non e' raggiungibile da nessuna direzione. Ne cerco un altro nella cella (2/3).
+16:30:24.464 [TARGET] Cella (0,2): centro geometrico non utilizzabile, ripiego sul punto libero piu' vicino al centro (64.88, -31.37), a 0.71 m da esso  [liberi=31 ignoti=275 occupati=127]
+16:30:24.465 [NODO] obiettivo riscelto cella (0,2): agganciato al nodo 1020 in (64.88, -31.37), a 0.00 m da (64.88, -31.37) -- nessun nodo nuovo
+16:30:24.471 [DEVIAZIONE] Percorso 691->1020 lungo 11.0 m, oltre il tetto di 4.2 m: lo considero impraticabile.
+16:30:24.471 [TARGET] Nessun percorso nel grafo verso il nuovo obiettivo.
+16:30:24.501 [SUBITO] ostacolo in (64.45, -32.41) sul tratto 693->695: lo scarto adesso e cerco un altro percorso, senza aspettare la conferma da fermo (2/4). Direzioni utilizzabili da qui: 1/24.
+16:30:24.506 [DEVIAZIONE] Percorso 691->1020 lungo 11.0 m, oltre il tetto di 4.2 m: lo considero impraticabile.
+16:30:24.506 [SUBITO] Il grafo non offre alternative da qui: resto sul percorso e lascio decidere il fronte.
+16:30:24.506 [FRONTE] Non posso avanzare nemmeno di 0.40 m: riguardo da fermo (2/3 scansioni).
+16:30:24.877 [GROUND-FILTER] scan-passo: 301 celle scartate, fino a 1.40 m sopra il suolo (suolo z=-1.385, stimato sotto il robot su 1696 celle)
+16:30:24.877 [GROUND-FILTER] scan-passo: 2186 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota -0.0003 m
+16:30:24.879 [FOOTPRINT-DIAG] scan-passo: celle sotto il corpo marcate ostacolo: 68/796 (8.5%)
+16:30:24.879                  perche': prossimita'=68  rugosita'=0  entrambi=0   (celle non valide sotto il corpo: 0)
+16:30:24.879                  dove: nucleo=8/499  corona esterna=60/297
+16:30:25.181 [NODI] 2 nodi scartati: meno di 0.30 m di spazio libero dove li vediamo (primi: [771, 772]).
+16:30:25.187 [DEVIAZIONE] Percorso 691->1020 lungo 11.0 m, oltre il tetto di 4.2 m: lo considero impraticabile.
+16:30:25.187 [REPLAN FALLITO] Nessun percorso esistente da 691 a 1020 nel grafo aggiornato. Mantengo il percorso precedente: il fronte sicuro decide comunque fin dove si puo' avanzare.
+16:30:25.188 [FRONTE] 0.69 m confermati su 2.02 m di percorso, avanzamento consentito 0.04 m -- ostacolo a 0.30 m dalla linea centrale in (64.45, -32.41) (minimo 0.30 m)
+16:30:25.188 [TEMPO] scansione 0.07 s | elaborazione 0.00 | mappe 0.03 | PRM 0.28 | fronte 0.00 | decisione: blocked
+16:30:25.188 [BLOCCO] Confermato da vicino: 3 scansioni consecutive senza poter avanzare. Motivo: ostacolo in (64.45, -32.41), sul tratto 693->695.
+16:30:25.203 [DATA SAVE] Dati del blocco salvati in iteration_1_cell_0_2_BLOCKED_1.npz
+16:30:25.228 [BLOCCO] Direzioni utilizzabili da qui: 1/24 (-165 gradi: 1.36 m (NON ruotabile); -150 gradi: 1.24 m (NON ruotabile); -180 gradi: 0.91 m (NON ruotabile); -135 gradi: 0.60 m (NON ruotabile)).
+16:30:25.234 [DEVIAZIONE] Percorso 691->1020 lungo 11.0 m, oltre il tetto di 4.2 m: lo considero impraticabile.
+16:30:25.234 [BLOCCO] Nessuna alternativa dal punto in cui sono. Mi stacco arretrando e rimando la cella.
+16:30:25.253 [DEVIAZIONE] Percorso 689->1020 lungo 10.5 m, oltre il tetto di 5.0 m: lo considero impraticabile.
+16:30:25.259 [DEVIAZIONE] Percorso 685->1020 lungo 9.5 m, oltre il tetto di 6.9 m: lo considero impraticabile.
+16:30:25.278 [GRAPH_CACHE] Downloading fresh graph from robot...
+16:30:25.318 [GRAPH_CACHE] Cache invalidated
+16:30:25.318 [GRAPHNAV] prima del ritorno: 3 scorciatoie dalla mappa globale (waypoint a meno di 2.0 m, linea vista libera) + 0 da Spot (chiusure d'anello con controllo di collisione).
+16:30:25.332 Successfully stopped recording a map.
+16:30:25.370 [GRAPH_CACHE] Cache invalidated
+16:30:25.370 [GRAPHNAV] ritorno al waypoint wp_11 in (63.22, -32.54): avvio (massimo 240 s, 0.5 m/s).
+16:30:28.533 [GRAPHNAV] ritorno al waypoint wp_11 in (63.22, -32.54): arrivato in 3 s.
+16:30:28.533 [GRAPH_CACHE] Downloading fresh graph from robot...
+16:30:28.658 [GRAPH_CACHE] Cache invalidated
+16:30:28.658 Successfully started recording a map.
+16:30:28.669 [NODO] sosta (ritorno GraphNav a wp_11): agganciato al nodo 689 in (63.22, -32.50), a 0.06 m da (63.25, -32.55) -- nessun nodo nuovo
+16:30:28.680 [DEVIAZIONE] Percorso 689->1020 lungo 10.5 m, oltre il tetto di 5.0 m: lo considero impraticabile.
+16:30:28.680 [RITORNO] dal nodo 691: tornato a wp_11 (1/3) ma da qui il grafo non offre percorsi verso l'obiettivo.
+16:30:28.699 [GRAPH_CACHE] Downloading fresh graph from robot...
+16:30:28.719 Cleaning up recording...
+16:30:29.742 Successfully stopped recording a map.
+16:30:29.769 [GRAPH_CACHE] Cache invalidated
+16:30:29.769 [GRAPHNAV] ritorno al waypoint wp_10 in (62.24, -32.59): avvio (massimo 240 s, 0.5 m/s).
+16:30:33.436 [GRAPHNAV] ritorno al waypoint wp_10 in (62.24, -32.59): arrivato in 4 s.
+16:30:33.436 [GRAPH_CACHE] Downloading fresh graph from robot...
+16:30:33.606 [GRAPH_CACHE] Cache invalidated
+16:30:33.606 Successfully started recording a map.
+16:30:33.615 [NODO] sosta (ritorno GraphNav a wp_10): agganciato al nodo 685 in (62.22, -32.58), a 0.04 m da (62.26, -32.60) -- nessun nodo nuovo
+16:30:33.620 [DEVIAZIONE] Percorso 685->1020 lungo 9.5 m, oltre il tetto di 6.9 m: lo considero impraticabile.
+16:30:33.620 [RITORNO] dal nodo 691: tornato a wp_10 (2/3) ma da qui il grafo non offre percorsi verso l'obiettivo.
+16:30:33.640 [GRAPH_CACHE] Downloading fresh graph from robot...
+16:30:33.657 Cleaning up recording...
+16:30:34.689 Successfully stopped recording a map.
+16:30:34.719 [GRAPH_CACHE] Cache invalidated
+16:30:34.719 [GRAPHNAV] ritorno al waypoint wp_9 in (61.25, -32.65): avvio (massimo 240 s, 0.5 m/s).
+16:30:46.251 [GRAPHNAV] ritorno al waypoint wp_9 in (61.25, -32.65): arrivato in 12 s.
+16:30:46.251 [GRAPH_CACHE] Downloading fresh graph from robot...
+16:30:46.445 [GRAPH_CACHE] Cache invalidated
+16:30:46.445 Successfully started recording a map.
+16:30:46.457 [NODO] sosta (ritorno GraphNav a wp_9): agganciato al nodo 681 in (61.22, -32.66), a 0.05 m da (61.27, -32.68) -- nessun nodo nuovo
+16:30:46.469 [RITORNO] dal nodo 691: tornato a wp_9 (3/3) e da qui c'e' un percorso con 16 tratti. Riprendo.
+16:30:46.575 [GROUND-FILTER] scan-passo: 202 celle scartate, fino a 1.41 m sopra il suolo (suolo z=-1.397, stimato sotto il robot su 1696 celle)
+16:30:46.575 [GROUND-FILTER] scan-passo: 2622 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota -0.0003 m
+16:30:46.578 [FOOTPRINT-DIAG] scan-passo: celle sotto il corpo marcate ostacolo: 9/801 (1.1%)
+16:30:46.578                  perche': prossimita'=9  rugosita'=0  entrambi=0   (celle non valide sotto il corpo: 0)
+16:30:46.578                  dove: nucleo=0/502  corona esterna=9/299
+16:30:46.924 [NODI] 3 nodi scartati: meno di 0.30 m di spazio libero dove li vediamo (primi: [760, 761, 762]).
+16:30:46.930 [REPLAN] Percorso aggiornato (237 nodi locali rivalutati): 16 waypoint rimanenti.
+16:30:46.989 [FRONTE] 2.93 m confermati su 8.76 m di percorso, avanzamento consentito 2.28 m -- si ferma sul bordo dei dati in (60.01, -30.87): avanzo e riguardo
+16:30:46.991 [TEMPO] scansione 0.10 s | elaborazione 0.01 | mappe 0.03 | PRM 0.37 | fronte 0.01 | decisione: move
+16:30:47.018 [OK] Tratto 681->679 confermato libero dal fronte. Eseguo movimento...
+16:30:47.019 [SLOPE-SOURCE] Arco 681->679: LIVE (long=0.005, lat=0.006)
+16:30:47.021 [SLOPE-CHECK] Arco 681->679: in uso long=0.005 lat=0.006 | interpolata long=0.017 lat=0.017 | campioni dentro griglia: lungo arco 100%, laterali 100%
+16:30:47.021 [GAIT] Terrain tier: PLAIN (gradient=0.006, roughness=0.001) -> locomotion_hint=1, swing_height=2, ground_mu_hint=0.8, vel_max=0.50 m/s, rot_max=0.60 rad/s
+16:30:47.038 [INFO] Step 1: Rotating to face target...
+16:30:52.354 [STOP] Movimento interrotto: richiesta del chiamante dopo 0.03m
+16:30:52.354 [FAIL] Rotation step failed -- aborting before the forward move even started.
+16:30:52.363 [TILT] Arco 681->679: picco roll=0.5 deg, pitch=0.5 deg (27 campioni) | stimato long=0.005 (~0.3 deg), lat=0.006 (~0.4 deg) | tier=PLAIN, 5.3s
+16:30:52.363 [STOP] Movimento verso (60.72, -32.69) interrotto dopo 0.00m: il fronte si e' accorciato (ostacolo in (60.34, -32.37)): raggiungibili 0.37 m su 0.52 m mancanti.
+16:30:52.445 [GROUND-FILTER] scan-passo: 282 celle scartate, fino a 1.41 m sopra il suolo (suolo z=-1.397, stimato sotto il robot su 1696 celle)
+16:30:52.446 [GROUND-FILTER] scan-passo: 2472 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota -0.0008 m
+16:30:52.447 [FOOTPRINT-DIAG] scan-passo: celle sotto il corpo marcate ostacolo: 6/800 (0.8%)
+16:30:52.447                  perche': prossimita'=6  rugosita'=0  entrambi=0   (celle non valide sotto il corpo: 0)
+16:30:52.447                  dove: nucleo=0/501  corona esterna=6/299
+16:30:52.857 [NODI] 4 nodi scartati: meno di 0.30 m di spazio libero dove li vediamo (primi: [762, 763, 839, 1249]).
+16:30:52.862 [DEVIAZIONE] Percorso 681->1020 lungo 8.8 m, oltre il tetto di 8.8 m: lo considero impraticabile.
+16:30:52.862 [REPLAN FALLITO] Nessun percorso esistente da 681 a 1020 nel grafo aggiornato. Mantengo il percorso precedente: il fronte sicuro decide comunque fin dove si puo' avanzare.
+16:30:52.865 [FRONTE] 1.05 m confermati su 8.76 m di percorso, avanzamento consentito 0.40 m -- ostacolo a 0.30 m dalla linea centrale in (60.34, -32.37) (minimo 0.30 m)
+16:30:52.865 [TEMPO] scansione 0.08 s | elaborazione 0.00 | mappe 0.03 | PRM 0.38 | fronte 0.00 | decisione: move
+16:30:52.866 [PASSO PARZIALE] Verso il nodo 679: avanzo di 0.40 m su 0.55 fino a (60.87, -32.68), poi riguardo con una scansione fresca.
+16:30:52.867 [SLOPE-SOURCE] Arco 681->679: LIVE (long=0.008, lat=0.006)
+16:30:52.868 [SLOPE-CHECK] Arco 681->679: in uso long=0.008 lat=0.006 | interpolata long=0.017 lat=0.016 | campioni dentro griglia: lungo arco 100%, laterali 100%
+16:30:52.869 [GAIT] Terrain tier: PLAIN (gradient=0.008, roughness=0.001) -> locomotion_hint=1, swing_height=2, ground_mu_hint=0.8, vel_max=0.50 m/s, rot_max=0.60 rad/s
+16:30:52.880 [INFO] Step 1: Rotating to face target...
+16:30:53.807 Arrived at the goal (traveled 0.04m)
+16:30:53.807 [INFO] Step 2: Moving forward 0.40m...
+16:30:55.825 Arrived at the goal (traveled 0.44m)
+16:30:55.834 [TILT] Arco 681->679: picco roll=0.4 deg, pitch=0.2 deg (16 campioni) | stimato long=0.008 (~0.4 deg), lat=0.006 (~0.4 deg) | tier=PLAIN, 3.0s
+16:30:55.834 [INFO] Spostamento completato con successo su (60.87, -32.68)
+16:30:55.844 [NODO] sosta (passo parziale): agganciato al nodo 679 in (60.72, -32.69), a 0.06 m da (60.79, -32.68) -- nessun nodo nuovo
+16:30:55.913 [GROUND-FILTER] scan-passo: 158 celle scartate, fino a 1.39 m sopra il suolo (suolo z=-1.390, stimato sotto il robot su 1696 celle)
+16:30:55.913 [GROUND-FILTER] scan-passo: 2645 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota -0.0003 m
+16:30:55.914 [FOOTPRINT-DIAG] scan-passo: celle sotto il corpo marcate ostacolo: 0/801 (0.0%)
+16:30:56.257 [NODI] 2 nodi scartati: meno di 0.30 m di spazio libero dove li vediamo (primi: [848, 929]).
+16:30:56.262 [REPLAN] Percorso aggiornato (238 nodi locali rivalutati): 16 waypoint rimanenti.
+16:30:56.284 [FRONTE] 2.44 m confermati su 8.35 m di percorso, avanzamento consentito 1.79 m -- si ferma sul bordo dei dati in (59.94, -30.76): avanzo e riguardo
+16:30:56.284 [TEMPO] scansione 0.06 s | elaborazione 0.00 | mappe 0.03 | PRM 0.34 | fronte 0.00 | decisione: move
+16:30:56.310 [OK] Tratto 679->758 confermato libero dal fronte. Eseguo movimento...
+16:30:56.311 [SLOPE-SOURCE] Arco 679->758: LIVE (long=0.022, lat=0.021)
+16:30:56.314 [SLOPE-CHECK] Arco 679->758: in uso long=0.022 lat=0.021 | interpolata long=0.042 lat=0.018 | campioni dentro griglia: lungo arco 100%, laterali 100%
+16:30:56.314 [GAIT] Terrain tier: PLAIN (gradient=0.022, roughness=0.003) -> locomotion_hint=1, swing_height=2, ground_mu_hint=0.8, vel_max=0.50 m/s, rot_max=0.60 rad/s
+16:30:56.324 [INFO] Step 1: Rotating to face target...
+16:30:58.365 Arrived at the goal (traveled 0.03m)
+16:30:58.365 [INFO] Step 2: Moving forward 0.61m...
+16:31:01.128 Arrived at the goal (traveled 0.66m)
+16:31:01.138 [TILT] Arco 679->758: picco roll=0.6 deg, pitch=0.2 deg (24 campioni) | stimato long=0.022 (~1.3 deg), lat=0.021 (~1.2 deg) | tier=PLAIN, 4.8s
+16:31:01.138 [INFO] Spostamento completato con successo su (60.20, -32.48)
+16:31:01.180 [GRAPH_CACHE] Downloading fresh graph from robot...
+16:31:01.197 
+16:31:01.197 [WAYPOINT CREATION] Creating new MANUAL waypoint:
+16:31:01.197   Name: wp_12 (manual waypoint format)
+16:31:01.197   Number: 12
+16:31:01.197   Position: (60.139, -32.445, -0.871)
+16:31:01.197   Orientation (yaw): 161.4°
+16:31:01.197   Cell: (0, 2)
+16:31:02.296 [WAYPOINT CREATION] ✓ Successfully created waypoint:
+16:31:02.300   Name: wp_12
+16:31:02.300   ID: olive-kudu-cuPrX+B5BwIoSwqD26PtRg==
+16:31:02.300   Pose saved for future realignment
+16:31:02.300   Cell saved: (0, 2)
+16:31:02.300   Status: 1
+16:31:02.300 
+16:31:02.301 [GRAPH_CACHE] Cache invalidated
+16:31:02.322 [GRAPH_CACHE] Downloading fresh graph from robot...
+16:31:02.330 
+16:31:02.330 [LOCALIZATION STATE] ✓ Robot is LOCALIZED
+16:31:02.330   Waypoint ID: olive-kudu-cuPrX+B5BwIoSwqD26PtRg==
+16:31:02.330   Waypoint Name: wp_12
+16:31:02.331   Position relative to waypoint: (0.000, 0.000, 0.000)
+16:31:02.331 [BRICIOLA] Waypoint wp_12 in (60.14, -32.45), nodo PRM 758 (traccia: 9 waypoint).
+16:31:02.393 [GROUND-FILTER] scan-passo: 136 celle scartate, fino a 1.37 m sopra il suolo (suolo z=-1.391, stimato sotto il robot su 1696 celle)
+16:31:02.393 [GROUND-FILTER] scan-passo: 1569 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota +0.0000 m
+16:31:02.395 [FOOTPRINT-DIAG] scan-passo: celle sotto il corpo marcate ostacolo: 4/805 (0.5%)
+16:31:02.395                  perche': prossimita'=4  rugosita'=0  entrambi=0   (celle non valide sotto il corpo: 0)
+16:31:02.395                  dove: nucleo=0/504  corona esterna=4/301
+16:31:02.732 [NODI] 3 nodi scartati: meno di 0.30 m di spazio libero dove li vediamo (primi: [760, 1330, 1331]).
+16:31:02.738 [REPLAN STABILE] Percorso invariato da 758 a 1020 (235 nodi locali rivalutati): l'alternativa non supera la soglia di stabilita'. Proseguo sul piano corrente.
+16:31:02.740 [FRONTE] 2.02 m confermati su 7.67 m di percorso, avanzamento consentito 1.37 m -- si ferma sul bordo dei dati in (60.04, -30.52): avanzo e riguardo
+16:31:02.741 [TEMPO] scansione 0.06 s | elaborazione 0.00 | mappe 0.03 | PRM 0.31 | fronte 0.00 | decisione: move
+16:31:02.768 [OK] Tratto 758->919 confermato libero dal fronte. Eseguo movimento...
+16:31:02.769 [SLOPE-SOURCE] Arco 758->919: LIVE (long=0.008, lat=0.004)
+16:31:02.771 [SLOPE-CHECK] Arco 758->919: in uso long=0.008 lat=0.004 | interpolata long=0.018 lat=0.016 | campioni dentro griglia: lungo arco 100%, laterali 100%
+16:31:02.771 [GAIT] Terrain tier: PLAIN (gradient=0.008, roughness=0.001) -> locomotion_hint=1, swing_height=2, ground_mu_hint=0.8, vel_max=0.50 m/s, rot_max=0.60 rad/s
+16:31:02.782 [INFO] Step 1: Rotating to face target...
+16:31:05.449 Arrived at the goal (traveled 0.03m)
+16:31:05.449 [INFO] Step 2: Moving forward 0.49m...
+16:31:07.490 Arrived at the goal (traveled 0.53m)
+16:31:07.499 [TILT] Arco 758->919: picco roll=0.8 deg, pitch=0.8 deg (24 campioni) | stimato long=0.008 (~0.5 deg), lat=0.004 (~0.2 deg) | tier=PLAIN, 4.7s
+16:31:07.499 [INFO] Spostamento completato con successo su (59.92, -32.00)
+16:31:07.569 [GROUND-FILTER] scan-passo: 195 celle scartate, fino a 1.40 m sopra il suolo (suolo z=-1.395, stimato sotto il robot su 1696 celle)
+16:31:07.569 [GROUND-FILTER] scan-passo: 129 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota -0.0008 m
+16:31:07.570 [FOOTPRINT-DIAG] scan-passo: celle sotto il corpo marcate ostacolo: 53/801 (6.6%)
+16:31:07.570                  perche': prossimita'=53  rugosita'=0  entrambi=0   (celle non valide sotto il corpo: 0)
+16:31:07.570                  dove: nucleo=13/503  corona esterna=40/298
+16:31:08.033 [NODI] 26 nodi scartati: meno di 0.30 m di spazio libero dove li vediamo (primi: [1407, 1408, 1409, 1410, 1411, 1412, 1413, 1479]).
+16:31:08.038 [REPLAN] Percorso aggiornato (237 nodi locali rivalutati): 15 waypoint rimanenti.
+16:31:08.058 [SCORCIATOIA] Tratto diretto confermato libero verso il nodo 1243: salto 1 nodi intermedi [1081].
+16:31:08.060 [FRONTE] 1.73 m confermati su 7.73 m di percorso, avanzamento consentito 1.08 m -- ostacolo a 0.28 m dalla linea centrale in (59.91, -30.24) (minimo 0.30 m)
+16:31:08.069 [TEMPO] scansione 0.06 s | elaborazione 0.00 | mappe 0.03 | PRM 0.45 | fronte 0.02 | decisione: move
+16:31:08.069 [OK] Tratto 919->1243 confermato libero dal fronte. Eseguo movimento...
+16:31:08.072 [SLOPE-SOURCE] Arco 919->1243: LIVE (long=0.006, lat=0.015)
+16:31:08.077 [SLOPE-CHECK] Arco 919->1243: in uso long=0.006 lat=0.015 | interpolata long=0.033 lat=0.031 | campioni dentro griglia: lungo arco 100%, laterali 100%
+16:31:08.077 [GAIT] Terrain tier: PLAIN (gradient=0.015, roughness=0.001) -> locomotion_hint=1, swing_height=2, ground_mu_hint=0.8, vel_max=0.50 m/s, rot_max=0.60 rad/s
+16:31:08.089 [INFO] Step 1: Rotating to face target...
+16:31:09.437 [STOP] Movimento interrotto: richiesta del chiamante dopo 0.02m
+16:31:09.437 [FAIL] Rotation step failed -- aborting before the forward move even started.
+16:31:09.446 [TILT] Arco 919->1243: picco roll=0.4 deg, pitch=0.7 deg (8 campioni) | stimato long=0.006 (~0.4 deg), lat=0.015 (~0.8 deg) | tier=PLAIN, 1.4s
+16:31:09.446 [STOP] Movimento verso (59.84, -31.01) interrotto dopo 0.00m: il fronte si e' accorciato (ostacolo in (59.92, -31.79)): raggiungibili 0.00 m su 0.94 m mancanti.
+16:31:09.509 [GROUND-FILTER] scan-passo: 198 celle scartate, fino a 1.40 m sopra il suolo (suolo z=-1.394, stimato sotto il robot su 1696 celle)
+16:31:09.509 [GROUND-FILTER] scan-passo: 113 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota +0.0000 m
+16:31:09.510 [FOOTPRINT-DIAG] scan-passo: celle sotto il corpo marcate ostacolo: 87/800 (10.9%)
+16:31:09.510                  perche': prossimita'=87  rugosita'=0  entrambi=0   (celle non valide sotto il corpo: 0)
+16:31:09.510                  dove: nucleo=36/503  corona esterna=51/297
+16:31:09.802 [NODI] 1 nodi scartati: meno di 0.30 m di spazio libero dove li vediamo (primi: [1000]).
+16:31:09.808 [DEVIAZIONE] Percorso 919->1020 lungo 13.7 m, oltre il tetto di 11.0 m: lo considero impraticabile.
+16:31:09.808 [REPLAN FALLITO] Nessun percorso esistente da 919 a 1020 nel grafo aggiornato. Mantengo il percorso precedente: il fronte sicuro decide comunque fin dove si puo' avanzare.
+16:31:09.810 [FRONTE] 0.12 m confermati su 7.73 m di percorso, avanzamento consentito 0.00 m -- ostacolo a 0.28 m dalla linea centrale in (59.92, -31.82) (minimo 0.30 m)
+16:31:09.810 [TEMPO] scansione 0.06 s | elaborazione 0.00 | mappe 0.04 | PRM 0.26 | fronte 0.00 | decisione: wait
+16:31:09.839 [SUBITO] ostacolo in (59.92, -31.82) sul tratto 919->1243: lo scarto adesso e cerco un altro percorso, senza aspettare la conferma da fermo (1/4). Direzioni utilizzabili da qui: 2/24.
+16:31:09.845 [DEVIAZIONE] Percorso 919->1020 lungo 13.7 m, oltre il tetto di 11.0 m: lo considero impraticabile.
+16:31:09.845 [SUBITO] Il grafo non offre alternative da qui: resto sul percorso e lascio decidere il fronte.
+16:31:09.845 [FRONTE] Non posso avanzare nemmeno di 0.40 m: riguardo da fermo (1/3 scansioni).
+16:31:10.259 [GROUND-FILTER] scan-passo: 263 celle scartate, fino a 1.41 m sopra il suolo (suolo z=-1.394, stimato sotto il robot su 1696 celle)
+16:31:10.262 [FOOTPRINT-DIAG] scan-passo: celle sotto il corpo marcate ostacolo: 86/800 (10.8%)
+16:31:10.262                  perche': prossimita'=86  rugosita'=0  entrambi=0   (celle non valide sotto il corpo: 0)
+16:31:10.262                  dove: nucleo=36/500  corona esterna=50/300
+16:31:10.567 [NODI] 2 nodi scartati: meno di 0.30 m di spazio libero dove li vediamo (primi: [1000, 1567]).
+16:31:10.573 [DEVIAZIONE] Percorso 919->1020 lungo 13.7 m, oltre il tetto di 11.0 m: lo considero impraticabile.
+16:31:10.574 [REPLAN FALLITO] Nessun percorso esistente da 919 a 1020 nel grafo aggiornato. Mantengo il percorso precedente: il fronte sicuro decide comunque fin dove si puo' avanzare.
+16:31:10.576 [FRONTE] 0.09 m confermati su 7.69 m di percorso, avanzamento consentito 0.00 m -- ostacolo a 0.28 m dalla linea centrale in (59.91, -31.81) (minimo 0.30 m)
+16:31:10.576 [TEMPO] scansione 0.11 s | elaborazione 0.01 | mappe 0.04 | PRM 0.27 | fronte 0.00 | decisione: wait
+16:31:10.614 [SUBITO] ostacolo in (59.91, -31.81) sul tratto 919->1243: lo scarto adesso e cerco un altro percorso, senza aspettare la conferma da fermo (2/4). Direzioni utilizzabili da qui: 2/24.
+16:31:10.620 [DEVIAZIONE] Percorso 919->1020 lungo 13.7 m, oltre il tetto di 11.0 m: lo considero impraticabile.
+16:31:10.620 [SUBITO] Il grafo non offre alternative da qui: resto sul percorso e lascio decidere il fronte.
+16:31:10.620 [FRONTE] Non posso avanzare nemmeno di 0.40 m: riguardo da fermo (2/3 scansioni).
+16:31:10.992 [GROUND-FILTER] scan-passo: 251 celle scartate, fino a 1.41 m sopra il suolo (suolo z=-1.394, stimato sotto il robot su 1696 celle)
+16:31:10.992 [GROUND-FILTER] scan-passo: 100 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota -0.0005 m
+16:31:10.994 [FOOTPRINT-DIAG] scan-passo: celle sotto il corpo marcate ostacolo: 84/799 (10.5%)
+16:31:10.994                  perche': prossimita'=84  rugosita'=0  entrambi=0   (celle non valide sotto il corpo: 0)
+16:31:10.994                  dove: nucleo=33/498  corona esterna=51/301
+16:31:11.293 [NODI] 1 nodi scartati: meno di 0.30 m di spazio libero dove li vediamo (primi: [1000]).
+16:31:11.299 [DEVIAZIONE] Percorso 919->1020 lungo 13.7 m, oltre il tetto di 11.0 m: lo considero impraticabile.
+16:31:11.299 [REPLAN FALLITO] Nessun percorso esistente da 919 a 1020 nel grafo aggiornato. Mantengo il percorso precedente: il fronte sicuro decide comunque fin dove si puo' avanzare.
+16:31:11.302 [FRONTE] 1.50 m confermati su 7.68 m di percorso, avanzamento consentito 0.85 m -- ostacolo a 0.27 m dalla linea centrale in (59.85, -30.40) (minimo 0.30 m)
+16:31:11.302 [TEMPO] scansione 0.07 s | elaborazione 0.00 | mappe 0.04 | PRM 0.27 | fronte 0.00 | decisione: move
+16:31:11.302 [PASSO PARZIALE] Verso il nodo 1243: avanzo di 0.85 m su 0.89 fino a (59.84, -31.04), poi riguardo con una scansione fresca.
+16:31:11.303 [SLOPE-SOURCE] Arco 919->1243: LIVE (long=0.006, lat=0.015)
+16:31:11.307 [SLOPE-CHECK] Arco 919->1243: in uso long=0.006 lat=0.015 | interpolata long=0.025 lat=0.033 | campioni dentro griglia: lungo arco 100%, laterali 100%
+16:31:11.307 [GAIT] Terrain tier: PLAIN (gradient=0.015, roughness=0.001) -> locomotion_hint=1, swing_height=2, ground_mu_hint=0.8, vel_max=0.50 m/s, rot_max=0.60 rad/s
+16:31:11.318 [INFO] Step 1: Rotating to face target...
+16:31:11.801 [STOP] Movimento interrotto: richiesta del chiamante dopo 0.00m
+16:31:11.801 [FAIL] Rotation step failed -- aborting before the forward move even started.
+16:31:11.810 [TILT] Arco 919->1243: picco roll=0.1 deg, pitch=0.6 deg (4 campioni) | stimato long=0.006 (~0.4 deg), lat=0.015 (~0.8 deg) | tier=PLAIN, 0.5s
+16:31:11.810 [STOP] Movimento verso (59.84, -31.04) interrotto dopo 0.00m: il fronte si e' accorciato (ostacolo in (59.91, -31.80)): raggiungibili 0.00 m su 0.86 m mancanti.
+16:31:11.915 [GROUND-FILTER] scan-passo: 280 celle scartate, fino a 1.41 m sopra il suolo (suolo z=-1.394, stimato sotto il robot su 1696 celle)
+16:31:11.918 [FOOTPRINT-DIAG] scan-passo: celle sotto il corpo marcate ostacolo: 86/800 (10.8%)
+16:31:11.918                  perche': prossimita'=86  rugosita'=0  entrambi=0   (celle non valide sotto il corpo: 0)
+16:31:11.918                  dove: nucleo=35/499  corona esterna=51/301
+16:31:12.196 [NODI] 1 nodi scartati: meno di 0.30 m di spazio libero dove li vediamo (primi: [1000]).
+16:31:12.202 [DEVIAZIONE] Percorso 919->1020 lungo 13.7 m, oltre il tetto di 11.0 m: lo considero impraticabile.
+16:31:12.202 [REPLAN FALLITO] Nessun percorso esistente da 919 a 1020 nel grafo aggiornato. Mantengo il percorso precedente: il fronte sicuro decide comunque fin dove si puo' avanzare.
+16:31:12.204 [FRONTE] 0.09 m confermati su 7.68 m di percorso, avanzamento consentito 0.00 m -- ostacolo a 0.28 m dalla linea centrale in (59.91, -31.80) (minimo 0.30 m)
+16:31:12.204 [TEMPO] scansione 0.10 s | elaborazione 0.01 | mappe 0.04 | PRM 0.24 | fronte 0.00 | decisione: wait
+16:31:12.230 [SUBITO] ostacolo in (59.91, -31.80) sul tratto 919->1243: lo scarto adesso e cerco un altro percorso, senza aspettare la conferma da fermo (3/4). Direzioni utilizzabili da qui: 2/24.
+16:31:12.237 [DEVIAZIONE] Percorso 919->1020 lungo 13.7 m, oltre il tetto di 11.0 m: lo considero impraticabile.
+16:31:12.237 [SUBITO] Il grafo non offre alternative da qui: resto sul percorso e lascio decidere il fronte.
+16:31:12.237 [FRONTE] Non posso avanzare nemmeno di 0.40 m: riguardo da fermo (1/3 scansioni).
+16:31:12.668 [GROUND-FILTER] scan-passo: 276 celle scartate, fino a 1.41 m sopra il suolo (suolo z=-1.394, stimato sotto il robot su 1696 celle)
+16:31:12.671 [FOOTPRINT-DIAG] scan-passo: celle sotto il corpo marcate ostacolo: 84/800 (10.5%)
+16:31:12.671                  perche': prossimita'=84  rugosita'=0  entrambi=0   (celle non valide sotto il corpo: 0)
+16:31:12.671                  dove: nucleo=33/499  corona esterna=51/301
+16:31:12.920 [NODI] 1 nodi scartati: meno di 0.30 m di spazio libero dove li vediamo (primi: [1000]).
+16:31:12.927 [DEVIAZIONE] Percorso 919->1020 lungo 13.7 m, oltre il tetto di 11.0 m: lo considero impraticabile.
+16:31:12.927 [REPLAN FALLITO] Nessun percorso esistente da 919 a 1020 nel grafo aggiornato. Mantengo il percorso precedente: il fronte sicuro decide comunque fin dove si puo' avanzare.
+16:31:12.929 [FRONTE] 0.09 m confermati su 7.68 m di percorso, avanzamento consentito 0.00 m -- ostacolo a 0.28 m dalla linea centrale in (59.91, -31.80) (minimo 0.30 m)
+16:31:12.929 [TEMPO] scansione 0.13 s | elaborazione 0.01 | mappe 0.04 | PRM 0.21 | fronte 0.00 | decisione: wait
+16:31:12.968 [SUBITO] ostacolo in (59.91, -31.80) sul tratto 919->1243: lo scarto adesso e cerco un altro percorso, senza aspettare la conferma da fermo (4/4). Direzioni utilizzabili da qui: 2/24.
+16:31:12.974 [DEVIAZIONE] Percorso 919->1020 lungo 13.7 m, oltre il tetto di 11.0 m: lo considero impraticabile.
+16:31:12.974 [SUBITO] Il grafo non offre alternative da qui: resto sul percorso e lascio decidere il fronte.
+16:31:12.975 [FRONTE] Non posso avanzare nemmeno di 0.40 m: riguardo da fermo (2/3 scansioni).
+16:31:13.355 [GROUND-FILTER] scan-passo: 302 celle scartate, fino a 1.40 m sopra il suolo (suolo z=-1.394, stimato sotto il robot su 1696 celle)
+16:31:13.358 [FOOTPRINT-DIAG] scan-passo: celle sotto il corpo marcate ostacolo: 85/800 (10.6%)
+16:31:13.358                  perche': prossimita'=85  rugosita'=0  entrambi=0   (celle non valide sotto il corpo: 0)
+16:31:13.358                  dove: nucleo=34/500  corona esterna=51/300
+16:31:13.633 [NODI] 1 nodi scartati: meno di 0.30 m di spazio libero dove li vediamo (primi: [1000]).
+16:31:13.639 [DEVIAZIONE] Percorso 919->1020 lungo 13.7 m, oltre il tetto di 11.0 m: lo considero impraticabile.
+16:31:13.639 [REPLAN FALLITO] Nessun percorso esistente da 919 a 1020 nel grafo aggiornato. Mantengo il percorso precedente: il fronte sicuro decide comunque fin dove si puo' avanzare.
+16:31:13.641 [FRONTE] 0.09 m confermati su 7.68 m di percorso, avanzamento consentito 0.00 m -- ostacolo a 0.28 m dalla linea centrale in (59.91, -31.80) (minimo 0.30 m)
+16:31:13.641 [TEMPO] scansione 0.08 s | elaborazione 0.01 | mappe 0.04 | PRM 0.24 | fronte 0.00 | decisione: blocked
+16:31:13.641 [BLOCCO] Confermato da vicino: 3 scansioni consecutive senza poter avanzare. Motivo: ostacolo in (59.91, -31.80), sul tratto 919->1243.
+16:31:13.657 [DATA SAVE] Dati del blocco salvati in iteration_1_cell_0_2_BLOCKED_2.npz
+16:31:13.680 [BLOCCO] Direzioni utilizzabili da qui: 2/24 (+105 gradi: 0.79 m (ruotabile); -135 gradi: 0.72 m (NON ruotabile); -120 gradi: 0.46 m (NON ruotabile); -75 gradi: 0.46 m (NON ruotabile)).
+16:31:13.686 [DEVIAZIONE] Percorso 919->1020 lungo 13.7 m, oltre il tetto di 11.0 m: lo considero impraticabile.
+16:31:13.686 [BLOCCO] Nessuna alternativa dal punto in cui sono. Mi stacco arretrando e rimando la cella.
+16:31:13.702 [DEVIAZIONE] Percorso 758->1020 lungo 13.8 m, oltre il tetto di 10.6 m: lo considero impraticabile.
+16:31:13.708 [DEVIAZIONE] Percorso 681->1020 lungo 14.8 m, oltre il tetto di 8.8 m: lo considero impraticabile.
+16:31:13.714 [DEVIAZIONE] Percorso 758->1020 lungo 13.8 m, oltre il tetto di 10.6 m: lo considero impraticabile.
+16:31:13.714 [RITORNO] dal nodo 919: dai nodi delle prossime 3 briciole il grafo non arriva comunque all'obiettivo (non dipende da dove sono io). Non torno indietro: rimando subito la cella.
+16:31:15.430 [GRAFO] 19521 archi ammessi su 25120 coppie del reticolo (3321 nodi, passo 0.2500 m)
+16:31:15.435 [TARGET] Cella (0,2): centro geometrico non utilizzabile, ripiego sul punto libero piu' vicino al centro (64.90, -31.62), a 0.56 m da esso  [liberi=32 ignoti=272 occupati=138]
+16:31:15.435 [PIANO] Percorsi ammessi solo nelle celle [(0, 0), (0, 1), (0, 2)]: 1281 nodi su 3321. Se serve passare da una cella non visitata, rinuncio a questo lato e passo a un'altra cella.
+16:31:15.437 [NODO] verifica recupero (robot): agganciato al nodo 919 in (59.92, -32.00), a 0.11 m da (59.92, -31.89) -- nessun nodo nuovo
+16:31:15.438 [NODO] verifica recupero (obiettivo): agganciato al nodo 939 in (64.90, -31.62), a 0.00 m da (64.90, -31.62) -- nessun nodo nuovo
+16:31:15.447 [DEVIAZIONE] Percorso 919->939 lungo 29.1 m, oltre il tetto di 11.0 m: lo considero impraticabile.
+16:31:15.447 [SKIP] Nessun percorso alternativo valido o costo superiore a 4. Continuo l'algoritmo normale.
+16:31:15.447 [SIDE] Cell (0,2) side 0b1 marked explored (now 0b1)
+16:31:15.447 [DEFER] Cell (0,2) not fully explored yet (sides tried so far: 0b1) -- leaving it as an open frontier candidate; it will be retried later, in normal priority order, from a side that hasn't been tried yet.
+16:31:15.448 [(1, 0, 7), (1, 1, 6), (0, 2, 2)]
+16:31:15.459 
+16:31:15.459 [ADJACENT] Searching for adjacent unexplored neighbors from cell (0,1)
+16:31:15.459   ✓ Neighbor south: (1,1) with rank=6
+16:31:15.459   ✗ Neighbor east: (0,2) already tried from this side and failed -- skipping for now
+16:31:15.459 [ADJACENT] ✓ Found 1 unexplored neighbors
+16:31:15.459 [ADJACENT] Neighbor with lowest rank: (1,1) rank=6
+16:31:15.459 
+16:31:15.459 [ATTEMPT] Trying to enter cell (1,1) from current position...
+16:31:15.541 [GROUND-FILTER] scan-iniziale: 280 celle scartate, fino a 1.40 m sopra il suolo (suolo z=-1.394, stimato sotto il robot su 1696 celle)
+16:31:15.543 [FOOTPRINT-DIAG] scan-cella: celle sotto il corpo marcate ostacolo: 86/800 (10.8%)
+16:31:15.543                  perche': prossimita'=86  rugosita'=0  entrambi=0   (celle non valide sotto il corpo: 0)
+16:31:15.543                  dove: nucleo=36/500  corona esterna=50/300
+16:31:15.584 [MAP] Mappa globale salvata correttamente in /home/andrea/spotSDK/v2/AutonomousNavigationSpot/MissionMap/Mission_08-10-2026_16-29-16/global_occupancy_map.pkl
+16:31:15.761 [MAP] Mappa globale del terreno salvata correttamente in /home/andrea/spotSDK/v2/AutonomousNavigationSpot/MissionMap/Mission_08-10-2026_16-29-16/global_terrain_map.pkl
+16:31:15.761 [MAP] Dimensione mappe globali -- occupazione: 46555 celle, terreno: 46555 celle
+16:31:15.761 [DATA SAVE] Matrici .npy salvate per cella (1,1)
+16:31:17.323 [GRAFO] 19521 archi ammessi su 25120 coppie del reticolo (3321 nodi, passo 0.2500 m)
+16:31:17.323 [TEMPO] costruzione completa del grafo: 1.56 s
+16:31:17.326 [TARGET] Cella (1,1): uso il centro geometrico (60.05, -27.23)  [liberi=0 ignoti=381 occupati=0]
+16:31:17.327 [PIANO] Percorsi ammessi solo nelle celle [(0, 0), (0, 1), (1, 1)]: 1220 nodi su 3321. Se serve passare da una cella non visitata, rinuncio a questo lato e passo a un'altra cella.
+16:31:17.328 [NODO] partenza tentativo: agganciato al nodo 919 in (59.92, -32.00), a 0.11 m da (59.92, -31.89) -- nessun nodo nuovo
+16:31:17.345 [GRAPH_CACHE] Using cached graph
+16:31:17.345 
+16:31:17.345 [WAYPOINT CREATION] Creating new MANUAL waypoint:
+16:31:17.346   Name: wp_13 (manual waypoint format)
+16:31:17.346   Number: 13
+16:31:17.346   Position: (59.919, -31.892, -0.874)
+16:31:17.346   Orientation (yaw): 94.9°
+16:31:17.346   Cell: (1, 1)
+16:31:17.944 [WAYPOINT CREATION] ✓ Successfully created waypoint:
+16:31:17.944   Name: wp_13
+16:31:17.944   ID: trusty-equid-RSx9AWb2u3VmriPiTI5ifg==
+16:31:17.944   Pose saved for future realignment
+16:31:17.944   Cell saved: (1, 1)
+16:31:17.944   Status: 1
+16:31:17.944 
+16:31:17.944 [GRAPH_CACHE] Cache invalidated
+16:31:17.954 [GRAPH_CACHE] Downloading fresh graph from robot...
+16:31:17.973 
+16:31:17.974 [LOCALIZATION STATE] ✓ Robot is LOCALIZED
+16:31:17.974   Waypoint ID: trusty-equid-RSx9AWb2u3VmriPiTI5ifg==
+16:31:17.974   Waypoint Name: wp_13
+16:31:17.974   Position relative to waypoint: (0.000, 0.000, 0.000)
+16:31:17.974 [BRICIOLA] Waypoint wp_13 in (59.92, -31.89), nodo PRM 919 (traccia: 10 waypoint).
+16:31:17.975 [NODO] obiettivo cella (1,1): agganciato al nodo 2460 in (60.05, -27.23), a 0.00 m da (60.05, -27.23) -- nessun nodo nuovo
+16:31:18.095 [GROUND-FILTER] scan-passo: 275 celle scartate, fino a 1.40 m sopra il suolo (suolo z=-1.394, stimato sotto il robot su 1696 celle)
+16:31:18.097 [FOOTPRINT-DIAG] scan-passo: celle sotto il corpo marcate ostacolo: 84/800 (10.5%)
+16:31:18.097                  perche': prossimita'=84  rugosita'=0  entrambi=0   (celle non valide sotto il corpo: 0)
+16:31:18.097                  dove: nucleo=34/500  corona esterna=50/300
+16:31:18.346 [NODI] 1 nodi scartati: meno di 0.30 m di spazio libero dove li vediamo (primi: [1000]).
+16:31:18.353 [REPLAN STABILE] Percorso invariato da 919 a 2460 (236 nodi locali rivalutati): l'alternativa non supera la soglia di stabilita'. Proseguo sul piano corrente.
+16:31:18.354 [FRONTE] 2.27 m confermati su 9.42 m di percorso, avanzamento consentito 1.62 m -- si ferma sul bordo dei dati in (57.99, -32.65): avanzo e riguardo
+16:31:18.356 [ROTAZIONE] Servono +140 gradi verso il nodo 755, ma il corpo toccherebbe (margine -0.24 m sulle celle spazzate; obstacle_distance sotto il robot 0.31 m). Non cammino di traverso: tentativo 1/2.
+16:31:18.372 [ARRETRAMENTO] Indietro dritto di 0.36 m verso (59.95, -32.25), senza girarmi, per fare spazio alla rotazione (1/2 consecutivi).
+16:31:20.206 Arrived at the goal (traveled 0.31m)
+16:31:20.222 [NODO] sosta (arretramento per ruotare): agganciato al nodo 838 in (59.94, -32.25), a 0.06 m da (59.97, -32.20) -- nessun nodo nuovo
+16:31:20.308 [GROUND-FILTER] scan-passo: 140 celle scartate, fino a 1.41 m sopra il suolo (suolo z=-1.392, stimato sotto il robot su 1696 celle)
+16:31:20.308 [GROUND-FILTER] scan-passo: 381 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota -0.0003 m
+16:31:20.309 [FOOTPRINT-DIAG] scan-passo: celle sotto il corpo marcate ostacolo: 82/800 (10.2%)
+16:31:20.309                  perche': prossimita'=82  rugosita'=0  entrambi=0   (celle non valide sotto il corpo: 0)
+16:31:20.309                  dove: nucleo=28/500  corona esterna=54/300
+16:31:20.555 [NODI] 1 nodi scartati: meno di 0.30 m di spazio libero dove li vediamo (primi: [1000]).
+16:31:20.562 [REPLAN STABILE] Percorso invariato da 838 a 2460 (238 nodi locali rivalutati): l'alternativa non supera la soglia di stabilita'. Proseguo sul piano corrente.
+16:31:20.564 [FRONTE] 2.09 m confermati su 9.24 m di percorso, avanzamento consentito 1.44 m -- si ferma sul bordo dei dati in (57.99, -32.65): avanzo e riguardo
+16:31:20.566 [ROTAZIONE] Servono +119 gradi verso il nodo 755, ma il corpo toccherebbe (margine -0.15 m sulle celle spazzate; obstacle_distance sotto il robot 0.42 m). Non cammino di traverso: tentativo 1/2.
+16:31:20.584 [ARRETRAMENTO] Non c'e' spazio per arretrare dritto.
+16:31:20.609 [ROTAZIONE] Direzioni utilizzabili da qui: 3/24 (-45 gradi: 1.01 m (ruotabile); +105 gradi: 1.00 m (ruotabile); -150 gradi: 0.67 m (ruotabile); -135 gradi: 0.27 m (ruotabile)).
+16:31:20.609 [ROTAZIONE] Scarto il tratto 838->755: richiede di girarsi dove non c'e' spazio DA QUI. Ripianifico.
+16:31:20.681 [GROUND-FILTER] scan-passo: 129 celle scartate, fino a 1.41 m sopra il suolo (suolo z=-1.392, stimato sotto il robot su 1696 celle)
+16:31:20.681 [GROUND-FILTER] scan-passo: 381 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota -0.0008 m
+16:31:20.683 [FOOTPRINT-DIAG] scan-passo: celle sotto il corpo marcate ostacolo: 78/801 (9.7%)
+16:31:20.683                  perche': prossimita'=78  rugosita'=0  entrambi=0   (celle non valide sotto il corpo: 0)
+16:31:20.683                  dove: nucleo=24/501  corona esterna=54/300
+16:31:20.963 [REPLAN STABILE] Percorso invariato da 838 a 2460 (237 nodi locali rivalutati): l'alternativa non supera la soglia di stabilita'. Proseguo sul piano corrente.
+16:31:20.965 [SCORCIATOIA] Tratto diretto confermato libero verso il nodo 753: salto 1 nodi intermedi [674].
+16:31:20.966 [FRONTE] 1.99 m confermati su 9.20 m di percorso, avanzamento consentito 1.34 m -- si ferma sul bordo dei dati in (58.05, -32.65): avanzo e riguardo
+16:31:20.968 [ROTAZIONE] Servono +106 gradi verso il nodo 753, ma il corpo toccherebbe (margine -0.18 m sulle celle spazzate; obstacle_distance sotto il robot 0.34 m). Non cammino di traverso: tentativo 1/2.
+16:31:20.989 [ARRETRAMENTO] Non c'e' spazio per arretrare dritto.
+16:31:21.014 [ROTAZIONE] Direzioni utilizzabili da qui: 1/24 (-45 gradi: 1.01 m (NON ruotabile); +105 gradi: 1.00 m (ruotabile); -150 gradi: 0.67 m (NON ruotabile); -135 gradi: 0.27 m (NON ruotabile)).
+16:31:21.014 [ROTAZIONE] Scarto il tratto 838->753: richiede di girarsi dove non c'e' spazio DA QUI. Ripianifico.
+16:31:21.090 [GROUND-FILTER] scan-passo: 129 celle scartate, fino a 1.41 m sopra il suolo (suolo z=-1.392, stimato sotto il robot su 1696 celle)
+16:31:21.090 [GROUND-FILTER] scan-passo: 375 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota -0.0005 m
+16:31:21.091 [FOOTPRINT-DIAG] scan-passo: celle sotto il corpo marcate ostacolo: 78/801 (9.7%)
+16:31:21.091                  perche': prossimita'=78  rugosita'=0  entrambi=0   (celle non valide sotto il corpo: 0)
+16:31:21.091                  dove: nucleo=24/501  corona esterna=54/300
+16:31:21.378 [REPLAN STABILE] Percorso invariato da 838 a 2460 (237 nodi locali rivalutati): l'alternativa non supera la soglia di stabilita'. Proseguo sul piano corrente.
+16:31:21.380 [FRONTE] 2.24 m confermati su 9.45 m di percorso, avanzamento consentito 1.59 m -- si ferma sul bordo dei dati in (58.05, -32.65): avanzo e riguardo
+16:31:21.383 [ROTAZIONE] Servono +135 gradi verso il nodo 674, ma il corpo toccherebbe (margine -0.18 m sulle celle spazzate; obstacle_distance sotto il robot 0.32 m). Non cammino di traverso: tentativo 1/2.
+16:31:21.402 [ARRETRAMENTO] Non c'e' spazio per arretrare dritto.
+16:31:21.427 [ROTAZIONE] Direzioni utilizzabili da qui: 1/24 (-45 gradi: 1.01 m (NON ruotabile); +105 gradi: 1.00 m (ruotabile); -150 gradi: 0.67 m (NON ruotabile); -135 gradi: 0.27 m (NON ruotabile)).
+16:31:21.427 [ROTAZIONE] Scarto il tratto 838->674: richiede di girarsi dove non c'e' spazio DA QUI. Ripianifico.
+16:31:21.542 [GROUND-FILTER] scan-passo: 127 celle scartate, fino a 1.41 m sopra il suolo (suolo z=-1.392, stimato sotto il robot su 1696 celle)
+16:31:21.542 [GROUND-FILTER] scan-passo: 376 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota -0.0005 m
+16:31:21.544 [FOOTPRINT-DIAG] scan-passo: celle sotto il corpo marcate ostacolo: 78/801 (9.7%)
+16:31:21.544                  perche': prossimita'=78  rugosita'=0  entrambi=0   (celle non valide sotto il corpo: 0)
+16:31:21.544                  dove: nucleo=24/501  corona esterna=54/300
+16:31:21.833 [REPLAN STABILE] Percorso invariato da 838 a 2460 (237 nodi locali rivalutati): l'alternativa non supera la soglia di stabilita'. Proseguo sul piano corrente.
+16:31:21.835 [SCORCIATOIA] Tratto diretto confermato libero verso il nodo 754: salto 1 nodi intermedi [675].
+16:31:21.837 [FRONTE] 2.02 m confermati su 9.32 m di percorso, avanzamento consentito 1.37 m -- si ferma sul bordo dei dati in (58.03, -32.65): avanzo e riguardo
+16:31:21.838 [ROTAZIONE] Servono +110 gradi verso il nodo 754, ma il corpo toccherebbe (margine -0.19 m sulle celle spazzate; obstacle_distance sotto il robot 0.32 m). Non cammino di traverso: tentativo 1/2.
+16:31:21.855 [ARRETRAMENTO] Non c'e' spazio per arretrare dritto.
+16:31:21.880 [ROTAZIONE] Direzioni utilizzabili da qui: 1/24 (-45 gradi: 1.01 m (NON ruotabile); +105 gradi: 1.00 m (ruotabile); -150 gradi: 0.67 m (NON ruotabile); -135 gradi: 0.27 m (NON ruotabile)).
+16:31:21.880 [ROTAZIONE] Scarto il tratto 838->754: richiede di girarsi dove non c'e' spazio DA QUI. Ripianifico.
+16:31:21.974 [GROUND-FILTER] scan-passo: 127 celle scartate, fino a 1.41 m sopra il suolo (suolo z=-1.392, stimato sotto il robot su 1696 celle)
+16:31:21.974 [GROUND-FILTER] scan-passo: 380 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota -0.0005 m
+16:31:21.976 [FOOTPRINT-DIAG] scan-passo: celle sotto il corpo marcate ostacolo: 97/801 (12.1%)
+16:31:21.976                  perche': prossimita'=97  rugosita'=0  entrambi=0   (celle non valide sotto il corpo: 0)
+16:31:21.976                  dove: nucleo=39/501  corona esterna=58/300
+16:31:22.250 [REPLAN STABILE] Percorso invariato da 838 a 2460 (237 nodi locali rivalutati): l'alternativa non supera la soglia di stabilita'. Proseguo sul piano corrente.
+16:31:22.254 [FRONTE] 2.35 m confermati su 9.65 m di percorso, avanzamento consentito 1.70 m -- si ferma sul bordo dei dati in (58.03, -32.65): avanzo e riguardo
+16:31:22.257 [ROTAZIONE] Servono +152 gradi verso il nodo 675, ma il corpo toccherebbe (margine -0.19 m sulle celle spazzate; obstacle_distance sotto il robot 0.32 m). Non cammino di traverso: tentativo 1/2.
+16:31:22.278 [ARRETRAMENTO] Non c'e' spazio per arretrare dritto.
+16:31:22.302 [ROTAZIONE] Direzioni utilizzabili da qui: 1/24 (-45 gradi: 1.01 m (NON ruotabile); +105 gradi: 1.00 m (ruotabile); -150 gradi: 0.67 m (NON ruotabile); -135 gradi: 0.27 m (NON ruotabile)).
+16:31:22.302 [ROTAZIONE] Scarto il tratto 838->675: richiede di girarsi dove non c'e' spazio DA QUI. Ripianifico.
+16:31:22.375 [GROUND-FILTER] scan-passo: 114 celle scartate, fino a 1.41 m sopra il suolo (suolo z=-1.392, stimato sotto il robot su 1696 celle)
+16:31:22.375 [GROUND-FILTER] scan-passo: 380 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota -0.0003 m
+16:31:22.377 [FOOTPRINT-DIAG] scan-passo: celle sotto il corpo marcate ostacolo: 78/801 (9.7%)
+16:31:22.377                  perche': prossimita'=78  rugosita'=0  entrambi=0   (celle non valide sotto il corpo: 0)
+16:31:22.377                  dove: nucleo=24/501  corona esterna=54/300
+16:31:22.678 [REPLAN STABILE] Percorso invariato da 838 a 2460 (237 nodi locali rivalutati): l'alternativa non supera la soglia di stabilita'. Proseguo sul piano corrente.
+16:31:22.681 [FRONTE] 2.52 m confermati su 9.73 m di percorso, avanzamento consentito 1.87 m -- si ferma sul bordo dei dati in (58.05, -32.65): avanzo e riguardo
+16:31:22.683 [ROTAZIONE] Servono +175 gradi verso il nodo 676, ma il corpo toccherebbe (margine -0.19 m sulle celle spazzate; obstacle_distance sotto il robot 0.32 m). Non cammino di traverso: tentativo 1/2.
+16:31:22.698 [ARRETRAMENTO] Non c'e' spazio per arretrare dritto.
+16:31:22.723 [ROTAZIONE] Direzioni utilizzabili da qui: 1/24 (-45 gradi: 1.01 m (NON ruotabile); +105 gradi: 1.00 m (ruotabile); -150 gradi: 0.67 m (NON ruotabile); -135 gradi: 0.27 m (NON ruotabile)).
+16:31:22.723 [ROTAZIONE] Scarto il tratto 838->676: richiede di girarsi dove non c'e' spazio DA QUI. Ripianifico.
+16:31:22.790 [GROUND-FILTER] scan-passo: 93 celle scartate, fino a 1.41 m sopra il suolo (suolo z=-1.392, stimato sotto il robot su 1696 celle)
+16:31:22.790 [GROUND-FILTER] scan-passo: 372 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota -0.0008 m
+16:31:22.792 [FOOTPRINT-DIAG] scan-passo: celle sotto il corpo marcate ostacolo: 96/801 (12.0%)
+16:31:22.792                  perche': prossimita'=96  rugosita'=0  entrambi=0   (celle non valide sotto il corpo: 0)
+16:31:22.792                  dove: nucleo=38/501  corona esterna=58/300
+16:31:23.082 [REPLAN STABILE] Percorso invariato da 838 a 2460 (237 nodi locali rivalutati): l'alternativa non supera la soglia di stabilita'. Proseguo sul piano corrente.
+16:31:23.086 [FRONTE] 2.82 m confermati su 10.12 m di percorso, avanzamento consentito 2.17 m -- si ferma sul bordo dei dati in (58.03, -32.65): avanzo e riguardo
+16:31:23.088 [ROTAZIONE] Servono -159 gradi verso il nodo 677, ma il corpo toccherebbe (margine -0.19 m sulle celle spazzate; obstacle_distance sotto il robot 0.32 m). Non cammino di traverso: tentativo 1/2.
+16:31:23.103 [ARRETRAMENTO] Non c'e' spazio per arretrare dritto.
+16:31:23.128 [ROTAZIONE] Direzioni utilizzabili da qui: 1/24 (-45 gradi: 1.01 m (NON ruotabile); +105 gradi: 1.00 m (ruotabile); -150 gradi: 0.67 m (NON ruotabile); -135 gradi: 0.27 m (NON ruotabile)).
+16:31:23.128 [ROTAZIONE] Scarto il tratto 838->677: richiede di girarsi dove non c'e' spazio DA QUI. Ripianifico.
+16:31:23.212 [GROUND-FILTER] scan-passo: 93 celle scartate, fino a 1.41 m sopra il suolo (suolo z=-1.392, stimato sotto il robot su 1696 celle)
+16:31:23.212 [GROUND-FILTER] scan-passo: 381 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota -0.0003 m
+16:31:23.222 [FOOTPRINT-DIAG] scan-passo: celle sotto il corpo marcate ostacolo: 96/801 (12.0%)
+16:31:23.222                  perche': prossimita'=96  rugosita'=0  entrambi=0   (celle non valide sotto il corpo: 0)
+16:31:23.222                  dove: nucleo=38/501  corona esterna=58/300
+16:31:23.477 [REPLAN STABILE] Percorso invariato da 838 a 2460 (237 nodi locali rivalutati): l'alternativa non supera la soglia di stabilita'. Proseguo sul piano corrente.
+16:31:23.479 [FRONTE] 0.17 m confermati su 10.05 m di percorso, avanzamento consentito 0.00 m -- ostacolo a 0.30 m dalla linea centrale in (59.94, -32.04) (minimo 0.30 m)
+16:31:23.479 [TEMPO] scansione 0.08 s | elaborazione 0.01 | mappe 0.04 | PRM 0.22 | fronte 0.00 | decisione: wait
+16:31:23.510 [SUBITO] ostacolo in (59.94, -32.04) sul tratto 838->1000: lo scarto adesso e cerco un altro percorso, senza aspettare la conferma da fermo (1/4). Direzioni utilizzabili da qui: 1/24.
+16:31:23.517 [SUBITO] Percorso alternativo con 18 waypoint, dal punto in cui sono.
+16:31:23.591 [GROUND-FILTER] scan-passo: 98 celle scartate, fino a 1.41 m sopra il suolo (suolo z=-1.392, stimato sotto il robot su 1696 celle)
+16:31:23.591 [GROUND-FILTER] scan-passo: 377 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota -0.0003 m
+16:31:23.593 [FOOTPRINT-DIAG] scan-passo: celle sotto il corpo marcate ostacolo: 96/801 (12.0%)
+16:31:23.593                  perche': prossimita'=96  rugosita'=0  entrambi=0   (celle non valide sotto il corpo: 0)
+16:31:23.593                  dove: nucleo=38/501  corona esterna=58/300
+16:31:23.867 [REPLAN STABILE] Percorso invariato da 838 a 2460 (237 nodi locali rivalutati): l'alternativa non supera la soglia di stabilita'. Proseguo sul piano corrente.
+16:31:23.870 [FRONTE] 2.77 m confermati su 10.07 m di percorso, avanzamento consentito 2.12 m -- si ferma sul bordo dei dati in (58.03, -32.65): avanzo e riguardo
+16:31:23.872 [TEMPO] scansione 0.07 s | elaborazione 0.00 | mappe 0.04 | PRM 0.24 | fronte 0.01 | decisione: move
+16:31:23.900 [OK] Tratto 838->999 confermato libero dal fronte. Eseguo movimento...
+16:31:23.901 [SLOPE-SOURCE] Arco 838->999: LIVE (long=0.014, lat=0.008)
+16:31:23.903 [SLOPE-CHECK] Arco 838->999: in uso long=0.014 lat=0.008 | interpolata long=0.021 lat=0.016 | campioni dentro griglia: lungo arco 100%, laterali 100%
+16:31:23.903 [GAIT] Terrain tier: PLAIN (gradient=0.014, roughness=0.001) -> locomotion_hint=1, swing_height=2, ground_mu_hint=0.8, vel_max=0.50 m/s, rot_max=0.60 rad/s
+16:31:23.922 [INFO] Step 1: Rotating to face target...
+16:31:26.371 Arrived at the goal (traveled 0.05m)
+16:31:26.371 [INFO] Step 2: Moving forward 0.54m...
+16:31:28.432 Arrived at the goal (traveled 0.55m)
+16:31:28.447 [TILT] Arco 838->999: picco roll=0.7 deg, pitch=1.1 deg (23 campioni) | stimato long=0.014 (~0.8 deg), lat=0.008 (~0.5 deg) | tier=PLAIN, 4.5s
+16:31:28.447 [INFO] Spostamento completato con successo su (59.65, -31.77)
+16:31:28.590 [GROUND-FILTER] scan-passo: 364 celle scartate, fino a 1.39 m sopra il suolo (suolo z=-1.398, stimato sotto il robot su 1696 celle)
+16:31:28.590 [GROUND-FILTER] scan-passo: 252 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota -0.0003 m
+16:31:28.594 [FOOTPRINT-DIAG] scan-passo: celle sotto il corpo marcate ostacolo: 161/800 (20.1%)
+16:31:28.594                  perche': prossimita'=161  rugosita'=0  entrambi=0   (celle non valide sotto il corpo: 0)
+16:31:28.594                  dove: nucleo=77/500  corona esterna=84/300
+16:31:28.882 [NODI] 3 nodi scartati: meno di 0.30 m di spazio libero dove li vediamo (primi: [919, 1478, 1559]).
+16:31:28.889 [REPLAN STABILE] Percorso invariato da 999 a 2460 (236 nodi locali rivalutati): l'alternativa non supera la soglia di stabilita'. Proseguo sul piano corrente.
+16:31:28.891 [FRONTE] 2.50 m confermati su 9.56 m di percorso, avanzamento consentito 1.85 m -- si ferma sul bordo dei dati in (57.80, -32.67): avanzo e riguardo
+16:31:28.893 [ROTAZIONE] Servono +156 gradi verso il nodo 837, ma il corpo toccherebbe (margine -0.21 m sulle celle spazzate; obstacle_distance sotto il robot 0.33 m). Non cammino di traverso: tentativo 1/2.
+16:31:28.909 [ARRETRAMENTO] Indietro dritto di 0.60 m verso (59.93, -32.25), senza girarmi, per fare spazio alla rotazione (1/2 consecutivi).
+16:31:31.435 Arrived at the goal (traveled 0.58m)
+16:31:31.461 [NODO] sosta (arretramento per ruotare): agganciato al nodo 838 in (59.94, -32.25), a 0.02 m da (59.92, -32.24) -- nessun nodo nuovo
+16:31:31.547 [GROUND-FILTER] scan-passo: 154 celle scartate, fino a 1.41 m sopra il suolo (suolo z=-1.393, stimato sotto il robot su 1696 celle)
+16:31:31.547 [GROUND-FILTER] scan-passo: 428 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota -0.0003 m
+16:31:31.550 [FOOTPRINT-DIAG] scan-passo: celle sotto il corpo marcate ostacolo: 15/801 (1.9%)
+16:31:31.550                  perche': prossimita'=15  rugosita'=0  entrambi=0   (celle non valide sotto il corpo: 0)
+16:31:31.550                  dove: nucleo=0/500  corona esterna=15/301
+16:31:31.789 [NODI] 1 nodi scartati: meno di 0.30 m di spazio libero dove li vediamo (primi: [919]).
+16:31:31.796 [REPLAN STABILE] Percorso invariato da 838 a 2460 (238 nodi locali rivalutati): l'alternativa non supera la soglia di stabilita'. Proseguo sul piano corrente.
+16:31:31.798 [FRONTE] 2.03 m confermati su 9.27 m di percorso, avanzamento consentito 1.38 m -- si ferma sul bordo dei dati in (57.98, -32.66): avanzo e riguardo
+16:31:31.799 [TEMPO] scansione 0.08 s | elaborazione 0.01 | mappe 0.04 | PRM 0.20 | fronte 0.00 | decisione: move
+16:31:31.826 [OK] Tratto 838->837 confermato libero dal fronte. Eseguo movimento...
+16:31:31.827 [SLOPE-SOURCE] Arco 838->837: LIVE (long=0.014, lat=0.008)
+16:31:31.828 [SLOPE-CHECK] Arco 838->837: in uso long=0.014 lat=0.008 | interpolata long=0.025 lat=0.019 | campioni dentro griglia: lungo arco 100%, laterali 100%
+16:31:31.828 [GAIT] Terrain tier: PLAIN (gradient=0.014, roughness=0.001) -> locomotion_hint=1, swing_height=2, ground_mu_hint=0.8, vel_max=0.50 m/s, rot_max=0.60 rad/s
+16:31:31.840 [INFO] Step 1: Rotating to face target...
+16:31:34.734 Arrived at the goal (traveled 0.08m)
+16:31:34.734 [INFO] Step 2: Moving forward 0.24m...
+16:31:36.944 Arrived at the goal (traveled 0.29m)
+16:31:36.958 [TILT] Arco 838->837: picco roll=0.6 deg, pitch=0.6 deg (26 campioni) | stimato long=0.014 (~0.8 deg), lat=0.008 (~0.5 deg) | tier=PLAIN, 5.1s
+16:31:36.958 [INFO] Spostamento completato con successo su (59.69, -32.27)
+16:31:37.038 [GROUND-FILTER] scan-passo: 126 celle scartate, fino a 1.40 m sopra il suolo (suolo z=-1.396, stimato sotto il robot su 1696 celle)
+16:31:37.038 [GROUND-FILTER] scan-passo: 817 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota -0.0003 m
+16:31:37.039 [FOOTPRINT-DIAG] scan-passo: celle sotto il corpo marcate ostacolo: 69/801 (8.6%)
+16:31:37.039                  perche': prossimita'=63  rugosita'=0  entrambi=6   (celle non valide sotto il corpo: 0)
+16:31:37.039                  dove: nucleo=23/498  corona esterna=46/303
+16:31:37.311 [REPLAN] Percorso aggiornato (235 nodi locali rivalutati): 16 waypoint rimanenti.
+16:31:37.331 [FRONTE] 2.02 m confermati su 8.99 m di percorso, avanzamento consentito 1.37 m -- si ferma sul bordo dei dati in (57.65, -32.62): avanzo e riguardo
+16:31:37.332 [TEMPO] scansione 0.07 s | elaborazione 0.00 | mappe 0.03 | PRM 0.25 | fronte 0.00 | decisione: move
+16:31:37.363 [OK] Tratto 837->754 confermato libero dal fronte. Eseguo movimento...
+16:31:37.363 [SLOPE-SOURCE] Arco 837->754: LIVE (long=0.012, lat=0.016)
+16:31:37.365 [SLOPE-CHECK] Arco 837->754: in uso long=0.012 lat=0.016 | interpolata long=0.025 lat=0.018 | campioni dentro griglia: lungo arco 100%, laterali 100%
+16:31:37.365 [GAIT] Terrain tier: PLAIN (gradient=0.016, roughness=0.001) -> locomotion_hint=1, swing_height=2, ground_mu_hint=0.8, vel_max=0.50 m/s, rot_max=0.60 rad/s
+16:31:37.373 [INFO] Step 1: Rotating to face target...
+16:31:39.394 Arrived at the goal (traveled 0.03m)
+16:31:39.394 [INFO] Step 2: Moving forward 0.43m...
+16:31:41.405 Arrived at the goal (traveled 0.47m)
+16:31:41.415 [TILT] Arco 837->754: picco roll=0.7 deg, pitch=0.5 deg (21 campioni) | stimato long=0.012 (~0.7 deg), lat=0.016 (~0.9 deg) | tier=PLAIN, 4.0s
+16:31:41.415 [INFO] Spostamento completato con successo su (59.21, -32.56)
+16:31:41.429 [GRAPH_CACHE] Using cached graph
+16:31:41.430 
+16:31:41.430 [WAYPOINT CREATION] Creating new MANUAL waypoint:
+16:31:41.430   Name: wp_14 (manual waypoint format)
+16:31:41.430   Number: 14
+16:31:41.430   Position: (59.146, -32.600, -0.878)
+16:31:41.430   Orientation (yaw): -152.7°
+16:31:41.430   Cell: (1, 1)
+16:31:42.170 [WAYPOINT CREATION] ✓ Successfully created waypoint:
+16:31:42.170   Name: wp_14
+16:31:42.170   ID: rummy-frog-alkq5qkUwI253V3nt8M0iQ==
+16:31:42.170   Pose saved for future realignment
+16:31:42.170   Cell saved: (1, 1)
+16:31:42.170   Status: 1
+16:31:42.170 
+16:31:42.170 [GRAPH_CACHE] Cache invalidated
+16:31:42.215 [GRAPH_CACHE] Downloading fresh graph from robot...
+16:31:42.226 
+16:31:42.226 [LOCALIZATION STATE] ✓ Robot is LOCALIZED
+16:31:42.226   Waypoint ID: rummy-frog-alkq5qkUwI253V3nt8M0iQ==
+16:31:42.226   Waypoint Name: wp_14
+16:31:42.226   Position relative to waypoint: (0.000, 0.000, 0.000)
+16:31:42.226 [BRICIOLA] Waypoint wp_14 in (59.15, -32.60), nodo PRM 754 (traccia: 11 waypoint).
+16:31:42.349 [GROUND-FILTER] scan-passo: 93 celle scartate, fino a 1.35 m sopra il suolo (suolo z=-1.399, stimato sotto il robot su 1696 celle)
+16:31:42.350 [GROUND-FILTER] scan-passo: 1755 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota -0.0008 m
+16:31:42.358 [FOOTPRINT-DIAG] scan-passo: celle sotto il corpo marcate ostacolo: 46/802 (5.7%)
+16:31:42.358                  perche': prossimita'=46  rugosita'=0  entrambi=0   (celle non valide sotto il corpo: 0)
+16:31:42.358                  dove: nucleo=4/498  corona esterna=42/304
+16:31:42.679 [NODI] 2 nodi scartati: meno di 0.30 m di spazio libero dove li vediamo (primi: [990, 1071]).
+16:31:42.686 [REPLAN STABILE] Percorso invariato da 754 a 2460 (236 nodi locali rivalutati): l'alternativa non supera la soglia di stabilita'. Proseguo sul piano corrente.
+16:31:42.688 [SCORCIATOIA] Tratto diretto confermato libero verso il nodo 750: salto 1 nodi intermedi [752].
+16:31:42.690 [FRONTE] 1.99 m confermati su 8.49 m di percorso, avanzamento consentito 1.34 m -- si ferma sul bordo dei dati in (57.29, -32.31): avanzo e riguardo
+16:31:42.692 [TEMPO] scansione 0.11 s | elaborazione 0.02 | mappe 0.05 | PRM 0.28 | fronte 0.01 | decisione: move
+16:31:42.731 [OK] Tratto 754->750 confermato libero dal fronte. Eseguo movimento...
+16:31:42.732 [SLOPE-SOURCE] Arco 754->750: LIVE (long=0.004, lat=0.004)
+16:31:42.736 [SLOPE-CHECK] Arco 754->750: in uso long=0.004 lat=0.004 | interpolata long=0.016 lat=0.021 | campioni dentro griglia: lungo arco 100%, laterali 100%
+16:31:42.736 [GAIT] Terrain tier: PLAIN (gradient=0.004, roughness=0.001) -> locomotion_hint=1, swing_height=2, ground_mu_hint=0.8, vel_max=0.50 m/s, rot_max=0.60 rad/s
+16:31:42.744 [INFO] Step 1: Rotating to face target...
+16:31:44.136 [STOP] Movimento interrotto: richiesta del chiamante dopo 0.03m
+16:31:44.137 [FAIL] Rotation step failed -- aborting before the forward move even started.
+16:31:44.146 [TILT] Arco 754->750: picco roll=0.3 deg, pitch=0.4 deg (8 campioni) | stimato long=0.004 (~0.2 deg), lat=0.004 (~0.2 deg) | tier=PLAIN, 1.4s
+16:31:44.146 [STOP] Movimento verso (58.21, -32.64) interrotto dopo 0.00m: il fronte si e' accorciato (ostacolo in (58.97, -32.57)): raggiungibili 0.00 m su 0.94 m mancanti.
+16:31:44.230 [GROUND-FILTER] scan-passo: 109 celle scartate, fino a 1.35 m sopra il suolo (suolo z=-1.399, stimato sotto il robot su 1696 celle)
+16:31:44.230 [GROUND-FILTER] scan-passo: 1967 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota -0.0003 m
+16:31:44.233 [FOOTPRINT-DIAG] scan-passo: celle sotto il corpo marcate ostacolo: 73/799 (9.1%)
+16:31:44.233                  perche': prossimita'=73  rugosita'=0  entrambi=0   (celle non valide sotto il corpo: 0)
+16:31:44.233                  dove: nucleo=17/502  corona esterna=56/297
+16:31:44.545 [NODI] 1 nodi scartati: meno di 0.30 m di spazio libero dove li vediamo (primi: [753]).
+16:31:44.552 [REPLAN STABILE] Percorso invariato da 754 a 2460 (238 nodi locali rivalutati): l'alternativa non supera la soglia di stabilita'. Proseguo sul piano corrente.
+16:31:44.555 [FRONTE] 2.10 m confermati su 8.49 m di percorso, avanzamento consentito 1.45 m -- si ferma sul bordo dei dati in (57.20, -32.24): avanzo e riguardo
+16:31:44.555 [TEMPO] scansione 0.08 s | elaborazione 0.01 | mappe 0.04 | PRM 0.28 | fronte 0.00 | decisione: move
+16:31:44.580 [OK] Tratto 754->750 confermato libero dal fronte. Eseguo movimento...
+16:31:44.581 [SLOPE-SOURCE] Arco 754->750: LIVE (long=0.004, lat=0.004)
+16:31:44.585 [SLOPE-CHECK] Arco 754->750: in uso long=0.004 lat=0.004 | interpolata long=0.016 lat=0.020 | campioni dentro griglia: lungo arco 100%, laterali 100%
+16:31:44.585 [GAIT] Terrain tier: PLAIN (gradient=0.004, roughness=0.001) -> locomotion_hint=1, swing_height=2, ground_mu_hint=0.8, vel_max=0.50 m/s, rot_max=0.60 rad/s
+16:31:44.607 [INFO] Step 1: Rotating to face target...
+16:31:45.516 Arrived at the goal (traveled 0.01m)
+16:31:45.516 [INFO] Step 2: Moving forward 0.93m...
+16:31:45.998 [STOP] Movimento interrotto: richiesta del chiamante dopo 0.07m
+16:31:46.008 [TILT] Arco 754->750: picco roll=0.5 deg, pitch=0.4 deg (8 campioni) | stimato long=0.004 (~0.2 deg), lat=0.004 (~0.2 deg) | tier=PLAIN, 1.4s
+16:31:46.008 [STOP] Movimento verso (58.21, -32.64) interrotto dopo 0.07m: il fronte si e' accorciato (ostacolo in (58.97, -32.59)): raggiungibili 0.00 m su 0.88 m mancanti.
+16:31:46.019 [NODO] sosta (arresto): agganciato al nodo 753 in (58.96, -32.58), a 0.06 m da (59.02, -32.58) -- nessun nodo nuovo
+16:31:46.217 [GROUND-FILTER] scan-passo: 99 celle scartate, fino a 1.35 m sopra il suolo (suolo z=-1.399, stimato sotto il robot su 1696 celle)
+16:31:46.217 [GROUND-FILTER] scan-passo: 2053 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota -0.0003 m
+16:31:46.221 [FOOTPRINT-DIAG] scan-passo: celle sotto il corpo marcate ostacolo: 76/801 (9.5%)
+16:31:46.221                  perche': prossimita'=76  rugosita'=0  entrambi=0   (celle non valide sotto il corpo: 0)
+16:31:46.221                  dove: nucleo=14/501  corona esterna=62/300
+16:31:46.513 [NODI] 1 nodi scartati: meno di 0.30 m di spazio libero dove li vediamo (primi: [753]).
+16:31:46.514 [REPLAN STABILE] Percorso invariato da 753 a 2460 (235 nodi locali rivalutati): l'alternativa non supera la soglia di stabilita'. Proseguo sul piano corrente.
+16:31:46.515 [SCORCIATOIA] Tratto diretto confermato libero verso il nodo 748: salto 1 nodi intermedi [750].
+16:31:46.517 [FRONTE] 2.74 m confermati su 8.37 m di percorso, avanzamento consentito 2.09 m -- si ferma sul bordo dei dati in (57.12, -31.48): avanzo e riguardo
+16:31:46.517 [TEMPO] scansione 0.18 s | elaborazione 0.02 | mappe 0.03 | PRM 0.26 | fronte 0.00 | decisione: move
+16:31:46.543 [OK] Tratto 753->748 confermato libero dal fronte. Eseguo movimento...
+16:31:46.544 [SLOPE-SOURCE] Arco 753->748: LIVE (long=0.004, lat=0.004)
+16:31:46.552 [SLOPE-CHECK] Arco 753->748: in uso long=0.004 lat=0.004 | interpolata long=0.017 lat=0.103 | campioni dentro griglia: lungo arco 100%, laterali 100%
+16:31:46.552 [GAIT] Terrain tier: PLAIN (gradient=0.004, roughness=0.001) -> locomotion_hint=1, swing_height=2, ground_mu_hint=0.8, vel_max=0.50 m/s, rot_max=0.60 rad/s
+16:31:46.562 [INFO] Step 1: Rotating to face target...
+16:31:47.503 Arrived at the goal (traveled 0.04m)
+16:31:47.503 [INFO] Step 2: Moving forward 1.30m...
+16:31:51.260 Arrived at the goal (traveled 1.35m)
+16:31:51.268 [TILT] Arco 753->748: picco roll=1.0 deg, pitch=0.5 deg (24 campioni) | stimato long=0.004 (~0.2 deg), lat=0.004 (~0.2 deg) | tier=PLAIN, 4.7s
+16:31:51.268 [INFO] Spostamento completato con successo su (57.71, -32.68)
+16:31:51.290 [GRAPH_CACHE] Using cached graph
+16:31:51.290 
+16:31:51.290 [WAYPOINT CREATION] Creating new MANUAL waypoint:
+16:31:51.290   Name: wp_15 (manual waypoint format)
+16:31:51.290   Number: 15
+16:31:51.290   Position: (57.590, -32.730, -0.881)
+16:31:51.290   Orientation (yaw): -175.6°
+16:31:51.290   Cell: (1, 1)
+16:31:53.231 [WAYPOINT CREATION] ✓ Successfully created waypoint:
+16:31:53.231   Name: wp_15
+16:31:53.231   ID: amazed-volvox-.5wiksqs3OMl5IpPpa.pkQ==
+16:31:53.231   Pose saved for future realignment
+16:31:53.231   Cell saved: (1, 1)
+16:31:53.231   Status: 1
+16:31:53.232 
+16:31:53.232 [GRAPH_CACHE] Cache invalidated
+16:31:53.274 [GRAPH_CACHE] Downloading fresh graph from robot...
+16:31:53.287 
+16:31:53.287 [LOCALIZATION STATE] ✓ Robot is LOCALIZED
+16:31:53.287   Waypoint ID: amazed-volvox-.5wiksqs3OMl5IpPpa.pkQ==
+16:31:53.287   Waypoint Name: wp_15
+16:31:53.287   Position relative to waypoint: (0.000, 0.000, 0.000)
+16:31:53.287 [BRICIOLA] Waypoint wp_15 in (57.59, -32.73), nodo PRM 748 (traccia: 12 waypoint).
+16:31:53.348 [GROUND-FILTER] scan-passo: 49 celle scartate, fino a 1.36 m sopra il suolo (suolo z=-1.402, stimato sotto il robot su 1696 celle)
+16:31:53.348 [GROUND-FILTER] scan-passo: 2324 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota +0.0000 m
+16:31:53.350 [FOOTPRINT-DIAG] scan-passo: celle sotto il corpo marcate ostacolo: 15/802 (1.9%)
+16:31:53.350                  perche': prossimita'=15  rugosita'=0  entrambi=0   (celle non valide sotto il corpo: 0)
+16:31:53.350                  dove: nucleo=0/500  corona esterna=15/302
+16:31:53.884 [NODI] 1 nodi scartati: meno di 0.30 m di spazio libero dove li vediamo (primi: [667]).
+16:31:53.891 [REPLAN] Percorso aggiornato (234 nodi locali rivalutati): 12 waypoint rimanenti.
+16:31:53.911 [SCORCIATOIA] Tratto diretto confermato libero verso il nodo 1151: salto 2 nodi intermedi [827, 989].
+16:31:53.913 [FRONTE] 1.82 m confermati su 6.85 m di percorso, avanzamento consentito 1.17 m -- ostacolo a 0.33 m dalla linea centrale in (57.08, -31.00) (minimo 0.30 m)
+16:31:53.914 [TEMPO] scansione 0.06 s | elaborazione 0.00 | mappe 0.03 | PRM 0.53 | fronte 0.01 | decisione: move
+16:31:53.914 [PASSO PARZIALE] Verso il nodo 1151: avanzo di 1.17 m su 1.35 fino a (57.18, -31.64), poi riguardo con una scansione fresca.
+16:31:53.915 [SLOPE-SOURCE] Arco 748->1151: LIVE (long=0.020, lat=0.027)
+16:31:53.923 [SLOPE-CHECK] Arco 748->1151: in uso long=0.020 lat=0.027 | interpolata long=0.044 lat=0.051 | campioni dentro griglia: lungo arco 100%, laterali 100%
+16:31:53.923 [GAIT] Terrain tier: PLAIN (gradient=0.027, roughness=0.003) -> locomotion_hint=1, swing_height=2, ground_mu_hint=0.8, vel_max=0.50 m/s, rot_max=0.60 rad/s
+16:31:53.938 [INFO] Step 1: Rotating to face target...
+16:31:57.049 [STOP] Movimento interrotto: richiesta del chiamante dopo 0.11m
+16:31:57.049 [FAIL] Rotation step failed -- aborting before the forward move even started.
+16:31:57.058 [TILT] Arco 748->1151: picco roll=1.0 deg, pitch=1.5 deg (16 campioni) | stimato long=0.020 (~1.2 deg), lat=0.027 (~1.6 deg) | tier=PLAIN, 3.1s
+16:31:57.058 [STOP] Movimento verso (57.18, -31.64) interrotto dopo 0.00m: il fronte si e' accorciato (ostacolo in (57.51, -32.42)): raggiungibili 0.00 m su 1.05 m mancanti.
+16:31:57.161 [GROUND-FILTER] scan-passo: 30 celle scartate, fino a 1.36 m sopra il suolo (suolo z=-1.403, stimato sotto il robot su 1696 celle)
+16:31:57.161 [GROUND-FILTER] scan-passo: 1859 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota -0.0010 m
+16:31:57.167 [FOOTPRINT-DIAG] scan-passo: celle sotto il corpo marcate ostacolo: 131/800 (16.4%)
+16:31:57.167                  perche': prossimita'=131  rugosita'=0  entrambi=0   (celle non valide sotto il corpo: 0)
+16:31:57.167                  dove: nucleo=13/499  corona esterna=118/301
+16:31:57.664 [NODI] 4 nodi scartati: meno di 0.30 m di spazio libero dove li vediamo (primi: [666, 667, 1313, 1394]).
+16:31:57.671 [REPLAN] Percorso aggiornato (236 nodi locali rivalutati): 11 waypoint rimanenti.
+16:31:57.691 [SCORCIATOIA] Tratto diretto confermato libero verso il nodo 1069: salto 1 nodi intermedi [908].
+16:31:57.692 [FRONTE] 2.19 m confermati su 6.93 m di percorso, avanzamento consentito 1.54 m -- si ferma sul bordo dei dati in (56.86, -30.71): avanzo e riguardo
+16:31:57.693 [TEMPO] scansione 0.10 s | elaborazione 0.01 | mappe 0.04 | PRM 0.48 | fronte 0.01 | decisione: move
+16:31:57.693 [OK] Tratto 748->1069 confermato libero dal fronte. Eseguo movimento...
+16:31:57.694 [SLOPE-SOURCE] Arco 748->1069: LIVE (long=0.006, lat=0.006)
+16:31:57.700 [SLOPE-CHECK] Arco 748->1069: in uso long=0.006 lat=0.006 | interpolata long=0.017 lat=0.025 | campioni dentro griglia: lungo arco 100%, laterali 100%
+16:31:57.700 [GAIT] Terrain tier: PLAIN (gradient=0.006, roughness=0.001) -> locomotion_hint=1, swing_height=2, ground_mu_hint=0.8, vel_max=0.50 m/s, rot_max=0.60 rad/s
+16:31:57.708 [INFO] Step 1: Rotating to face target...
+16:31:59.315 Arrived at the goal (traveled 0.03m)
+16:31:59.315 [INFO] Step 2: Moving forward 1.13m...
+16:32:02.666 Arrived at the goal (traveled 1.18m)
+16:32:02.679 [TILT] Arco 748->1069: picco roll=0.8 deg, pitch=0.8 deg (25 campioni) | stimato long=0.006 (~0.4 deg), lat=0.006 (~0.4 deg) | tier=PLAIN, 5.0s
+16:32:02.679 [INFO] Spostamento completato con successo su (56.89, -31.74)
+16:32:02.698 [GRAPH_CACHE] Using cached graph
+16:32:02.698 
+16:32:02.698 [WAYPOINT CREATION] Creating new MANUAL waypoint:
+16:32:02.698   Name: wp_16 (manual waypoint format)
+16:32:02.698   Number: 16
+16:32:02.698   Position: (56.859, -31.667, -0.889)
+16:32:02.698   Orientation (yaw): 128.0°
+16:32:02.699   Cell: (1, 1)
+16:32:03.260 [WAYPOINT CREATION] ✓ Successfully created waypoint:
+16:32:03.260   Name: wp_16
+16:32:03.260   ID: twisty-sheep-YC5AbQhMK1dZjZSGVQgeaQ==
+16:32:03.260   Pose saved for future realignment
+16:32:03.261   Cell saved: (1, 1)
+16:32:03.261   Status: 1
+16:32:03.261 
+16:32:03.261 [GRAPH_CACHE] Cache invalidated
+16:32:03.293 [GRAPH_CACHE] Downloading fresh graph from robot...
+16:32:03.304 
+16:32:03.304 [LOCALIZATION STATE] ✓ Robot is LOCALIZED
+16:32:03.304   Waypoint ID: twisty-sheep-YC5AbQhMK1dZjZSGVQgeaQ==
+16:32:03.304   Waypoint Name: wp_16
+16:32:03.304   Position relative to waypoint: (0.000, 0.000, 0.000)
+16:32:03.304 [BRICIOLA] Waypoint wp_16 in (56.86, -31.67), nodo PRM 1069 (traccia: 13 waypoint).
+16:32:03.389 [GROUND-FILTER] scan-passo: 210 celle scartate, fino a 1.38 m sopra il suolo (suolo z=-1.405, stimato sotto il robot su 1696 celle)
+16:32:03.389 [GROUND-FILTER] scan-passo: 475 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota -0.0010 m
+16:32:03.390 [FOOTPRINT-DIAG] scan-passo: celle sotto il corpo marcate ostacolo: 0/800 (0.0%)
+16:32:04.000 [NODI] 38 nodi scartati: meno di 0.30 m di spazio libero dove li vediamo (primi: [1310, 1312, 1387, 1388, 1389, 1390, 1467, 1468]).
+16:32:04.005 [REPLAN FALLITO] Nessun percorso esistente da 1069 a 2460 nel grafo aggiornato. Mantengo il percorso precedente: il fronte sicuro decide comunque fin dove si puo' avanzare.
+16:32:04.007 [FRONTE] 0.65 m confermati su 5.72 m di percorso, avanzamento consentito 0.00 m -- ostacolo a 0.30 m dalla linea centrale in (56.83, -31.00) (minimo 0.30 m)
+16:32:04.007 [TEMPO] scansione 0.08 s | elaborazione 0.00 | mappe 0.05 | PRM 0.57 | fronte 0.00 | decisione: wait
+16:32:04.067 [SUBITO] ostacolo in (56.83, -31.00) sul tratto 1231->1393: lo scarto adesso e cerco un altro percorso, senza aspettare la conferma da fermo (2/4). Direzioni utilizzabili da qui: 12/24.
+16:32:04.072 [SUBITO] Il grafo non offre alternative da qui: resto sul percorso e lascio decidere il fronte.
+16:32:04.072 [FRONTE] Non posso avanzare nemmeno di 0.40 m: riguardo da fermo (1/3 scansioni).
+16:32:04.436 [GROUND-FILTER] scan-passo: 207 celle scartate, fino a 1.38 m sopra il suolo (suolo z=-1.405, stimato sotto il robot su 1696 celle)
+16:32:04.436 [GROUND-FILTER] scan-passo: 432 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota -0.0010 m
+16:32:04.438 [FOOTPRINT-DIAG] scan-passo: celle sotto il corpo marcate ostacolo: 3/801 (0.4%)
+16:32:04.438                  perche': prossimita'=3  rugosita'=0  entrambi=0   (celle non valide sotto il corpo: 0)
+16:32:04.438                  dove: nucleo=0/499  corona esterna=3/302
+16:32:04.862 [REPLAN FALLITO] Nessun percorso esistente da 1069 a 2460 nel grafo aggiornato. Mantengo il percorso precedente: il fronte sicuro decide comunque fin dove si puo' avanzare.
+16:32:04.863 [FRONTE] 0.65 m confermati su 5.72 m di percorso, avanzamento consentito 0.00 m -- ostacolo a 0.30 m dalla linea centrale in (56.83, -31.00) (minimo 0.30 m)
+16:32:04.863 [TEMPO] scansione 0.06 s | elaborazione 0.00 | mappe 0.04 | PRM 0.39 | fronte 0.00 | decisione: wait
+16:32:04.907 [SUBITO] ostacolo in (56.83, -31.00) sul tratto 1231->1393: lo scarto adesso e cerco un altro percorso, senza aspettare la conferma da fermo (3/4). Direzioni utilizzabili da qui: 12/24.
+16:32:04.911 [SUBITO] Il grafo non offre alternative da qui: resto sul percorso e lascio decidere il fronte.
+16:32:04.911 [FRONTE] Non posso avanzare nemmeno di 0.40 m: riguardo da fermo (2/3 scansioni).
+16:32:05.274 [GROUND-FILTER] scan-passo: 192 celle scartate, fino a 1.38 m sopra il suolo (suolo z=-1.405, stimato sotto il robot su 1696 celle)
+16:32:05.274 [GROUND-FILTER] scan-passo: 422 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota -0.0010 m
+16:32:05.276 [FOOTPRINT-DIAG] scan-passo: celle sotto il corpo marcate ostacolo: 3/801 (0.4%)
+16:32:05.276                  perche': prossimita'=3  rugosita'=0  entrambi=0   (celle non valide sotto il corpo: 0)
+16:32:05.276                  dove: nucleo=0/500  corona esterna=3/301
+16:32:05.670 [NODI] 1 nodi scartati: meno di 0.30 m di spazio libero dove li vediamo (primi: [1309]).
+16:32:05.675 [REPLAN FALLITO] Nessun percorso esistente da 1069 a 2460 nel grafo aggiornato. Mantengo il percorso precedente: il fronte sicuro decide comunque fin dove si puo' avanzare.
+16:32:05.676 [FRONTE] 0.65 m confermati su 5.72 m di percorso, avanzamento consentito 0.00 m -- ostacolo a 0.30 m dalla linea centrale in (56.83, -31.00) (minimo 0.30 m)
+16:32:05.676 [TEMPO] scansione 0.06 s | elaborazione 0.00 | mappe 0.03 | PRM 0.36 | fronte 0.00 | decisione: blocked
+16:32:05.676 [BLOCCO] Confermato da vicino: 3 scansioni consecutive senza poter avanzare. Motivo: ostacolo in (56.83, -31.00), sul tratto 1231->1393.
+16:32:05.693 [DATA SAVE] Dati del blocco salvati in iteration_2_cell_1_1_BLOCKED_1.npz
+16:32:05.732 [BLOCCO] Direzioni utilizzabili da qui: 12/24 (-150 gradi: 1.60 m (ruotabile); -165 gradi: 1.37 m (ruotabile); -135 gradi: 1.31 m (ruotabile); -180 gradi: 1.30 m (ruotabile)).
+16:32:05.737 [BLOCCO] Nessuna alternativa dal punto in cui sono. Mi stacco arretrando e rimando la cella.
+16:32:05.760 [RITORNO] dal nodo 1069: dai nodi delle prossime 3 briciole il grafo non arriva comunque all'obiettivo (non dipende da dove sono io). Non torno indietro: rimando subito la cella.
+16:32:07.648 [GRAFO] 18938 archi ammessi su 25120 coppie del reticolo (3321 nodi, passo 0.2500 m)
+16:32:07.651 [TARGET] Cella (1,1): uso il centro geometrico (60.05, -27.23)  [liberi=0 ignoti=380 occupati=1]
+16:32:07.651 [PIANO] Percorsi ammessi solo nelle celle [(0, 0), (0, 1), (1, 1)]: 1220 nodi su 3321. Se serve passare da una cella non visitata, rinuncio a questo lato e passo a un'altra cella.
+16:32:07.653 [NODO] verifica recupero (robot): agganciato al nodo 1069 in (56.89, -31.74), a 0.09 m da (56.86, -31.66) -- nessun nodo nuovo
+16:32:07.654 [NODO] verifica recupero (obiettivo): agganciato al nodo 2460 in (60.05, -27.23), a 0.00 m da (60.05, -27.23) -- nessun nodo nuovo
+16:32:07.659 [SKIP] Nessun percorso alternativo valido o costo superiore a 4. Continuo l'algoritmo normale.
+16:32:07.659 [SIDE] Cell (1,1) side 0b1000 marked explored (now 0b1000)
+16:32:07.659 [DEFER] Cell (1,1) not fully explored yet (sides tried so far: 0b1000) -- leaving it as an open frontier candidate; it will be retried later, in normal priority order, from a side that hasn't been tried yet.
+16:32:07.659 [(1, 0, 7), (0, 2, 2), (1, 1, 6)]
+16:32:07.670 
+16:32:07.670 [ADJACENT] Searching for adjacent unexplored neighbors from cell (0,0)
+16:32:07.670   ✓ Neighbor south: (1,0) with rank=7
+16:32:07.670 [ADJACENT] ✓ Found 1 unexplored neighbors
+16:32:07.670 [ADJACENT] Neighbor with lowest rank: (1,0) rank=7
+16:32:07.670 
+16:32:07.670 [ATTEMPT] Trying to enter cell (1,0) from current position...
+16:32:07.725 [GROUND-FILTER] scan-iniziale: 213 celle scartate, fino a 1.38 m sopra il suolo (suolo z=-1.405, stimato sotto il robot su 1696 celle)
+16:32:07.725 [GROUND-FILTER] scan-iniziale: 372 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota -0.0010 m
+16:32:07.726 [FOOTPRINT-DIAG] scan-cella: celle sotto il corpo marcate ostacolo: 0/801 (0.0%)
+16:32:07.768 [MAP] Mappa globale salvata correttamente in /home/andrea/spotSDK/v2/AutonomousNavigationSpot/MissionMap/Mission_08-10-2026_16-29-16/global_occupancy_map.pkl
+16:32:07.971 [MAP] Mappa globale del terreno salvata correttamente in /home/andrea/spotSDK/v2/AutonomousNavigationSpot/MissionMap/Mission_08-10-2026_16-29-16/global_terrain_map.pkl
+16:32:07.971 [MAP] Dimensione mappe globali -- occupazione: 49926 celle, terreno: 49926 celle
+16:32:07.971 [DATA SAVE] Matrici .npy salvate per cella (1,0)
+16:32:09.685 [GRAFO] 18923 archi ammessi su 25120 coppie del reticolo (3321 nodi, passo 0.2500 m)
+16:32:09.685 [TEMPO] costruzione completa del grafo: 1.71 s
+16:32:09.688 [TARGET] Cella (1,0): uso il centro geometrico (55.06, -27.62)  [liberi=0 ignoti=409 occupati=12]
+16:32:09.689 [PIANO] Percorsi ammessi solo nelle celle [(0, 0), (0, 1), (1, 0)]: 1260 nodi su 3321. Se serve passare da una cella non visitata, rinuncio a questo lato e passo a un'altra cella.
+16:32:09.690 [NODO] partenza tentativo: agganciato al nodo 1069 in (56.89, -31.74), a 0.09 m da (56.86, -31.66) -- nessun nodo nuovo
+16:32:09.711 [GRAPH_CACHE] Using cached graph
+16:32:09.711 
+16:32:09.711 [WAYPOINT CREATION] Creating new MANUAL waypoint:
+16:32:09.711   Name: wp_17 (manual waypoint format)
+16:32:09.711   Number: 17
+16:32:09.711   Position: (56.857, -31.657, -0.888)
+16:32:09.711   Orientation (yaw): 128.0°
+16:32:09.711   Cell: (1, 0)
+16:32:09.815 [WAYPOINT CREATION] ✓ Successfully created waypoint:
+16:32:09.815   Name: wp_17
+16:32:09.815   ID: ane-jaguar-+7YlIQ9P2AiWENcCDoytPw==
+16:32:09.815   Pose saved for future realignment
+16:32:09.815   Cell saved: (1, 0)
+16:32:09.815   Status: 1
+16:32:09.815 
+16:32:09.815 [GRAPH_CACHE] Cache invalidated
+16:32:09.822 [GRAPH_CACHE] Downloading fresh graph from robot...
+16:32:09.831 
+16:32:09.831 [LOCALIZATION STATE] ✓ Robot is LOCALIZED
+16:32:09.831   Waypoint ID: ane-jaguar-+7YlIQ9P2AiWENcCDoytPw==
+16:32:09.831   Waypoint Name: wp_17
+16:32:09.831   Position relative to waypoint: (0.000, 0.000, 0.000)
+16:32:09.831 [BRICIOLA] Waypoint wp_17 in (56.86, -31.66), nodo PRM 1069 (traccia: 14 waypoint).
+16:32:09.833 [NODO] obiettivo cella (1,0): agganciato al nodo 2440 in (55.06, -27.62), a 0.00 m da (55.06, -27.62) -- nessun nodo nuovo
+16:32:09.933 [GROUND-FILTER] scan-passo: 193 celle scartate, fino a 1.38 m sopra il suolo (suolo z=-1.405, stimato sotto il robot su 1696 celle)
+16:32:09.933 [GROUND-FILTER] scan-passo: 378 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota -0.0008 m
+16:32:09.935 [FOOTPRINT-DIAG] scan-passo: celle sotto il corpo marcate ostacolo: 3/800 (0.4%)
+16:32:09.935                  perche': prossimita'=3  rugosita'=0  entrambi=0   (celle non valide sotto il corpo: 0)
+16:32:09.935                  dove: nucleo=0/501  corona esterna=3/299
+16:32:10.313 [REPLAN STABILE] Percorso invariato da 1069 a 2440 (238 nodi locali rivalutati): l'alternativa non supera la soglia di stabilita'. Proseguo sul piano corrente.
+16:32:10.316 [SCORCIATOIA] Tratto diretto confermato libero verso il nodo 1227: salto 1 nodi intermedi [1148].
+16:32:10.318 [FRONTE] 2.18 m confermati su 5.45 m di percorso, avanzamento consentito 1.53 m -- si ferma sul bordo dei dati in (54.91, -30.74): avanzo e riguardo
+16:32:10.318 [TEMPO] scansione 0.08 s | elaborazione 0.00 | mappe 0.04 | PRM 0.34 | fronte 0.00 | decisione: move
+16:32:10.318 [OK] Tratto 1069->1227 confermato libero dal fronte. Eseguo movimento...
+16:32:10.319 [SLOPE-SOURCE] Arco 1069->1227: LIVE (long=0.010, lat=0.012)
+16:32:10.325 [SLOPE-CHECK] Arco 1069->1227: in uso long=0.010 lat=0.012 | interpolata long=0.028 lat=0.042 | campioni dentro griglia: lungo arco 100%, laterali 100%
+16:32:10.325 [GAIT] Terrain tier: PLAIN (gradient=0.012, roughness=0.002) -> locomotion_hint=1, swing_height=2, ground_mu_hint=0.8, vel_max=0.50 m/s, rot_max=0.60 rad/s
+16:32:10.337 [INFO] Step 1: Rotating to face target...
+16:32:12.778 Arrived at the goal (traveled 0.04m)
+16:32:12.778 [INFO] Step 2: Moving forward 1.06m...
+16:32:16.349 Arrived at the goal (traveled 1.11m)
+16:32:16.386 [TILT] Arco 1069->1227: picco roll=0.7 deg, pitch=0.4 deg (30 campioni) | stimato long=0.010 (~0.6 deg), lat=0.012 (~0.7 deg) | tier=PLAIN, 6.1s
+16:32:16.386 [INFO] Spostamento completato con successo su (55.85, -31.32)
+16:32:16.408 [GRAPH_CACHE] Using cached graph
+16:32:16.409 
+16:32:16.409 [WAYPOINT CREATION] Creating new MANUAL waypoint:
+16:32:16.409   Name: wp_18 (manual waypoint format)
+16:32:16.409   Number: 18
+16:32:16.409   Position: (55.774, -31.297, -0.893)
+16:32:16.409   Orientation (yaw): 161.1°
+16:32:16.409   Cell: (1, 0)
+16:32:16.908 [WAYPOINT CREATION] ✓ Successfully created waypoint:
+16:32:16.909   Name: wp_18
+16:32:16.909   ID: curved-dugong-Zgip1V20VN5.RWgiJ.OuQg==
+16:32:16.909   Pose saved for future realignment
+16:32:16.909   Cell saved: (1, 0)
+16:32:16.909   Status: 1
+16:32:16.909 
+16:32:16.909 [GRAPH_CACHE] Cache invalidated
+16:32:16.918 [GRAPH_CACHE] Downloading fresh graph from robot...
+16:32:16.945 
+16:32:16.945 [LOCALIZATION STATE] ✓ Robot is LOCALIZED
+16:32:16.945   Waypoint ID: curved-dugong-Zgip1V20VN5.RWgiJ.OuQg==
+16:32:16.946   Waypoint Name: wp_18
+16:32:16.946   Position relative to waypoint: (0.000, 0.000, 0.000)
+16:32:16.946 [BRICIOLA] Waypoint wp_18 in (55.77, -31.30), nodo PRM 1227 (traccia: 15 waypoint).
+16:32:17.039 [GROUND-FILTER] scan-passo: 340 celle scartate, fino a 1.40 m sopra il suolo (suolo z=-1.408, stimato sotto il robot su 1696 celle)
+16:32:17.039 [GROUND-FILTER] scan-passo: 1977 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota +0.0000 m
+16:32:17.042 [FOOTPRINT-DIAG] scan-passo: celle sotto il corpo marcate ostacolo: 19/798 (2.4%)
+16:32:17.042                  perche': prossimita'=19  rugosita'=0  entrambi=0   (celle non valide sotto il corpo: 0)
+16:32:17.042                  dove: nucleo=0/504  corona esterna=19/294
+16:32:17.576 [NODI] 14 nodi scartati: meno di 0.30 m di spazio libero dove li vediamo (primi: [1057, 1307, 1308, 1387, 1466, 1544, 1545, 1546]).
+16:32:17.578 [REPLAN FALLITO] Nessun percorso esistente da 1227 a 2440 nel grafo aggiornato. Mantengo il percorso precedente: il fronte sicuro decide comunque fin dove si puo' avanzare.
+16:32:17.580 [FRONTE] 0.57 m confermati su 4.30 m di percorso, avanzamento consentito 0.00 m -- ostacolo a 0.28 m dalla linea centrale in (55.27, -31.05) (minimo 0.30 m)
+16:32:17.580 [TEMPO] scansione 0.09 s | elaborazione 0.01 | mappe 0.04 | PRM 0.50 | fronte 0.00 | decisione: wait
+16:32:17.612 [SUBITO] ostacolo in (55.27, -31.05) sul tratto 1306->1466: lo scarto adesso e cerco un altro percorso, senza aspettare la conferma da fermo (1/4). Direzioni utilizzabili da qui: 14/24.
+16:32:17.615 [SUBITO] Il grafo non offre alternative da qui: resto sul percorso e lascio decidere il fronte.
+16:32:17.615 [FRONTE] Non posso avanzare nemmeno di 0.40 m: riguardo da fermo (1/3 scansioni).
+16:32:18.004 [GROUND-FILTER] scan-passo: 346 celle scartate, fino a 1.39 m sopra il suolo (suolo z=-1.408, stimato sotto il robot su 1696 celle)
+16:32:18.004 [GROUND-FILTER] scan-passo: 1945 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota +0.0000 m
+16:32:18.007 [FOOTPRINT-DIAG] scan-passo: celle sotto il corpo marcate ostacolo: 27/798 (3.4%)
+16:32:18.007                  perche': prossimita'=27  rugosita'=0  entrambi=0   (celle non valide sotto il corpo: 0)
+16:32:18.007                  dove: nucleo=0/502  corona esterna=27/296
+16:32:18.512 [NODI] 4 nodi scartati: meno di 0.30 m di spazio libero dove li vediamo (primi: [1307, 1308, 1386, 1387]).
+16:32:18.514 [REPLAN FALLITO] Nessun percorso esistente da 1227 a 2440 nel grafo aggiornato. Mantengo il percorso precedente: il fronte sicuro decide comunque fin dove si puo' avanzare.
+16:32:18.515 [FRONTE] 0.57 m confermati su 4.30 m di percorso, avanzamento consentito 0.00 m -- ostacolo a 0.27 m dalla linea centrale in (55.27, -31.05) (minimo 0.30 m)
+16:32:18.516 [TEMPO] scansione 0.08 s | elaborazione 0.01 | mappe 0.04 | PRM 0.47 | fronte 0.00 | decisione: wait
+16:32:18.548 [SUBITO] ostacolo in (55.27, -31.05) sul tratto 1306->1466: lo scarto adesso e cerco un altro percorso, senza aspettare la conferma da fermo (2/4). Direzioni utilizzabili da qui: 14/24.
+16:32:18.551 [SUBITO] Il grafo non offre alternative da qui: resto sul percorso e lascio decidere il fronte.
+16:32:18.551 [FRONTE] Non posso avanzare nemmeno di 0.40 m: riguardo da fermo (2/3 scansioni).
+16:32:18.919 [GROUND-FILTER] scan-passo: 347 celle scartate, fino a 1.39 m sopra il suolo (suolo z=-1.408, stimato sotto il robot su 1696 celle)
+16:32:18.919 [GROUND-FILTER] scan-passo: 1945 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota -0.0008 m
+16:32:18.921 [FOOTPRINT-DIAG] scan-passo: celle sotto il corpo marcate ostacolo: 25/799 (3.1%)
+16:32:18.921                  perche': prossimita'=25  rugosita'=0  entrambi=0   (celle non valide sotto il corpo: 0)
+16:32:18.921                  dove: nucleo=0/504  corona esterna=25/295
+16:32:19.344 [NODI] 3 nodi scartati: meno di 0.30 m di spazio libero dove li vediamo (primi: [1307, 1308, 1387]).
+16:32:19.347 [REPLAN FALLITO] Nessun percorso esistente da 1227 a 2440 nel grafo aggiornato. Mantengo il percorso precedente: il fronte sicuro decide comunque fin dove si puo' avanzare.
+16:32:19.348 [FRONTE] 0.57 m confermati su 4.30 m di percorso, avanzamento consentito 0.00 m -- ostacolo a 0.27 m dalla linea centrale in (55.27, -31.05) (minimo 0.30 m)
+16:32:19.348 [TEMPO] scansione 0.07 s | elaborazione 0.00 | mappe 0.03 | PRM 0.39 | fronte 0.00 | decisione: blocked
+16:32:19.348 [BLOCCO] Confermato da vicino: 3 scansioni consecutive senza poter avanzare. Motivo: ostacolo in (55.27, -31.05), sul tratto 1306->1466.
+16:32:19.371 [DATA SAVE] Dati del blocco salvati in iteration_3_cell_1_0_BLOCKED_1.npz
+16:32:19.401 [BLOCCO] Direzioni utilizzabili da qui: 14/24 (-45 gradi: 2.08 m (ruotabile); -30 gradi: 1.57 m (ruotabile); -120 gradi: 1.54 m (ruotabile); -60 gradi: 1.54 m (ruotabile)).
+16:32:19.404 [BLOCCO] Nessuna alternativa dal punto in cui sono. Mi stacco arretrando e rimando la cella.
+16:32:19.419 [RITORNO] dal nodo 1227: dai nodi delle prossime 3 briciole il grafo non arriva comunque all'obiettivo (non dipende da dove sono io). Non torno indietro: rimando subito la cella.
+16:32:21.214 [GRAFO] 18687 archi ammessi su 25120 coppie del reticolo (3321 nodi, passo 0.2500 m)
+16:32:21.218 [TARGET] Cella (1,0): uso il centro geometrico (55.06, -27.62)  [liberi=0 ignoti=396 occupati=25]
+16:32:21.218 [PIANO] Percorsi ammessi solo nelle celle [(0, 0), (0, 1), (1, 0)]: 1260 nodi su 3321. Se serve passare da una cella non visitata, rinuncio a questo lato e passo a un'altra cella.
+16:32:21.220 [NODO] verifica recupero (robot): agganciato al nodo 1227 in (55.85, -31.32), a 0.08 m da (55.77, -31.29) -- nessun nodo nuovo
+16:32:21.221 [NODO] verifica recupero (obiettivo): agganciato al nodo 2440 in (55.06, -27.62), a 0.00 m da (55.06, -27.62) -- nessun nodo nuovo
+16:32:21.224 [SKIP] Nessun percorso alternativo valido o costo superiore a 4. Continuo l'algoritmo normale.
+16:32:21.224 [SIDE] Cell (1,0) side 0b1000 marked explored (now 0b1000)
+16:32:21.224 [DEFER] Cell (1,0) not fully explored yet (sides tried so far: 0b1000) -- leaving it as an open frontier candidate; it will be retried later, in normal priority order, from a side that hasn't been tried yet.
+16:32:21.224 [(0, 2, 2), (1, 1, 6), (1, 0, 7)]
+16:32:21.235 
+16:32:21.235 [ADJACENT] Searching for adjacent unexplored neighbors from cell (0,0)
+16:32:21.236   ✗ Neighbor south: (1,0) already tried from this side and failed -- skipping for now
+16:32:21.236 [ADJACENT] No adjacent unexplored neighbors found
+16:32:21.236 
+16:32:21.236 [FRONTIER_RANK] Searching for cell with lowest rank among 3 frontier cells
+16:32:21.236   Cell (0,2): rank=2
+16:32:21.236   Cell (1,1): rank=6
+16:32:21.236   Cell (1,0): rank=7
+16:32:21.236 [FRONTIER_RANK] ✓ Cell with lowest rank: (0,2) rank=2
+16:32:21.236 [WAYPOINTS] Found 5 manual waypoints with cell data
+16:32:21.236 [NEAREST_WP] Found adjacent waypoint at (0, 1)
+16:32:21.236 [WAYPOINTS] Found 5 manual waypoints with cell data
+16:32:21.236 [SKIP-ROUND] Cell (0,2) would be approached from the same side already tried and failed -- trying the next-lowest-rank candidate instead for this pass.
+16:32:21.236 
+16:32:21.236 [FRONTIER_RANK] Searching for cell with lowest rank among 2 frontier cells
+16:32:21.236   Cell (1,1): rank=6
+16:32:21.236   Cell (1,0): rank=7
+16:32:21.236 [FRONTIER_RANK] ✓ Cell with lowest rank: (1,1) rank=6
+16:32:21.236 [WAYPOINTS] Found 5 manual waypoints with cell data
+16:32:21.236 [NEAREST_WP] Found adjacent waypoint at (0, 1)
+16:32:21.236 [WAYPOINTS] Found 5 manual waypoints with cell data
+16:32:21.236 [SKIP-ROUND] Cell (1,1) would be approached from the same side already tried and failed -- trying the next-lowest-rank candidate instead for this pass.
+16:32:21.236 
+16:32:21.236 [FRONTIER_RANK] Searching for cell with lowest rank among 1 frontier cells
+16:32:21.236   Cell (1,0): rank=7
+16:32:21.236 [FRONTIER_RANK] ✓ Cell with lowest rank: (1,0) rank=7
+16:32:21.236 [WAYPOINTS] Found 5 manual waypoints with cell data
+16:32:21.236 [NEAREST_WP] Found adjacent waypoint at (0, 0)
+16:32:21.236 [WAYPOINTS] Found 5 manual waypoints with cell data
+16:32:21.236 [SKIP-ROUND] Cell (1,0) would be approached from the same side already tried and failed -- trying the next-lowest-rank candidate instead for this pass.
+16:32:21.236 [FRONTIER_RANK] Empty frontier list
+16:32:21.236 [(1, 1, 6), (1, 0, 7)]
+16:32:21.244 
+16:32:21.244 [ADJACENT] Searching for adjacent unexplored neighbors from cell (0,0)
+16:32:21.244   ✗ Neighbor south: (1,0) already tried from this side and failed -- skipping for now
+16:32:21.244 [ADJACENT] No adjacent unexplored neighbors found
+16:32:21.244 
+16:32:21.244 [FRONTIER_RANK] Searching for cell with lowest rank among 2 frontier cells
+16:32:21.244   Cell (1,1): rank=6
+16:32:21.244   Cell (1,0): rank=7
+16:32:21.244 [FRONTIER_RANK] ✓ Cell with lowest rank: (1,1) rank=6
+16:32:21.244 [WAYPOINTS] Found 5 manual waypoints with cell data
+16:32:21.244 [NEAREST_WP] Found adjacent waypoint at (0, 1)
+16:32:21.244 [WAYPOINTS] Found 5 manual waypoints with cell data
+16:32:21.244 [SKIP-ROUND] Cell (1,1) would be approached from the same side already tried and failed -- trying the next-lowest-rank candidate instead for this pass.
+16:32:21.244 
+16:32:21.244 [FRONTIER_RANK] Searching for cell with lowest rank among 1 frontier cells
+16:32:21.244   Cell (1,0): rank=7
+16:32:21.244 [FRONTIER_RANK] ✓ Cell with lowest rank: (1,0) rank=7
+16:32:21.244 [WAYPOINTS] Found 5 manual waypoints with cell data
+16:32:21.244 [NEAREST_WP] Found adjacent waypoint at (0, 0)
+16:32:21.244 [WAYPOINTS] Found 5 manual waypoints with cell data
+16:32:21.244 [SKIP-ROUND] Cell (1,0) would be approached from the same side already tried and failed -- trying the next-lowest-rank candidate instead for this pass.
+16:32:21.244 [FRONTIER_RANK] Empty frontier list
+16:32:21.244 [(1, 0, 7)]
+16:32:21.252 
+16:32:21.252 [ADJACENT] Searching for adjacent unexplored neighbors from cell (0,0)
+16:32:21.252   ✗ Neighbor south: (1,0) already tried from this side and failed -- skipping for now
+16:32:21.252 [ADJACENT] No adjacent unexplored neighbors found
+16:32:21.252 
+16:32:21.252 [FRONTIER_RANK] Searching for cell with lowest rank among 1 frontier cells
+16:32:21.252   Cell (1,0): rank=7
+16:32:21.252 [FRONTIER_RANK] ✓ Cell with lowest rank: (1,0) rank=7
+16:32:21.252 [WAYPOINTS] Found 5 manual waypoints with cell data
+16:32:21.252 [NEAREST_WP] Found adjacent waypoint at (0, 0)
+16:32:21.252 [WAYPOINTS] Found 5 manual waypoints with cell data
+16:32:21.252 [SKIP-ROUND] Cell (1,0) would be approached from the same side already tried and failed -- trying the next-lowest-rank candidate instead for this pass.
+16:32:21.252 [FRONTIER_RANK] Empty frontier list
+16:32:21.252 
+16:32:21.252 --- Environment Map ---
+16:32:21.252 1 1 0 0
+16:32:21.252 0 0 0 0
+16:32:21.252 Current cell: (0, 1)
+16:32:21.252 -----------------------
+16:32:21.252 
+16:32:21.271 [GRAPH_CACHE] Using cached graph
+16:32:21.271 
+16:32:21.271 [WAYPOINT CREATION] Creating new MANUAL waypoint:
+16:32:21.271   Name: wp_19 (manual waypoint format)
+16:32:21.271   Number: 19
+16:32:21.271   Position: (55.773, -31.294, -0.892)
+16:32:21.271   Orientation (yaw): 161.1°
+16:32:21.272   Cell: (0, 0)
+16:32:21.398 [WAYPOINT CREATION] ✓ Successfully created waypoint:
+16:32:21.398   Name: wp_19
+16:32:21.398   ID: crass-swine-6cI1nmYswNiLq+ewE92TAw==
+16:32:21.398   Pose saved for future realignment
+16:32:21.398   Cell saved: (0, 0)
+16:32:21.398   Status: 1
+16:32:21.398 
+16:32:21.398 [GRAPH_CACHE] Cache invalidated
+16:32:21.398 [FINAL SCAN] Acquiring one last look-around before returning to start...
+16:32:21.456 [GROUND-FILTER] scan-finale: 337 celle scartate, fino a 1.40 m sopra il suolo (suolo z=-1.408, stimato sotto il robot su 1696 celle)
+16:32:21.456 [GROUND-FILTER] scan-finale: 1944 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota -0.0003 m
+16:32:21.511 [FINAL SCAN] Done -- global map now includes the final look-around.
+16:32:21.511 
+16:32:21.511 ================ [PRM MISSION SUMMARY] ================
+16:32:21.511 Fonte pendenza usata nel costo degli archi (totale 162090 query):
+16:32:21.511   live           :  13607  (  8.4%)
+16:32:21.511   global_map     :   6582  (  4.1%)
+16:32:21.511   fallback_nodes : 141901  ( 87.5%)
+16:32:21.511 Veti -- archi DISTINTI (e, tra parentesi, valutazioni totali, che contano lo stesso arco a ogni refresh):
+16:32:21.512   longitudinale: 0 (0)  laterale: 1 (1)  occupazione: 6509 (110975)
+16:32:21.512 Pendenza massima misurata su un arco -- longitudinale: 0.422, laterale: 1.018 (soglia veto 0.600)
+16:32:21.512 Geometria del profilo d'arco -- base 0.25 m, fetta laterale +/-0.30 m
+16:32:21.512 Pesi del costo -- alpha=1.0, beta(long)=2.0, beta_lateral=2.0, gamma=0.0
+16:32:21.512 Flip del veto pendenza vicino soglia (possibile oscillazione): 0
+16:32:21.512 =========================================================
+16:32:21.512 
+16:32:21.512 ================ [MISSION STATS] ================
+16:32:21.512 Distribuzione tier di gait (totale 24 passi):
+16:32:21.512   PLAIN     :     24  (100.0%)
+16:32:21.512   MODERATE  :      0  (  0.0%)
+16:32:21.512   HARD      :      0  (  0.0%)
+16:32:21.512 Ripianificazioni totali: 8
+16:32:21.512 Segmenti registrati nel CSV: 24
+16:32:21.512 Salvataggi .npz per archi vicino soglia: 0
+16:32:21.512 Blocchi confermati dal fronte: 4, arresti a meta' movimento: 6, rotazioni rifiutate: 9, arretramenti dritti: 2, obiettivi riscelti: 3, scorciatoie: 16
+16:32:21.512 Avanzamenti nel cono di rotazione: 0, arretramenti evitati perche' inutili: 0, ripianificazioni immediate: 11
+16:32:21.512 Ritorni con GraphNav: 3 riusciti, 0 falliti (ripiego a zampe); nodi PRM scartati perche' dentro ostacoli: 553
+16:32:21.512 Trappole riconosciute dal ventaglio: 0, passi rifiutati per mancanza di uscite all'arrivo: 0
+16:32:21.512 Cadute: 0, rialzate da solo: 0
+16:32:21.512 Spostamenti GraphNav riusciti: 3, falliti: 0
+16:32:21.512 Scansioni scartate (layer mancanti o non allineati): ciclo principale 0, controllo in movimento 0
+16:32:21.512 Pacchetti di scansione salvati: 49
+16:32:21.512 [TEMPO] Ripartizione del tempo misurato (122 s):
+16:32:21.512   movimento                  89.9 s  ( 73.8%)
+16:32:21.512   PRM e ripianificazione     16.6 s  ( 13.6%)
+16:32:21.512   costruzione grafo           9.9 s  (  8.2%)
+16:32:21.512   scansione                   3.3 s  (  2.7%)
+16:32:21.512   mappe globali               1.5 s  (  1.2%)
+16:32:21.512   dati figure                 0.3 s  (  0.2%)
+16:32:21.512   elaborazione griglia        0.2 s  (  0.2%)
+16:32:21.512   fronte e decisione          0.2 s  (  0.1%)
+16:32:21.512 ===================================================
+16:32:21.512 
+16:32:21.520 [GRAPH_CACHE] Downloading fresh graph from robot...
+16:32:21.662 [GRAPH_CACHE] Cache invalidated
+16:32:21.662 [GRAPHNAV] prima del ritorno a wp_0: 13 scorciatoie dalla mappa globale (waypoint a meno di 2.0 m, linea vista libera) + 0 da Spot (chiusure d'anello con controllo di collisione).
+16:32:21.687 Created 0 new edge(s).
+16:32:21.694 Cleaning up recording...
+16:32:22.728 Successfully stopped recording a map.
+16:32:22.729 
+16:32:22.729 [========================================]
+16:32:22.729 [ANCHORING] Avvio ottimizzazione globale dell'ancoraggio...
+16:32:22.745 [ANCHORING] ✓ Ottimizzazione completata!
+16:32:22.745 [ANCHORING] Status: 1, Iterazioni: 2, Costo finale: 36957.3369
+16:32:22.745 [========================================]
+16:32:22.745 
+16:32:22.745 [GRAPH_CACHE] Cache invalidated
+16:32:22.745 [GRAPH_CACHE] Downloading fresh graph from robot...
+16:32:22.782 [GRAPH_CACHE] Cache invalidated
+16:32:22.782 [GRAPHNAV] ritorno a wp_0: avvio (massimo 480 s, 0.5 m/s).
+16:32:29.650 [GRAPHNAV] ritorno a wp_0: arrivato in 7 s.
+16:32:35.692 [GRAPH_CACHE] Downloading fresh graph from robot...
+16:32:35.703 [MAP DOWNLOAD] New map will be saved to: Grafo_08-10-2026_16-32-35
+16:32:35.703 
+16:32:35.703 [MAP DOWNLOAD] Starting download...
+16:32:35.703 [MAP DOWNLOAD] Destination: Grafo_08-10-2026_16-32-35
+16:32:35.703 [MAP DOWNLOAD] Graph downloaded with 32 waypoints and 47 edges
+16:32:35.844 Downloaded 1 of the total 32 waypoint snapshots.
+16:32:36.010 Downloaded 2 of the total 32 waypoint snapshots.
+16:32:36.070 Downloaded 3 of the total 32 waypoint snapshots.
+16:32:36.146 Downloaded 4 of the total 32 waypoint snapshots.
+16:32:36.269 Downloaded 5 of the total 32 waypoint snapshots.
+16:32:36.398 Downloaded 6 of the total 32 waypoint snapshots.
+16:32:36.544 Downloaded 7 of the total 32 waypoint snapshots.
+16:32:36.773 Downloaded 8 of the total 32 waypoint snapshots.
+16:32:36.827 Downloaded 9 of the total 32 waypoint snapshots.
+16:32:36.993 Downloaded 10 of the total 32 waypoint snapshots.
+16:32:37.085 Downloaded 11 of the total 32 waypoint snapshots.
+16:32:37.227 Downloaded 12 of the total 32 waypoint snapshots.
+16:32:37.362 Downloaded 13 of the total 32 waypoint snapshots.
+16:32:37.417 Downloaded 14 of the total 32 waypoint snapshots.
+16:32:37.471 Downloaded 15 of the total 32 waypoint snapshots.
+16:32:37.613 Downloaded 16 of the total 32 waypoint snapshots.
+16:32:37.767 Downloaded 17 of the total 32 waypoint snapshots.
+16:32:37.949 Downloaded 18 of the total 32 waypoint snapshots.
+16:32:38.011 Downloaded 19 of the total 32 waypoint snapshots.
+16:32:38.168 Downloaded 20 of the total 32 waypoint snapshots.
+16:32:38.331 Downloaded 21 of the total 32 waypoint snapshots.
+16:32:38.496 Downloaded 22 of the total 32 waypoint snapshots.
+16:32:38.551 Downloaded 23 of the total 32 waypoint snapshots.
+16:32:38.705 Downloaded 24 of the total 32 waypoint snapshots.
+16:32:38.836 Downloaded 25 of the total 32 waypoint snapshots.
+16:32:38.963 Downloaded 26 of the total 32 waypoint snapshots.
+16:32:39.017 Downloaded 27 of the total 32 waypoint snapshots.
+16:32:39.049 Downloaded 28 of the total 32 waypoint snapshots.
+16:32:39.171 Downloaded 29 of the total 32 waypoint snapshots.
+16:32:39.293 Downloaded 30 of the total 32 waypoint snapshots.
+16:32:39.454 Downloaded 31 of the total 32 waypoint snapshots.
+16:32:39.512 Downloaded 32 of the total 32 waypoint snapshots.
+16:32:39.535 Downloaded 1 of the total 1 edge snapshots.
+16:32:39.546 Downloaded 2 of the total 2 edge snapshots.
+16:32:39.552 Downloaded 3 of the total 3 edge snapshots.
+16:32:39.559 Downloaded 4 of the total 4 edge snapshots.
+16:32:39.565 Downloaded 5 of the total 5 edge snapshots.
+16:32:39.573 Downloaded 6 of the total 6 edge snapshots.
+16:32:39.580 Downloaded 7 of the total 7 edge snapshots.
+16:32:39.589 Downloaded 8 of the total 8 edge snapshots.
+16:32:39.601 Downloaded 9 of the total 9 edge snapshots.
+16:32:39.608 Downloaded 10 of the total 10 edge snapshots.
+16:32:39.614 Downloaded 11 of the total 11 edge snapshots.
+16:32:39.621 Downloaded 12 of the total 12 edge snapshots.
+16:32:39.628 Downloaded 13 of the total 13 edge snapshots.
+16:32:39.635 Downloaded 14 of the total 14 edge snapshots.
+16:32:39.645 Downloaded 15 of the total 15 edge snapshots.
+16:32:39.652 Downloaded 16 of the total 16 edge snapshots.
+16:32:39.659 Downloaded 17 of the total 17 edge snapshots.
+16:32:39.668 Downloaded 18 of the total 18 edge snapshots.
+16:32:39.679 Downloaded 19 of the total 19 edge snapshots.
+16:32:39.688 Downloaded 20 of the total 20 edge snapshots.
+16:32:39.694 Downloaded 21 of the total 21 edge snapshots.
+16:32:39.700 Downloaded 22 of the total 22 edge snapshots.
+16:32:39.710 Downloaded 23 of the total 23 edge snapshots.
+16:32:39.720 Downloaded 24 of the total 24 edge snapshots.
+16:32:39.738 Downloaded 25 of the total 25 edge snapshots.
+16:32:39.744 Downloaded 26 of the total 26 edge snapshots.
+16:32:39.751 Downloaded 27 of the total 27 edge snapshots.
+16:32:39.758 Downloaded 28 of the total 28 edge snapshots.
+16:32:39.765 Downloaded 29 of the total 29 edge snapshots.
+16:32:39.775 Downloaded 30 of the total 30 edge snapshots.
+16:32:39.791 Downloaded 31 of the total 31 edge snapshots.
+16:32:39.799 Downloaded 32 of the total 32 edge snapshots.
+16:32:39.807 Downloaded 33 of the total 33 edge snapshots.
+16:32:39.814 Downloaded 34 of the total 34 edge snapshots.
+16:32:39.821 Downloaded 35 of the total 35 edge snapshots.
+16:32:39.828 Downloaded 36 of the total 36 edge snapshots.
+16:32:39.834 Downloaded 37 of the total 37 edge snapshots.
+16:32:39.840 Downloaded 38 of the total 38 edge snapshots.
+16:32:39.845 Downloaded 39 of the total 39 edge snapshots.
+16:32:39.851 Downloaded 40 of the total 40 edge snapshots.
+16:32:39.865 Downloaded 41 of the total 41 edge snapshots.
+16:32:39.875 Downloaded 42 of the total 42 edge snapshots.
+16:32:39.882 Downloaded 43 of the total 43 edge snapshots.
+16:32:39.893 Downloaded 44 of the total 44 edge snapshots.
+16:32:39.900 Downloaded 45 of the total 45 edge snapshots.
+16:32:39.905 Downloaded 46 of the total 46 edge snapshots.
+16:32:39.910 Downloaded 47 of the total 47 edge snapshots.
+16:32:39.910 [MAP DOWNLOAD] ✓ Map successfully saved to: /home/andrea/spotSDK/v2/AutonomousNavigationSpot/graph/Mission_08-10-2026_16-29-16/Grafo_08-10-2026_16-32-35
+16:32:39.920 [ESTOP] Robot stopped

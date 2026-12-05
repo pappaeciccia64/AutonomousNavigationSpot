@@ -1,0 +1,82 @@
+{
+  "prm": {
+    "slope_source_counts": {
+      "live": 13607,
+      "global_map": 6582,
+      "fallback_nodes": 141901
+    },
+    "veto_evaluations": {
+      "longitudinal": 0,
+      "lateral": 1,
+      "occupancy": 110975
+    },
+    "veto_distinct_arcs": {
+      "longitudinal": 0,
+      "lateral": 1,
+      "occupancy": 6509
+    },
+    "max_slope_seen": {
+      "long": 0.4220130619884925,
+      "lat": 1.0175000627835595
+    },
+    "slope_flip_count": 0,
+    "slope_threshold": 0.6,
+    "slope_baseline_m": 0.25,
+    "lateral_slice_half_width_m": 0.3,
+    "beta": 2.0,
+    "beta_lateral": 2.0,
+    "gamma": 0.0,
+    "alpha": 1.0
+  },
+  "mission_stats": {
+    "gait_tier_counts": {
+      "PLAIN": 24,
+      "MODERATE": 0,
+      "HARD": 0
+    },
+    "replan_count": 8,
+    "near_threshold_saves": 0,
+    "segments_logged": 24,
+    "last_tier": "PLAIN",
+    "time_s": {
+      "costruzione grafo": 9.938366685033543,
+      "dati figure": 0.2944061000016518,
+      "scansione": 3.2547066621482372,
+      "elaborazione griglia": 0.22943883994594216,
+      "mappe globali": 1.4673480150231626,
+      "PRM e ripianificazione": 16.62866296802531,
+      "fronte e decisione": 0.15084425997338258,
+      "movimento": 89.87134861946106
+    },
+    "scan_bundles": 49,
+    "frontier_blocks": 4,
+    "frontier_aborts": 6,
+    "rotation_refusals": 9,
+    "straight_retreats": 2,
+    "goal_repicks": 3,
+    "cone_moves": 0,
+    "retreats_suppressed": 0,
+    "early_replans": 11,
+    "traps_detected": 0,
+    "arrival_refusals": 0,
+    "graphnav_backtracks": 3,
+    "graphnav_backtrack_fail": 0,
+    "nodes_pruned": 553,
+    "rotation_maneuvers": 0,
+    "shortcuts": 16,
+    "falls": 0,
+    "self_rights": 0,
+    "graphnav_ok": 3,
+    "graphnav_fail": 0,
+    "graphnav_shortcuts": 3,
+    "backtracks_skipped": 3
+  },
+  "lateral_slope_cost_multiplier": 1.0,
+  "slope_threshold": 0.6,
+  "near_threshold_margin_fraction": 0.15,
+  "slope_baseline_m": 0.25,
+  "lateral_slice_half_width_m": 0.3,
+  "min_arc_sample_fraction": 0.5,
+  "terrain_valid_min": 0.5,
+  "goal_reached_tolerance_m": 0.65
+}

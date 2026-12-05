@@ -30,8 +30,9 @@ check / compare print what differs (first scans, first edges, first log lines) a
 if anything does. A difference is not necessarily a bug: if the step was meant to change
 behaviour, say so in its commit and record a new snapshot.
 
-The mission data (MissionMap/, MissionLogs/, graph/) are not in git: --data is the folder
-that holds them (default: the repository of this script).
+The missions it reads are among those tracked in the repository (README, "Missions in the
+repository"); --data is the folder that holds MissionMap/, MissionLogs/ (default: the
+repository of this script).
 """
 import argparse
 import contextlib

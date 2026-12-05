@@ -1,0 +1,856 @@
+13:01:27.706 [LOG] Full copy of the output to file: /data/home/spot/ans/code/MissionLogs/Mission_09-11-2026_13-01-27/mission_log.txt
+13:01:27.707 [LOG] Log folder: /data/home/spot/ans/code/MissionLogs/Mission_09-11-2026_13-01-27  |  data and images: /data/home/spot/ans/code/MissionMap/Mission_09-11-2026_13-01-27
+13:01:27.708 [CONFIG] SWITCHES: MISSION_GRAPH_SAMPLING=random  BATCH_SLOPES=True  REFRESH_BATCH_SLOPES=True  INCREMENTAL_REFRESH=True  PLANE_SLOPES=True  LOW_OBSTACLE_FILTER=True  PATH_COMMAND_FOR_LEGS=True  CONTINUOUS_MOTION=True  CHAIN_CELLS=True  CHAIN_REUSE_SCAN=True  CHAIN_ON_SEEN=True  PLAN_ONLY_EXPLORED_CELLS=True  PLAN_ALSO_SHARED_NEIGHBOUR_CELLS=True  CELL_SEEN_EXPLORED=True  SEEN_BEFORE_MOVING=True  GOAL_CENTRE_FIRST=True  GRAPHNAV_SHORTCUTS=True  GRAPHNAV_PRECHECK=True  REPICK_ON_REPLAN_FAIL=True  GRAPHNAV_ARRIVAL_HEADING=toward_goal  WP0_FIDUCIAL_CORRECTION=True  MOVE_NEAR_GOAL_M=0.1  GRAPHNAV_SDK_LOOP_CLOSURE=True  GRAPHNAV_SDK_LOOP_BUDGET_FINAL_S=45.0  SAVE_SCAN_BUNDLES=True  SAVE_EXTRA_LAYERS=['intensity', 'no_step']  SAVE_BLOCK_PHOTOS=True  DISABLE_FOOT_OBSTACLE_AVOIDANCE_DEFAULT=True  ARC_BODY_EXTENSION_M=0.55  ROBOT_CLEARANCE_AIR_M=0.0  PLAN_CLEARANCE_EXTRA_M=0.03  BATTERY_RETURN_PCT=30.0
+13:01:27.708 [CONFIG] SLOPE_THRESHOLD=0.6  LATERAL_SLOPE_COST_MULTIPLIER=1.0  OBSTACLE_THRESHOLD=0.15  ROUGH_THRESHOLD=0.15  NEAR_THRESHOLD_MARGIN_FRACTION=0.15
+13:01:27.708 [CONFIG] EDGE PROFILE: base=0.25m  lateral_slice=+/-0.3m  min_coverage=50%
+13:01:27.709 [CONFIG] GAIT: plain<0.13/0.05  moderate<0.2/0.1  mu=0.8/0.6/0.4
+13:01:27.710 [CONFIG] TERRAIN: terrain_valid >= 0.5 (was > 0.0, depended on the sign of a numerical residue)  cells never written: plateau >= 100 cells, at least 80% marked invalid by Spot
+13:01:27.710 [CONFIG] ROTATION: prefilter 0.604 m (air 0.00 m, separate from the 0.00 m of the advance), then check on the swept sector in steps of 5 deg (tolerance 0.15 m on the noise); SIDEWAYS WALKING DISABLED
+13:01:27.710 [CONFIG] IF IT CANNOT ROTATE: 1) fan in the cone +/-90 deg in steps of 10, it goes in the freest direction among those getting closer by at least 0.20 m; 2) straight back-off up to 0.60 m ONLY if from there the rotation becomes possible, max 2 in a row; 3) the leg is discarded
+13:01:27.710 [CONFIG] TRAP: 360 degree fan in steps of 15 (24 directions); a direction counts if it allows 0.30 m AND the robot can turn to point at it. Zero directions -> it retraces the leg it came from AT ONCE, without discarding edges. Check on the arrival pose for steps below 0.40 m or with obstacle_distance below 0.50 m, max 3 refusals. Discard by [EARLY] and [ARRIVAL]: NOT permanent
+13:01:27.710 [CONFIG] RETURNS: GraphNav breadcrumb every 0.75 m, return with GraphNav up to 3 waypoints back retrying the planning at every stop, then the cell is deferred; walked retreat only as the last net. PRM nodes discarded below 0.25 m of free space, only where seen. Exemption of 0.70 m from the global map around the robot: now only after a fall
+13:01:27.710 [CONFIG] OBSTACLES: median over 3 scans + hysteresis 0.04 m around 0.25 m (measured noise 1.5 cm typical, 7.3 peak); obstacle cells excluded from the edge slope sampling
+13:01:27.710 [CONFIG] BATTERY: return to wp_0 below 30% (2 readings in a row; 0 = off), reading at most every 5 s, data in battery.csv
+13:01:27.710 [CONFIG] GOAL: arrival tolerance 0.65 m (= half body + frontier margin), point chosen again up to 3 times if it turns out unreachable; replan at the FIRST blocking cell, up to 4 times per attempt
+13:01:27.710 [CONFIG] GOAL CHOICE: only points reachable from the robot in the graph (if there are any), preferred free space 0.33 m (minimum 0.28), at least 0.30 m from the border of the cell, goals refused by the frontier excluded for the mission; arrival valid even with the robot outside the cell up to 0.35 m
+13:01:34.650 [BATTERY] start: charge 96%, runtime estimated by Spot 91 min
+13:01:34.749 [RECORDING] Map recording started.
+13:01:37.927 [FIDUCIAL] No fiducial seen in 3 s by any camera: starting without. Spot only recognizes AprilTag 36h11 (the Boston Dynamics fiducials).
+13:01:37.927 [CONFIG] Mission grid: 8 x 8 cells of 2.0 m (16 m x 16 m; source: config.MISSION_GRID_*)
+13:01:37.928 [CONFIG] Start: cell (0,0) bottom-right; from the robot the grid goes 15.0 m ahead, 1.0 m behind, 15.0 m to the left, 1.0 m to the right (source: config.MISSION_START_POSITION)
+13:01:37.928 [CONFIG] Lattice: requested spacing 0.500 m, rings all
+13:01:37.928 [CONFIG] Graph: nodes random (poisson, 5 nodes/m2, seed random); edges from 0.5 to 1.25 m
+13:01:38.026 [WAYPOINT] wp_0 created at (54.08, -31.44), yaw 9 deg, cell (0,0).
+13:01:38.032 [OK] Origin set at world coordinates (54.08, -31.44)
+13:01:38.032 [OK] Initial orientation: 8.6°
+13:01:38.032 [OK] Starting cell (0, 0) marked as visited
+13:01:38.038 [HEIGHTS] Height reference = ground at mission start: z=-0.742 m in the VISION frame (Spot's ground plane), i.e. -0.74 m relative to power-on.
+13:01:39.148 [GRAPH] Mission 8x8 cells of 2.0 m = 256 m2; RANDOM nodes, edges between 0.50 and 1.25 m
+13:01:39.148 [GRAPH] Random nodes: distribution poisson, density 5.00 nodes/m2, seed 1293627406 (to repeat: --graph random --distribution poisson --density 5 --seed 1293627406)
+13:01:39.148 [GRAPH] 1344 nodes, 5.25 nodes/m2, 13006 edges, mean degree 19.4 (min 7, max 27)
+13:01:39.148 [GRAPH] Edge lengths 0.50-1.25 m, min_edge_length=0.50 m, 2197 pairs of neighbours too close, not linked
+13:01:39.148 [GRAPH] Measured coverage 0.49 m (95% of the area within 0.29 m; a corridor usable by the frontier is at least 0.50 m wide)
+13:01:39.148 [GRAPH] Cell goals: 64 out of 64, all at the exact geometric centre
+13:01:39.148 [GRAPH] Geometric connectivity: SINGLE component, no isolated node
+13:01:39.148 [GRAPH] Power-on = centre of the starting cell = node 0 (no boot node to add)
+13:01:39.165 ArcVerificationTracker (safe frontier) started in the background.
+13:01:39.165 [INFO] Folder to download the graph to: /data/home/spot/ans/code/graph/Mission_09-11-2026_13-01-27
+13:01:39.166 [CONFIG] Visiting order: serpentine (from auto), first cells (0,0) (0,1) (0,2) (0,3) (0,4) (0,5) (0,6) (0,7) ...
+13:01:39.175 [PROGRESS] 1/64 cells closed (2%): 1 visited, 0 blocked, 63 to do | area seen ?
+13:01:39.175             0.0 min elapsed | battery 96%
+13:01:39.182 
+13:01:39.182 [ATTEMPT] Trying to enter cell (0,1) from the current position...
+13:01:39.352 [MAP] Initialized new persistent global occupancy map.
+13:01:39.352 [MAP] Initialized new persistent global terrain map (height).
+13:01:39.365 [GROUND-FILTER] scan-initial: 105 cells discarded, up to 1.33 m above the ground (ground z=-0.747, estimated under the robot on 896 cells)
+13:01:39.366 [GROUND-FILTER] scan-initial: 3545 cells never written by the sensors (0 below the ground) -> treated as not seen, height -0.0003 m
+13:01:40.686 [GRAPH] 12788 edges allowed out of 13006 pairs of the graph (1344 nodes, random nodes poisson); 12409 in an area without data, with the geometric cost only
+13:01:40.688 [TIMING] full build of the graph: 1.01 s
+13:01:40.688 [EDGES] 218 edges discarded at once by the live scan (they pass less than 0.25 m from an obstacle just seen), before the slope.
+13:01:40.695 [PLAN] Paths allowed only in cells [(0, 0), (0, 1), (1, 0), (1, 1)]: 88 nodes out of 1344. If a non-visited cell must be crossed, I give up this side and move to another cell.
+13:01:40.699 [NODE] attempt start: attached to node 0 at (54.08, -31.44), 0.00 m from (54.08, -31.44) -- no new node
+13:01:40.730 [TARGET] Cell (0,1): using the geometric centre (56.06, -31.14), unknown.
+13:01:40.825 [WAYPOINT] wp_1 created at (54.08, -31.44), yaw 9 deg, cell (0,1).
+13:01:40.825 [BREADCRUMB] Waypoint wp_1 at (54.08, -31.44), PRM node 0 (trail: 1 waypoints).
+13:01:40.838 [LOCALIZATION] breadcrumb wp_1: localized on wp_1 | localizations accepted 51, rejected 0 (0 since the last accepted, 0.0 m done like that), bad edges in a row 0 | last step None, pitch 0.3 deg.
+13:01:40.845 [NODE] goal of cell (0,1): attached to node 1 at (56.06, -31.14), 0.00 m from (56.06, -31.14) -- no new node
+13:01:41.114 [GROUND-FILTER] scan-step: 89 cells discarded, up to 1.33 m above the ground (ground z=-0.748, estimated under the robot on 1637 cells)
+13:01:41.114 [GROUND-FILTER] scan-step: 3526 cells never written by the sensors (0 below the ground) -> treated as not seen, height -0.0010 m
+13:01:41.482 [REFRESH] Incremental: slopes recomputed on 132 edges (new or better seen), profile kept on 0, 0 edges untouched.
+13:01:41.482 [EDGES] 132 edges out of the graph because of the live scan (132 re-evaluated, 0 beyond the refresh radius), before the slope.
+13:01:41.489 [REPLAN STABLE] Path unchanged from 0 to 1 (25 local nodes re-evaluated): the alternative does not pass the stability threshold. Carrying on with the current plan.
+13:01:41.505 [FRONTIER] 1.93 m confirmed out of 2.02 m of path, allowed advance 1.28 m -- stops at the edge of the data at (55.97, -31.14): I advance and look again
+13:01:41.591 [TIMING] scan 0.20 s | processing 0.04 | maps 0.10 | PRM 0.26 | frontier 0.10 | decision: move
+13:01:41.594 [GAIT] Terrain level: PLAIN (slope=0.017, roughness=0.001) -> locomotion_hint=1, swing_height=2, ground_mu_hint=0.8, vel_max=0.50 m/s, rot_max=0.60 rad/s
+13:01:41.594 [CRUISE] Start from node 0 towards the goal (56.06, -31.14): 2 nodes, 2.02 m, 1.28 m confirmed.
+13:01:41.646 [TIMING] attempt start (robot standing) -> first command: 2.46 s | scan download 0.17 | scan processing 0.04 | global maps 0.17 | maps on disk 0.11 | seen check 0.00 | scan into the PRM 0.00 | graph update 1.01 | allowed cells 0.01 | robot node 0.00 | goal choice 0.03 | breadcrumb 0.11 | goal node and path 0.01 | figure data 0.05 | attempt counters 0.00 | planning turn 0.69 | cruise setup 0.00 | first send 0.05
+13:01:42.374 [CRUISE] Plan 1: 1.11 m confirmed ahead (end_of_data), 2 nodes to the goal | cycle 0.38 s (scan 0.13 maps 0.09 edges 0.14 path 0.00 frontier 0.01 other 0.01), robot at 4 cm from the line, cell seen 45% | edges: slopes 106 recomputed, 0 kept, 79 untouched, 143 out (live scan)
+13:01:42.880 [CRUISE] Plan 2: 0.93 m confirmed ahead (end_of_data), 2 nodes to the goal | cycle 0.46 s (scan 0.20 maps 0.11 edges 0.12 path 0.00 frontier 0.02 other 0.00), Spot grid +0.40 s, robot at 1 cm from the line, cell seen 48% | edges: slopes 48 recomputed, 0 kept, 136 untouched, 144 out (live scan)
+13:01:43.480 [TARGET] While walking: no path from node 584 to the goal (56.06, -31.14), while from the robot the graph goes on: it is the goal that is isolated. I look for another one in the cell (1/3).
+13:01:43.480 [TARGET] Goal (56.06, -31.14) of cell (0,1) excluded for the rest of the mission: no path in the updated graph.
+13:01:43.542 [TARGET] Cell (0,1): centre already discarded live, using the free point (55.94, -31.46), 0.34 m from the centre  [free=10 unknown=9 discarded=5 tight=4 on_border=8 refused=0]
+13:01:43.547 [NODE] goal chosen again in cell (0,1): attached to node 631 at (55.94, -31.46), 0.00 m from (55.94, -31.46) -- no new node
+13:01:43.549 [REPLAN] To the new goal (55.94, -31.46): 1 waypoint.
+13:01:43.551 [CRUISE] New goal (55.94, -31.46) chosen while walking: 2 nodes from node 0.
+13:01:44.336 [CRUISE] Plan 5: 1.07 m confirmed ahead up to the goal, 2 nodes to the goal | cycle 0.52 s (scan 0.22 maps 0.15 edges 0.12 path 0.00 frontier 0.02 other 0.01), robot at 0 cm from the line, cell seen 74% | edges: slopes 64 recomputed, 0 kept, 89 untouched, 255 out (live scan)
+13:01:44.842 [CRUISE] Plan 6: 0.88 m confirmed ahead up to the goal, 2 nodes to the goal | cycle 0.53 s (scan 0.18 maps 0.22 edges 0.11 path 0.00 frontier 0.01 other 0.00), Spot grid +0.60 s, robot at 2 cm from the line, cell seen 84% | edges: slopes 41 recomputed, 0 kept, 109 untouched, 250 out (live scan)
+13:01:45.916 [WAYPOINT] wp_2 created at (55.15, -31.16), yaw -1 deg, cell (0,1).
+13:01:45.917 [BREADCRUMB] Waypoint wp_2 at (55.15, -31.16), PRM node 0 (trail: 2 waypoints).
+13:01:45.952 [NODE] stop (cruise): attached to node 584 at (55.17, -31.12), 0.18 m from (55.31, -31.23) -- no new node
+13:01:45.956 [CRUISE] End: in the cell, 0.88 m from the goal: next cell while walking. 1.11 m in 4.3 s (0.26 m/s), 5 plans (7 cycles, 0 path changes), 7 sends, at most 3.7 cm from the line. Robot at (55.31, -31.23), node 584, 1 nodes to the goal.
+13:01:45.958 [CRUISE] Cycle times (median, s): scan 0.13 maps 0.15 edges 0.12 path 0.00 frontier 0.01 other 0.00 | Spot grid every 0.40 s, 0 read twice out of 5
+13:01:46.067 [WAYPOINT] wp_3 created at (55.32, -31.23), yaw -22 deg, cell (0,1).
+13:01:46.067 [VISITED] Cell (0,1) marked as visited (value 1)
+13:01:46.160 [PROGRESS] 2/64 cells closed (3%): 2 visited, 0 blocked, 62 to do | area seen 5%
+13:01:46.160             0.1 min elapsed, ~7 min to the end (0.12 min per cell) | battery 96%
+13:01:46.198 
+13:01:46.198 [ATTEMPT] Trying to enter cell (0,2) from the current position...
+13:01:46.211 [ATTEMPT] Scan of the cruise reused (1.0 s old, already in the maps): no new scan at the start of the attempt.
+13:01:46.437 [GRAPH] Local update: re-evaluated 1113 pairs out of 13006 (near the areas with new data), 600 allowed; the others stay as they were.
+13:01:46.439 [TIMING] local update of the graph: 0.22 s
+13:01:46.439 [EDGES] 429 edges discarded at once by the live scan (they pass less than 0.25 m from an obstacle just seen), before the slope.
+13:01:46.440 [PLAN] Paths allowed only in cells [(0, 0), (0, 1), (0, 2), (1, 1), (1, 2)]: 107 nodes out of 1344. If a non-visited cell must be crossed, I give up this side and move to another cell.
+13:01:46.443 [NODE] attempt start: attached to node 898 at (55.47, -31.36), 0.14 m from (55.39, -31.25) -- no new node
+13:01:46.469 [TARGET] Cell (0,2): using the geometric centre (58.03, -30.84), unknown.
+13:01:46.487 [NODE] goal of cell (0,2): attached to node 2 at (58.03, -30.84), 0.00 m from (58.03, -30.84) -- no new node
+13:01:46.690 [GROUND-FILTER] scan-step: 58 cells discarded, up to 1.37 m above the ground (ground z=-0.748, estimated under the robot on 1696 cells)
+13:01:46.690 [GROUND-FILTER] scan-step: 1557 cells never written by the sensors (0 below the ground) -> treated as not seen, height -0.0005 m
+13:01:46.920 [REFRESH] Incremental: slopes recomputed on 35 edges (new or better seen), profile kept on 86, 0 edges untouched.
+13:01:46.921 [EDGES] 209 edges out of the graph because of the live scan (191 re-evaluated, 18 beyond the refresh radius), before the slope.
+13:01:46.927 [REPLAN STABLE] Path unchanged from 898 to 2 (25 local nodes re-evaluated): the alternative does not pass the stability threshold. Carrying on with the current plan.
+13:01:46.942 [FRONTIER] 1.92 m confirmed out of 2.73 m of path, allowed advance 1.27 m -- stops at the edge of the data at (57.34, -31.27): I advance and look again
+13:01:47.025 [TIMING] scan 0.15 s | processing 0.04 | maps 0.09 | PRM 0.13 | frontier 0.10 | decision: move
+13:01:47.417 [CRUISE] Start from node 898 towards the goal (58.03, -30.84): 3 nodes, 2.73 m, 1.27 m confirmed.
+13:01:47.417 [CRUISE] Hand-off: this cruise starts 2.5 s after the previous one ended, with the robot still walking.
+13:01:47.453 [TIMING] hand-off (end of the cruise -> first command of the next move): 2.58 s | end of the attempt 1.09 | waypoint of the visited cell 0.10 | progress and seen cells 0.12 | choice of the next cell 0.01 | scan of the cruise reused 0.01 | maps on disk 0.00 | seen check 0.00 | scan into the PRM 0.00 | graph update 0.22 | allowed cells 0.00 | robot node 0.00 | goal choice 0.03 | breadcrumb 0.02 | goal node and path 0.01 | figure data 0.03 | attempt counters 0.00 | planning turn 0.50 | cruise setup 0.39 | first send 0.04
+13:01:47.852 [CRUISE] Replan from node 1341: 3 nodes to the goal (cycle 1).
+13:01:47.899 [CRUISE] Plan 8: 1.45 m confirmed ahead (end_of_data), 3 nodes to the goal, PATH CHANGED | cycle 0.39 s (scan 0.09 maps 0.17 edges 0.09 path 0.00 frontier 0.02 other 0.02), robot at 4 cm from the line, cell seen 34% | edges: slopes 22 recomputed, 0 kept, 51 untouched, 244 out (live scan)
+13:01:48.383 [CRUISE] Plan 9: 1.41 m confirmed ahead (end_of_data), 3 nodes to the goal | cycle 0.45 s (scan 0.11 maps 0.23 edges 0.09 path 0.00 frontier 0.01 other 0.00), Spot grid +0.40 s, robot at 2 cm from the line, cell seen 37% | edges: slopes 10 recomputed, 0 kept, 63 untouched, 215 out (live scan)
+13:01:48.773 [CRUISE] Replan from node 1341: 4 nodes to the goal (cycle 3).
+13:01:48.912 [CRUISE] Plan 10: 1.08 m confirmed ahead (end_of_data), 4 nodes to the goal, PATH CHANGED | cycle 0.44 s (scan 0.12 maps 0.17 edges 0.13 path 0.00 frontier 0.01 other 0.00), Spot grid +0.40 s, robot at 3 cm from the line, cell seen 40% | edges: slopes 7 recomputed, 0 kept, 65 untouched, 231 out (live scan)
+13:01:49.147 [CRUISE] Plan 11: 1.12 m confirmed ahead (end_of_data), 4 nodes to the goal | cycle 0.35 s (scan 0.10 maps 0.12 edges 0.09 path 0.00 frontier 0.03 other 0.00), Spot grid +0.40 s, robot at 2 cm from the line, cell seen 45% | edges: slopes 6 recomputed, 0 kept, 66 untouched, 215 out (live scan)
+13:01:49.540 [CRUISE] Replan from node 1341: 4 nodes to the goal (cycle 5).
+13:01:49.582 [WAYPOINT] wp_4 created at (56.11, -31.43), yaw 2 deg, cell (0,2).
+13:01:49.582 [BREADCRUMB] Waypoint wp_4 at (56.10, -31.43), PRM node 898 (trail: 3 waypoints).
+13:01:49.607 [CRUISE] Plan 12: 1.11 m confirmed ahead (end_of_data), 4 nodes to the goal, PATH CHANGED | cycle 0.37 s (scan 0.12 maps 0.13 edges 0.10 path 0.00 frontier 0.02 other 0.00), Spot grid +0.40 s, robot at 0 cm from the line, cell seen 52% | edges: slopes 13 recomputed, 0 kept, 59 untouched, 224 out (live scan)
+13:01:50.300 [TARGET] While walking: no path from node 325 to the goal (58.03, -30.84), while from the robot the graph goes on: it is the goal that is isolated. I look for another one in the cell (1/3).
+13:01:50.300 [TARGET] Goal (58.03, -30.84) of cell (0,2) excluded for the rest of the mission: no path in the updated graph.
+13:01:50.326 [TARGET] Cell (0,2): centre already discarded live, using the free point (57.96, -31.46), 0.62 m from the centre  [free=3 unknown=7 discarded=9 tight=3 on_border=5 refused=0]
+13:01:50.328 [NODE] goal chosen again in cell (0,2): attached to node 827 at (57.96, -31.46), 0.00 m from (57.96, -31.46) -- no new node
+13:01:50.330 [REPLAN] To the new goal (57.96, -31.46): 1 waypoint.
+13:01:50.331 [CRUISE] New goal (57.96, -31.46) chosen while walking: 2 nodes from node 1341.
+13:01:50.779 [CRUISE] Plan 15: 1.15 m confirmed ahead (end_of_data), 2 nodes to the goal | cycle 0.35 s (scan 0.10 maps 0.14 edges 0.08 path 0.00 frontier 0.01 other 0.01), robot at 10 cm from the line, cell seen 68% | edges: slopes 8 recomputed, 0 kept, 19 untouched, 215 out (live scan)
+13:01:51.288 [CRUISE] Plan 16: 1.12 m confirmed ahead up to the goal, 2 nodes to the goal | cycle 0.45 s (scan 0.19 maps 0.16 edges 0.08 path 0.00 frontier 0.01 other 0.00), Spot grid +0.47 s, robot at 3 cm from the line, cell seen 77% | edges: slopes 13 recomputed, 0 kept, 19 untouched, 220 out (live scan)
+13:01:51.762 [CRUISE] Plan 17: 0.93 m confirmed ahead up to the goal, 2 nodes to the goal | cycle 0.36 s (scan 0.11 maps 0.14 edges 0.10 path 0.00 frontier 0.01 other 0.00), Spot grid +0.40 s, robot at 1 cm from the line, cell seen 83% | edges: slopes 3 recomputed, 0 kept, 25 untouched, 233 out (live scan)
+13:01:52.242 [CRUISE] Plan 18: 0.76 m confirmed ahead up to the goal, 2 nodes to the goal | cycle 0.43 s (scan 0.18 maps 0.14 edges 0.10 path 0.00 frontier 0.01 other 0.00), Spot grid +0.40 s, robot at 1 cm from the line, cell seen 92% | edges: slopes 5 recomputed, 0 kept, 23 untouched, 214 out (live scan)
+13:01:53.161 [WAYPOINT] wp_5 created at (57.25, -31.32), yaw 6 deg, cell (0,2).
+13:01:53.162 [BREADCRUMB] Waypoint wp_5 at (57.25, -31.32), PRM node 1341 (trail: 4 waypoints).
+13:01:53.189 [NODE] stop (cruise): attached to node 325 at (57.40, -31.26), 0.06 m from (57.39, -31.32) -- no new node
+13:01:53.190 [CRUISE] End: cell seen 92% (threshold 90%), 0.76 m from the goal: next cell while walking. 1.47 m in 5.7 s (0.26 m/s), 10 plans (12 cycles, 3 path changes), 12 sends, at most 2.9 cm from the line. Robot at (57.39, -31.32), node 325, 1 nodes to the goal.
+13:01:53.192 [CRUISE] Cycle times (median, s): scan 0.11 maps 0.14 edges 0.09 path 0.00 frontier 0.01 other 0.00 | Spot grid every 0.40 s, 0 read twice out of 10
+13:01:53.308 [WAYPOINT] wp_6 created at (57.40, -31.32), yaw 5 deg, cell (0,2).
+13:01:53.308 [VISITED] Cell (0,2) marked as visited (value 1)
+13:01:53.386 [PROGRESS] 3/64 cells closed (5%): 3 visited, 0 blocked, 61 to do | area seen 7%
+13:01:53.387             0.2 min elapsed, ~7 min to the end (0.12 min per cell) | battery 96%
+13:01:53.403 [BATTERY] loop: charge 95%, runtime estimated by Spot 90 min
+13:01:53.425 
+13:01:53.425 [ATTEMPT] Trying to enter cell (0,3) from the current position...
+13:01:53.442 [ATTEMPT] Scan of the cruise reused (1.0 s old, already in the maps): no new scan at the start of the attempt.
+13:01:53.803 [GRAPH] Local update: re-evaluated 1473 pairs out of 13006 (near the areas with new data), 712 allowed; the others stay as they were.
+13:01:53.806 [TIMING] local update of the graph: 0.36 s
+13:01:53.809 [EDGES] 445 edges discarded at once by the live scan (they pass less than 0.25 m from an obstacle just seen), before the slope.
+13:01:53.811 [PLAN] Paths allowed only in cells [(0, 0), (0, 1), (0, 2), (0, 3), (1, 2), (1, 3)]: 128 nodes out of 1344. If a non-visited cell must be crossed, I give up this side and move to another cell.
+13:01:53.817 [NODE] attempt start: attached to node 325 at (57.40, -31.26), 0.08 m from (57.43, -31.34) -- no new node
+13:01:53.842 [TARGET] Cell (0,3): using the geometric centre (60.01, -30.54), unknown.
+13:01:53.851 [NODE] goal of cell (0,3): attached to node 3 at (60.01, -30.54), 0.00 m from (60.01, -30.54) -- no new node
+13:01:54.088 [GROUND-FILTER] scan-step: 7 cells discarded, up to 1.36 m above the ground (ground z=-0.748, estimated under the robot on 1696 cells)
+13:01:54.088 [GROUND-FILTER] scan-step: 1860 cells never written by the sensors (0 below the ground) -> treated as not seen, height -0.0010 m
+13:01:54.299 [REFRESH] Incremental: slopes recomputed on 7 edges (new or better seen), profile kept on 19, 0 edges untouched.
+13:01:54.299 [EDGES] 238 edges out of the graph because of the live scan (221 re-evaluated, 17 beyond the refresh radius), before the slope.
+13:01:54.304 [REPLAN STABLE] Path unchanged from 325 to 3 (20 local nodes re-evaluated): the alternative does not pass the stability threshold. Carrying on with the current plan.
+13:01:54.323 [FRONTIER] 1.91 m confirmed out of 2.80 m of path, allowed advance 1.26 m -- stops at the edge of the data at (59.40, -31.17): I advance and look again
+13:01:54.413 [TIMING] scan 0.19 s | processing 0.03 | maps 0.09 | PRM 0.11 | frontier 0.11 | decision: move
+13:01:54.913 [CRUISE] Start from node 325 towards the goal (60.01, -30.54): 3 nodes, 2.80 m, 1.26 m confirmed.
+13:01:54.913 [CRUISE] Hand-off: this cruise starts 2.6 s after the previous one ended, with the robot still walking.
+13:01:55.016 [TIMING] hand-off (end of the cruise -> first command of the next move): 2.74 s | end of the attempt 0.93 | waypoint of the visited cell 0.10 | progress and seen cells 0.11 | choice of the next cell 0.01 | scan of the cruise reused 0.02 | maps on disk 0.00 | seen check 0.00 | scan into the PRM 0.00 | graph update 0.36 | allowed cells 0.00 | robot node 0.01 | goal choice 0.02 | breadcrumb 0.01 | goal node and path 0.01 | figure data 0.03 | attempt counters 0.00 | planning turn 0.53 | cruise setup 0.50 | first send 0.10
+13:01:55.446 [CRUISE] Replan from node 139: 4 nodes to the goal (cycle 1).
+13:01:55.717 [STOP] Move interrupted: end of the cruise: the edge being walked is out of the graph
+13:01:56.129 [PHOTO] cruise_it002_cell0_3_001_13-01-56: 5 photos in 0.04 s (photos/).
+13:01:56.290 [NODE] stop (cruise): attached to node 827 at (57.96, -31.46), 0.03 m from (57.93, -31.44) -- no new node
+13:01:56.304 [CRUISE] End: the edge being walked is out of the graph. 0.05 m in 1.3 s (0.04 m/s), 1 plans (3 cycles, 1 path changes), 1 sends, at most 0.0 cm from the line. Robot at (57.93, -31.44), node 827, 3 nodes to the goal.
+13:01:56.306 [CRUISE] Cycle times (median, s): scan 0.12 maps 0.19 edges 0.09 path 0.00 frontier 0.01 other 0.00 | Spot grid every 0.47 s, 0 read twice out of 2
+13:01:56.434 [GROUND-FILTER] scan-step: 27 cells discarded, up to 1.37 m above the ground (ground z=-0.748, estimated under the robot on 1696 cells)
+13:01:56.434 [GROUND-FILTER] scan-step: 1964 cells never written by the sensors (0 below the ground) -> treated as not seen, height -0.0003 m
+13:01:56.574 [REFRESH] Incremental: slopes recomputed on 3 edges (new or better seen), profile kept on 3, 15 edges untouched.
+13:01:56.574 [EDGES] 182 edges out of the graph because of the live scan (182 re-evaluated, 0 beyond the refresh radius), before the slope.
+13:01:56.577 [NODES] 1 nodes discarded: less than 0.25 m of free space where we see them (first: [325]).
+13:01:56.579 [REPLAN STABLE] Path unchanged from 827 to 3 (19 local nodes re-evaluated): the alternative does not pass the stability threshold. Carrying on with the current plan.
+13:01:56.595 [FRONTIER] 2.33 m confirmed out of 2.86 m of path, allowed advance 1.68 m -- stops at the edge of the data at (59.86, -31.05): I advance and look again
+13:01:56.668 [TIMING] scan 0.12 s | processing 0.02 | maps 0.03 | PRM 0.10 | frontier 0.09 | decision: move
+13:01:57.045 [CRUISE] Start from node 827 towards the goal (60.01, -30.54): 3 nodes, 2.86 m, 1.68 m confirmed.
+13:01:57.513 [CRUISE] Plan 23: 1.51 m confirmed ahead (end_of_data), 3 nodes to the goal | cycle 0.28 s (scan 0.10 maps 0.08 edges 0.08 path 0.00 frontier 0.02 other 0.01), robot at 1 cm from the line, cell seen 41% | edges: slopes 10 recomputed, 2 kept, 10 untouched, 139 out (live scan), 2 nodes pruned
+13:01:57.887 [CRUISE] Replan from node 377: 3 nodes to the goal (cycle 2).
+13:01:57.967 [CRUISE] Plan 24: 1.09 m confirmed ahead (end_of_data), 3 nodes to the goal, PATH CHANGED | cycle 0.32 s (scan 0.14 maps 0.09 edges 0.07 path 0.00 frontier 0.01 other 0.00), Spot grid +0.40 s, robot at 1 cm from the line, cell seen 41% | edges: slopes 3 recomputed, 3 kept, 13 untouched, 129 out (live scan), 2 nodes pruned
+13:01:58.447 [CRUISE] Plan 25: 1.05 m confirmed ahead (end_of_data), 3 nodes to the goal | cycle 0.31 s (scan 0.10 maps 0.09 edges 0.11 path 0.00 frontier 0.01 other 0.00), Spot grid +0.47 s, robot at 1 cm from the line, cell seen 48% | edges: slopes 5 recomputed, 0 kept, 9 untouched, 143 out (live scan)
+13:01:59.109 [TARGET] While walking: no path from node 377 to the goal (60.01, -30.54), while from the robot the graph goes on: it is the goal that is isolated. I look for another one in the cell (1/3).
+13:01:59.109 [TARGET] Goal (60.01, -30.54) of cell (0,3) excluded for the rest of the mission: no path in the updated graph.
+13:01:59.133 [TARGET] Cell (0,3): centre already discarded live, using the unknown point (60.55, -30.51), 0.55 m from the centre  [free=4 unknown=5 discarded=12 tight=0 on_border=6 refused=0]
+13:01:59.136 [NODE] goal chosen again in cell (0,3): attached to node 1047 at (60.55, -30.51), 0.00 m from (60.55, -30.51) -- no new node
+13:01:59.137 [REPLAN] To the new goal (60.55, -30.51): 2 waypoint.
+13:01:59.138 [CRUISE] New goal (60.55, -30.51) chosen while walking: 3 nodes from node 827.
+13:01:59.430 [WAYPOINT] wp_7 created at (58.24, -31.45), yaw 3 deg, cell (0,3).
+13:01:59.430 [BREADCRUMB] Waypoint wp_7 at (58.24, -31.45), PRM node 827 (trail: 5 waypoints).
+13:01:59.553 [CRUISE] Replan from node 377: 4 nodes to the goal (cycle 1).
+13:01:59.608 [CRUISE] Plan 28: 0.98 m confirmed ahead (end_of_data), 4 nodes to the goal, PATH CHANGED | cycle 0.39 s (scan 0.10 maps 0.18 edges 0.08 path 0.00 frontier 0.01 other 0.02), robot at 0 cm from the line, cell seen 68% | edges: slopes 8 recomputed, 1 kept, 12 untouched, 173 out (live scan)
+13:02:00.318 [TARGET] While walking: no path from node 377 to the goal (60.55, -30.51), while from the robot the graph goes on: it is the goal that is isolated. I look for another one in the cell (2/3).
+13:02:00.318 [TARGET] Goal (60.55, -30.51) of cell (0,3) excluded for the rest of the mission: no path in the updated graph.
+13:02:00.348 [TARGET] Cell (0,3): centre already discarded live, using the free point (60.14, -31.37), 0.83 m from the centre -- less than 0.30 m from the cell border  [free=4 unknown=1 discarded=16 tight=0 on_border=5 refused=0]
+13:02:00.354 [NODE] goal chosen again in cell (0,3): attached to node 548 at (60.14, -31.37), 0.00 m from (60.14, -31.37) -- no new node
+13:02:00.356 [REPLAN] To the new goal (60.14, -31.37): 1 waypoint.
+13:02:00.357 [CRUISE] New goal (60.14, -31.37) chosen while walking: 2 nodes from node 827.
+13:02:00.852 [CRUISE] Plan 31: 0.94 m confirmed ahead up to the goal, 1 nodes to the goal | cycle 0.44 s (scan 0.20 maps 0.12 edges 0.08 path 0.00 frontier 0.02 other 0.02), robot at 9 cm from the line, cell seen 93% | edges: slopes 10 recomputed, 0 kept, 8 untouched, 129 out (live scan)
+13:02:01.389 [WAYPOINT] wp_8 created at (59.22, -31.48), yaw 3 deg, cell (0,3).
+13:02:01.391 [BREADCRUMB] Waypoint wp_8 at (59.21, -31.48), PRM node 377 (trail: 6 waypoints).
+13:02:01.423 [NODE] stop (cruise): attached to node 1309 at (59.36, -31.53), 0.10 m from (59.43, -31.46) -- no new node
+13:02:01.427 [CRUISE] End: cell seen 93% (threshold 90%), 0.94 m from the goal: next cell while walking. 1.30 m in 4.4 s (0.30 m/s), 7 plans (10 cycles, 2 path changes), 10 sends, at most 0.0 cm from the line. Robot at (59.43, -31.46), node 1309, 1 nodes to the goal.
+13:02:01.430 [CRUISE] Cycle times (median, s): scan 0.12 maps 0.11 edges 0.08 path 0.00 frontier 0.01 other 0.00 | Spot grid every 0.40 s, 0 read twice out of 7
+13:02:01.553 [WAYPOINT] wp_9 created at (59.44, -31.46), yaw 6 deg, cell (0,3).
+13:02:01.553 [VISITED] Cell (0,3) marked as visited (value 1)
+13:02:01.626 [PROGRESS] 4/64 cells closed (6%): 4 visited, 0 blocked, 60 to do | area seen 8%
+13:02:01.626             0.4 min elapsed, ~7 min to the end (0.12 min per cell) | battery 95%
+13:02:01.673 
+13:02:01.673 [ATTEMPT] Trying to enter cell (0,4) from the current position...
+13:02:01.691 [ATTEMPT] Scan of the cruise reused (0.5 s old, already in the maps): no new scan at the start of the attempt.
+13:02:02.076 [GRAPH] Local update: re-evaluated 1559 pairs out of 13006 (near the areas with new data), 688 allowed; the others stay as they were.
+13:02:02.078 [TIMING] local update of the graph: 0.38 s
+13:02:02.079 [EDGES] 406 edges discarded at once by the live scan (they pass less than 0.25 m from an obstacle just seen), before the slope.
+13:02:02.080 [PLAN] Paths allowed only in cells [(0, 0), (0, 1), (0, 2), (0, 3), (0, 4), (1, 3), (1, 4)]: 156 nodes out of 1344. If a non-visited cell must be crossed, I give up this side and move to another cell.
+13:02:02.085 [NODE] attempt start: attached to node 1309 at (59.36, -31.53), 0.19 m from (59.53, -31.45) -- no new node
+13:02:02.111 [TARGET] Cell (0,4): using the geometric centre (61.99, -30.24), unknown.
+13:02:02.123 [NODE] goal of cell (0,4): attached to node 4 at (61.99, -30.24), 0.00 m from (61.99, -30.24) -- no new node
+13:02:02.281 [GROUND-FILTER] scan-step: 239 cells discarded, up to 1.38 m above the ground (ground z=-0.758, estimated under the robot on 1696 cells)
+13:02:02.281 [GROUND-FILTER] scan-step: 1929 cells never written by the sensors (0 below the ground) -> treated as not seen, height -0.0003 m
+13:02:02.482 [REFRESH] Incremental: slopes recomputed on 6 edges (new or better seen), profile kept on 6, 0 edges untouched.
+13:02:02.482 [EDGES] 199 edges out of the graph because of the live scan (150 re-evaluated, 49 beyond the refresh radius), before the slope.
+13:02:02.487 [REPLAN] Path updated (15 local nodes re-evaluated): 4 waypoints left.
+13:02:02.554 [SHORTCUT] Direct stretch confirmed free to node 1276: skipping 1 intermediate nodes [548].
+13:02:02.559 [FRONTIER] 2.02 m confirmed out of 2.76 m of path, allowed advance 1.37 m -- stops at the edge of the data at (61.53, -30.83): I advance and look again
+13:02:02.637 [TIMING] scan 0.11 s | processing 0.04 | maps 0.06 | PRM 0.16 | frontier 0.11 | decision: move
+13:02:02.643 [CRUISE] Start from node 1309 towards the goal (61.99, -30.24): 3 nodes, 2.76 m, 1.37 m confirmed.
+13:02:02.644 [CRUISE] Hand-off: this cruise starts 1.7 s after the previous one ended, with the robot still walking.
+13:02:02.682 [TIMING] hand-off (end of the cruise -> first command of the next move): 1.78 s | end of the attempt 0.54 | waypoint of the visited cell 0.11 | progress and seen cells 0.11 | choice of the next cell 0.01 | scan of the cruise reused 0.02 | maps on disk 0.00 | seen check 0.00 | scan into the PRM 0.00 | graph update 0.38 | allowed cells 0.00 | robot node 0.01 | goal choice 0.03 | breadcrumb 0.01 | goal node and path 0.01 | figure data 0.03 | attempt counters 0.00 | planning turn 0.48 | cruise setup 0.01 | first send 0.04
+13:02:03.183 [CRUISE] Replan from node 1276: 4 nodes to the goal (cycle 1).
+13:02:03.367 [CRUISE] Plan 33: 1.03 m confirmed ahead (end_of_data), 4 nodes to the goal, PATH CHANGED | cycle 0.36 s (scan 0.11 maps 0.13 edges 0.10 path 0.00 frontier 0.02 other 0.01), robot at 1 cm from the line, cell seen 39% | edges: slopes 14 recomputed, 0 kept, 6 untouched, 216 out (live scan)
+13:02:03.638 [CRUISE] Replan from node 1276: 5 nodes to the goal (cycle 2).
+13:02:03.866 [CRUISE] Plan 34: 0.99 m confirmed ahead (end_of_data), 5 nodes to the goal, PATH CHANGED | cycle 0.41 s (scan 0.12 maps 0.18 edges 0.08 path 0.00 frontier 0.02 other 0.00), Spot grid +0.47 s, robot at 2 cm from the line, cell seen 46% | edges: slopes 2 recomputed, 0 kept, 14 untouched, 201 out (live scan)
+13:02:04.399 [TARGET] While walking: no path from node 1276 to the goal (61.99, -30.24), while from the robot the graph goes on: it is the goal that is isolated. I look for another one in the cell (1/3).
+13:02:04.399 [TARGET] Goal (61.99, -30.24) of cell (0,4) excluded for the rest of the mission: no path in the updated graph.
+13:02:04.426 [TARGET] Cell (0,4): centre already discarded live, using the unknown point (62.42, -30.41), 0.46 m from the centre  [free=3 unknown=9 discarded=14 tight=1 on_border=10 refused=0]
+13:02:04.429 [NODE] goal chosen again in cell (0,4): attached to node 811 at (62.42, -30.41), 0.00 m from (62.42, -30.41) -- no new node
+13:02:04.431 [REPLAN] To the new goal (62.42, -30.41): 4 waypoint.
+13:02:04.432 [CRUISE] New goal (62.42, -30.41) chosen while walking: 5 nodes from node 1309.
+13:02:04.710 [WAYPOINT] wp_10 created at (60.44, -31.27), yaw 8 deg, cell (0,4).
+13:02:04.711 [BREADCRUMB] Waypoint wp_10 at (60.43, -31.27), PRM node 1309 (trail: 7 waypoints).
+13:02:04.790 [CRUISE] Replan from node 1276: 5 nodes to the goal (cycle 1).
+13:02:04.926 [CRUISE] Plan 37: 1.03 m confirmed ahead (end_of_data), 5 nodes to the goal, PATH CHANGED | cycle 0.36 s (scan 0.10 maps 0.15 edges 0.07 path 0.00 frontier 0.01 other 0.01), robot at 1 cm from the line, cell seen 69% | edges: slopes 8 recomputed, 0 kept, 7 untouched, 201 out (live scan)
+13:02:05.722 [TARGET] While walking: no path from node 500 to the goal (62.42, -30.41), while from the robot the graph goes on: it is the goal that is isolated. I look for another one in the cell (2/3).
+13:02:05.722 [TARGET] Goal (62.42, -30.41) of cell (0,4) excluded for the rest of the mission: no path in the updated graph.
+13:02:05.774 [TARGET] Cell (0,4): centre already discarded live, using the free point (62.15, -31.22), 0.99 m from the centre -- less than 0.30 m from the cell border  [free=3 unknown=5 discarded=18 tight=1 on_border=8 refused=0]
+13:02:05.777 [NODE] goal chosen again in cell (0,4): attached to node 1256 at (62.15, -31.22), 0.00 m from (62.15, -31.22) -- no new node
+13:02:05.779 [REPLAN] To the new goal (62.15, -31.22): 1 waypoint.
+13:02:05.779 [CRUISE] New goal (62.15, -31.22) chosen while walking: 2 nodes from node 1276.
+13:02:06.496 [CRUISE] Plan 40: 0.70 m confirmed ahead up to the goal, 2 nodes to the goal | cycle 0.43 s (scan 0.10 maps 0.18 edges 0.11 path 0.01 frontier 0.02 other 0.01), robot at 1 cm from the line, cell seen 91% | edges: slopes 1 recomputed, 0 kept, 10 untouched, 205 out (live scan)
+13:02:06.515 [WAYPOINT] wp_11 created at (61.28, -31.28), yaw 1 deg, cell (0,4).
+13:02:06.516 [BREADCRUMB] Waypoint wp_11 at (61.27, -31.28), PRM node 1276 (trail: 8 waypoints).
+13:02:06.772 [NODE] stop (cruise): attached to node 500 at (61.28, -31.28), 0.27 m from (61.56, -31.28) -- no new node
+13:02:06.774 [CRUISE] End: cell seen 91% (threshold 90%), 0.70 m from the goal: next cell while walking. 1.47 m in 4.1 s (0.36 m/s), 6 plans (9 cycles, 3 path changes), 9 sends, at most 0.7 cm from the line. Robot at (61.56, -31.28), node 500, 1 nodes to the goal.
+13:02:06.775 [CRUISE] Cycle times (median, s): scan 0.11 maps 0.15 edges 0.08 path 0.00 frontier 0.02 other 0.01 | Spot grid every 0.43 s, 0 read twice out of 6
+13:02:06.961 [WAYPOINT] wp_12 created at (61.57, -31.27), yaw 4 deg, cell (0,4).
+13:02:06.962 [VISITED] Cell (0,4) marked as visited (value 1)
+13:02:07.034 [PROGRESS] 5/64 cells closed (8%): 5 visited, 0 blocked, 59 to do | area seen 10%
+13:02:07.034             0.5 min elapsed, ~7 min to the end (0.12 min per cell) | battery 95%
+13:02:07.051 [BATTERY] loop: charge 94%, 0.262 %/m over 8 m, runtime estimated by Spot 89 min
+13:02:07.071 
+13:02:07.071 [ATTEMPT] Trying to enter cell (0,5) from the current position...
+13:02:07.088 [ATTEMPT] Scan of the cruise reused (0.3 s old, already in the maps): no new scan at the start of the attempt.
+13:02:07.351 [GRAPH] Local update: re-evaluated 1532 pairs out of 13006 (near the areas with new data), 585 allowed; the others stay as they were.
+13:02:07.353 [TIMING] local update of the graph: 0.26 s
+13:02:07.354 [EDGES] 453 edges discarded at once by the live scan (they pass less than 0.25 m from an obstacle just seen), before the slope.
+13:02:07.355 [PLAN] Paths allowed only in cells [(0, 0), (0, 1), (0, 2), (0, 3), (0, 4), (0, 5), (1, 4), (1, 5)]: 174 nodes out of 1344. If a non-visited cell must be crossed, I give up this side and move to another cell.
+13:02:07.359 [NODE] attempt start: attached to node 500 at (61.28, -31.28), 0.40 m from (61.69, -31.26) -- no new node
+13:02:07.483 [TARGET] Cell (0,5): using the geometric centre (63.97, -29.95), unknown; NO point of the cell is reachable from the robot in the graph.
+13:02:07.492 [NODE] goal of cell (0,5): attached to node 5 at (63.97, -29.95), 0.00 m from (63.97, -29.95) -- no new node
+13:02:07.495 [GRAPH DISCONNECTED] No path in the PRM from node 500 to node 5: the two nodes are in separate components of the graph. It is not a Dijkstra error -- it means that all the connecting edges have been vetoed (occupancy or slope). See the counts in [PRM MISSION SUMMARY].
+13:02:07.495  -> Robot start coordinates: (61.69, -31.26)
+13:02:07.495  -> Cell target coordinates: (63.97, -29.95)
+13:02:08.005 [GRAPH] Local update: re-evaluated 1188 pairs out of 13006 (near the areas with new data), 554 allowed; the others stay as they were.
+13:02:08.028 [TARGET] Cell (0,5): using the geometric centre (63.97, -29.95), unknown.
+13:02:08.030 [PLAN] Paths allowed only in cells [(0, 0), (0, 1), (0, 2), (0, 3), (0, 4), (0, 5), (1, 4), (1, 5)]: 174 nodes out of 1344. If a non-visited cell must be crossed, I give up this side and move to another cell.
+13:02:08.033 [NODE] recovery check (robot): attached to node 1256 at (62.15, -31.22), 0.16 m from (61.99, -31.22) -- no new node
+13:02:08.036 [NODE] recovery check (goal): attached to node 5 at (63.97, -29.95), 0.00 m from (63.97, -29.95) -- no new node
+13:02:08.040 [SKIP] No valid alternative path or cost above 4. Carrying on with the normal algorithm.
+13:02:08.040 [SIDE] Cell (0,5): side 0b1 marked as tried (now 0b1)
+13:02:08.042 [CELL] (0,5) after the failed attempt: of the candidate points, 0 seen free, 22 never seen, 0 inside an obstacle in the global map.
+13:02:08.042 [DEFER] Cell (0,5) not yet tried from all sides (sides tried: 0b1): it stays a candidate of the frontier; the sides not tried yet face cells never visited ((1,5), (0,6)): it can be retried only if one of them gets visited, otherwise it leaves the frontier at the end.
+13:02:08.061 
+13:02:08.061 [ATTEMPT] Trying to enter cell (1,4) from the current position...
+13:02:08.078 [ATTEMPT] Scan of the cruise reused (1.3 s old, already in the maps): no new scan at the start of the attempt.
+13:02:08.267 [GRAPH] Local update: re-evaluated 1188 pairs out of 13006 (near the areas with new data), 554 allowed; the others stay as they were.
+13:02:08.271 [TIMING] local update of the graph: 0.19 s
+13:02:08.271 [EDGES] 454 edges discarded at once by the live scan (they pass less than 0.25 m from an obstacle just seen), before the slope.
+13:02:08.273 [PLAN] Paths allowed only in cells [(0, 0), (0, 1), (0, 2), (0, 3), (0, 4), (0, 5), (1, 3), (1, 4), (1, 5)]: 196 nodes out of 1344. If a non-visited cell must be crossed, I give up this side and move to another cell.
+13:02:08.276 [NODE] attempt start: attached to node 1256 at (62.15, -31.22), 0.03 m from (62.12, -31.23) -- no new node
+13:02:08.394 [TARGET] Cell (1,4): using the geometric centre (61.69, -28.27), unknown; NO point of the cell is reachable from the robot in the graph.
+13:02:09.012 [WAYPOINT] wp_13 created at (62.17, -31.22), yaw 5 deg, cell (1,4).
+13:02:09.012 [BREADCRUMB] Waypoint wp_13 at (62.17, -31.22), PRM node 1256 (trail: 9 waypoints).
+13:02:09.028 [NODE] goal of cell (1,4): attached to node 12 at (61.69, -28.27), 0.00 m from (61.69, -28.27) -- no new node
+13:02:09.031 [GRAPH DISCONNECTED] No path in the PRM from node 1256 to node 12: the two nodes are in separate components of the graph. It is not a Dijkstra error -- it means that all the connecting edges have been vetoed (occupancy or slope). See the counts in [PRM MISSION SUMMARY].
+13:02:09.031  -> Robot start coordinates: (62.12, -31.23)
+13:02:09.031  -> Cell target coordinates: (61.69, -28.27)
+13:02:09.467 [GRAPH] Local update: re-evaluated 1272 pairs out of 13006 (near the areas with new data), 638 allowed; the others stay as they were.
+13:02:09.494 [TARGET] Cell (1,4): using the geometric centre (61.69, -28.27), unknown.
+13:02:09.495 [PLAN] Paths allowed only in cells [(0, 0), (0, 1), (0, 2), (0, 3), (0, 4), (0, 5), (1, 3), (1, 4), (1, 5)]: 196 nodes out of 1344. If a non-visited cell must be crossed, I give up this side and move to another cell.
+13:02:09.498 [NODE] recovery check (robot): attached to node 1256 at (62.15, -31.22), 0.05 m from (62.20, -31.21) -- no new node
+13:02:09.501 [NODE] recovery check (goal): attached to node 12 at (61.69, -28.27), 0.00 m from (61.69, -28.27) -- no new node
+13:02:09.504 [SKIP] No valid alternative path or cost above 4. Carrying on with the normal algorithm.
+13:02:09.504 [SIDE] Cell (1,4): side 0b1000 marked as tried (now 0b1000)
+13:02:09.505 [CELL] (1,4) after the failed attempt: of the candidate points, 0 seen free, 21 never seen, 0 inside an obstacle in the global map.
+13:02:09.505 [DEFER] Cell (1,4) not yet tried from all sides (sides tried: 0b1000): it stays a candidate of the frontier; the sides not tried yet face cells never visited ((2,4), (1,3), (1,5)): it can be retried only if one of them gets visited, otherwise it leaves the frontier at the end.
+13:02:09.535 [STOP] Move interrupted: no neighbouring cell to continue to
+13:02:09.658 
+13:02:09.658 [FRONTIER_RANK] Looking for the lowest-rank cell among 6 frontier cells
+13:02:09.658   Cell (1,0): rank=15
+13:02:09.658   Cell (1,1): rank=14
+13:02:09.658   Cell (1,2): rank=13
+13:02:09.659   Cell (1,3): rank=12
+13:02:09.661   Cell (0,5): rank=5
+13:02:09.661   Cell (1,4): rank=11
+13:02:09.661 [FRONTIER_RANK] ✓ Lowest-rank cell: (0,5) rank=5
+13:02:09.661 [WAYPOINTS] 6 manual waypoints with their cell
+13:02:09.670 [WAYPOINTS] 6 manual waypoints with their cell
+13:02:09.670 [NEAREST_WP] Waypoint in a neighbouring cell: (0, 4)
+13:02:09.671 [WAYPOINTS] 6 manual waypoints with their cell
+13:02:09.671 [SKIP-ROUND] Cell (0,5): I would get there from the same side already tried without success. For this round I try the next candidate.
+13:02:09.671 
+13:02:09.671 [FRONTIER_RANK] Looking for the lowest-rank cell among 5 frontier cells
+13:02:09.671   Cell (1,0): rank=15
+13:02:09.671   Cell (1,1): rank=14
+13:02:09.672   Cell (1,2): rank=13
+13:02:09.672   Cell (1,3): rank=12
+13:02:09.672   Cell (1,4): rank=11
+13:02:09.672 [FRONTIER_RANK] ✓ Lowest-rank cell: (1,4) rank=11
+13:02:09.672 [WAYPOINTS] 6 manual waypoints with their cell
+13:02:09.683 [WAYPOINTS] 6 manual waypoints with their cell
+13:02:09.684 [NEAREST_WP] Waypoint in a neighbouring cell: (0, 4)
+13:02:09.684 [WAYPOINTS] 6 manual waypoints with their cell
+13:02:09.684 [SKIP-ROUND] Cell (1,4): I would get there from the same side already tried without success. For this round I try the next candidate.
+13:02:09.684 
+13:02:09.684 [FRONTIER_RANK] Looking for the lowest-rank cell among 4 frontier cells
+13:02:09.684   Cell (1,0): rank=15
+13:02:09.685   Cell (1,1): rank=14
+13:02:09.685   Cell (1,2): rank=13
+13:02:09.685   Cell (1,3): rank=12
+13:02:09.685 [FRONTIER_RANK] ✓ Lowest-rank cell: (1,3) rank=12
+13:02:09.685 [WAYPOINTS] 6 manual waypoints with their cell
+13:02:09.694 [WAYPOINTS] 6 manual waypoints with their cell
+13:02:09.694 [NEAREST_WP] Cell (1,3): approaching from the neighbour (0, 3), side not tried yet, 2.3 m from the robot.
+13:02:09.694 [WAYPOINTS] 6 manual waypoints with their cell
+13:02:09.694 [WAYPOINTS] 6 manual waypoints with their cell
+13:02:09.706 [PRECHECK] Cell (1,3): from the waypoint of cell (0, 3) the graph does not reach any node of the cell (no edge of the graph links the 37 nodes reachable from there to the 22 usable nodes of the cell: the edges in between are vetoed (obstacle or slope on the way)). I mark the side as tried without moving.
+13:02:09.706 [SIDE] Cell (1,3): side 0b1000 marked as tried (now 0b1000)
+13:02:09.707 [CELL] (1,3) after the failed attempt: of the candidate points, 0 seen free, 18 never seen, 5 inside an obstacle in the global map.
+13:02:09.707 [DEFER] Cell (1,3) not yet tried from all sides (sides tried: 0b1000): it stays a candidate of the frontier; the sides not tried yet face cells never visited ((2,3), (1,2), (1,4)): it can be retried only if one of them gets visited, otherwise it leaves the frontier at the end.
+13:02:09.708 
+13:02:09.708 [FRONTIER_RANK] Looking for the lowest-rank cell among 3 frontier cells
+13:02:09.708   Cell (1,0): rank=15
+13:02:09.708   Cell (1,1): rank=14
+13:02:09.708   Cell (1,2): rank=13
+13:02:09.708 [FRONTIER_RANK] ✓ Lowest-rank cell: (1,2) rank=13
+13:02:09.708 [WAYPOINTS] 6 manual waypoints with their cell
+13:02:09.714 [WAYPOINTS] 6 manual waypoints with their cell
+13:02:09.715 [NEAREST_WP] Cell (1,2): approaching from the neighbour (0, 2), side not tried yet, 4.2 m from the robot.
+13:02:09.715 [WAYPOINTS] 6 manual waypoints with their cell
+13:02:09.715 [WAYPOINTS] 6 manual waypoints with their cell
+13:02:09.724 [PRECHECK] Cell (1,2): from the waypoint of cell (0, 2) the graph does not reach any node of the cell (no edge of the graph links the 40 nodes reachable from there to the 18 usable nodes of the cell: the edges in between are vetoed (obstacle or slope on the way)). I mark the side as tried without moving.
+13:02:09.724 [SIDE] Cell (1,2): side 0b1000 marked as tried (now 0b1000)
+13:02:09.725 [CELL] (1,2) after the failed attempt: of the candidate points, 0 seen free, 13 never seen, 6 inside an obstacle in the global map.
+13:02:09.726 [DEFER] Cell (1,2) not yet tried from all sides (sides tried: 0b1000): it stays a candidate of the frontier; the sides not tried yet face cells never visited ((2,2), (1,1), (1,3)): it can be retried only if one of them gets visited, otherwise it leaves the frontier at the end.
+13:02:09.726 
+13:02:09.726 [FRONTIER_RANK] Looking for the lowest-rank cell among 2 frontier cells
+13:02:09.726   Cell (1,0): rank=15
+13:02:09.726   Cell (1,1): rank=14
+13:02:09.726 [FRONTIER_RANK] ✓ Lowest-rank cell: (1,1) rank=14
+13:02:09.726 [WAYPOINTS] 6 manual waypoints with their cell
+13:02:09.735 [WAYPOINTS] 6 manual waypoints with their cell
+13:02:09.735 [NEAREST_WP] Cell (1,1): approaching from the neighbour (0, 1), side not tried yet, 6.1 m from the robot.
+13:02:09.735 [WAYPOINTS] 6 manual waypoints with their cell
+13:02:09.736 [WAYPOINTS] 6 manual waypoints with their cell
+13:02:09.751 [WAYPOINTS] 6 manual waypoints with their cell
+13:02:09.950 [GRAPHNAV] before the move between cells: path to wp_3 6.9 m -> 6.9 m with 1 shortcuts (up to 3.0 m, seen free with 0.30 m of margin).
+13:02:09.950 [GRAPHNAV] before the move between cells: 1 shortcuts from the global map + 0 from Spot (loop closures with collision check).
+13:02:09.950 [TIMING] hand-off (end of the cruise -> first command of the next move): 3.41 s | end of the attempt 0.24 | waypoint of the visited cell 0.18 | progress and seen cells 0.10 | choice of the next cell 0.01 | scan of the cruise reused 0.02 | maps on disk 0.00 | seen check 0.00 | scan into the PRM 0.00 | graph update 0.26 | allowed cells 0.00 | robot node 0.00 | goal choice 0.12 | breadcrumb 0.01 | goal node and path 0.00 | figure data 0.09 | attempt counters 0.00 | end of the attempt 0.02 | progress and seen cells 0.45 | choice of the next cell 0.01 | scan of the cruise reused 0.02 | maps on disk 0.00 | seen check 0.00 | scan into the PRM 0.00 | graph update 0.19 | allowed cells 0.00 | robot node 0.00 | goal choice 0.12 | breadcrumb 0.63 | goal node and path 0.01 | figure data 0.03 | attempt counters 0.00 | end of the attempt 0.01 | progress and seen cells 0.44 | GraphNav trip 0.43
+13:02:09.958 [RECORDING] Map recording stopped.
+13:02:09.970 [GRAPHNAV] to the waypoint of cell (0, 1) for cell (1,1): arrival facing (55.76, -29.16), yaw 78 deg (+100 relative to the waypoint).
+13:02:09.970 [GRAPHNAV] to the waypoint of cell (0, 1) for cell (1,1): start (at most 240 s, 0.5 m/s).
+13:02:09.981 [LOCALIZATION] before 'to the waypoint of cell (0, 1) for cell (1,1)': localized on wp_13 | localizations accepted 236, rejected 0 (0 since the last accepted, 0.0 m done like that), bad edges in a row 0 | last step PLAIN, pitch 0.3 deg.
+13:02:30.259 [GRAPHNAV] to the waypoint of cell (0, 1) for cell (1,1): route UNKNOWN, blockage ROUTE_CLEAR after 20 s, 0.0 m to go.
+13:02:30.260 [GRAPHNAV] to the waypoint of cell (0, 1) for cell (1,1): arrived in 20 s.
+13:02:30.282 [DRIFT] to the waypoint of cell (0, 1) for cell (1,1): localized on wp_3, created 0.7 min ago -> the odometry (VISION) is off by 0.06 m (dx -0.03, dy -0.05) from where GraphNav puts the robot.
+13:02:30.417 [RECORDING] Map recording started.
+13:02:30.433 [BATTERY] after the GraphNav move: charge 93%, 0.215 %/m over 14 m, runtime estimated by Spot 88 min
+13:02:30.433 
+13:02:30.433 [ATTEMPT] Trying to enter cell (1,1) from the current position...
+13:02:30.571 [GROUND-FILTER] scan-initial: 110 cells discarded, up to 1.38 m above the ground (ground z=-0.807, estimated under the robot on 1696 cells)
+13:02:30.571 [GROUND-FILTER] scan-initial: 1008 cells never written by the sensors (0 below the ground) -> treated as not seen, height -0.0005 m
+13:02:31.041 [GRAPH] Local update: re-evaluated 2305 pairs out of 13006 (near the areas with new data), 1030 allowed; the others stay as they were.
+13:02:31.044 [TIMING] local update of the graph: 0.41 s
+13:02:31.044 [EDGES] 411 edges discarded at once by the live scan (they pass less than 0.25 m from an obstacle just seen), before the slope.
+13:02:31.045 [PLAN] Paths allowed only in cells [(0, 0), (0, 1), (0, 2), (0, 3), (0, 4), (1, 0), (1, 1), (1, 2)]: 172 nodes out of 1344. If a non-visited cell must be crossed, I give up this side and move to another cell.
+13:02:31.049 [NODE] attempt start: attached to node 584 at (55.17, -31.12), 0.19 m from (55.34, -31.22) -- no new node
+13:02:31.075 [TARGET] Cell (1,1): centre occupied in the map, using the unknown point (55.38, -28.94), 0.44 m from the centre  [free=2 unknown=10 discarded=10 tight=0 on_border=8 refused=0]
+13:02:31.183 [WAYPOINT] wp_14 created at (55.34, -31.22), yaw 79 deg, cell (1,1).
+13:02:31.183 [BREADCRUMB] Waypoint wp_14 at (55.34, -31.22), PRM node 584 (trail: 10 waypoints).
+13:02:31.194 [NODE] goal of cell (1,1): attached to node 1230 at (55.38, -28.94), 0.00 m from (55.38, -28.94) -- no new node
+13:02:31.387 [GROUND-FILTER] scan-step: 110 cells discarded, up to 1.38 m above the ground (ground z=-0.806, estimated under the robot on 1696 cells)
+13:02:31.387 [GROUND-FILTER] scan-step: 1018 cells never written by the sensors (0 below the ground) -> treated as not seen, height -0.0003 m
+13:02:31.617 [REFRESH] Incremental: slopes recomputed on 42 edges (new or better seen), profile kept on 98, 0 edges untouched.
+13:02:31.617 [EDGES] 189 edges out of the graph because of the live scan (189 re-evaluated, 0 beyond the refresh radius), before the slope.
+13:02:31.623 [REPLAN STABLE] Path unchanged from 584 to 1230 (28 local nodes re-evaluated): the alternative does not pass the stability threshold. Carrying on with the current plan.
+13:02:31.640 [SHORTCUT] Direct stretch confirmed free to node 945: skipping 1 intermediate nodes [1220].
+13:02:31.643 [FRONTIER] 2.60 m confirmed out of 4.70 m of path, allowed advance 1.95 m -- stops at the edge of the data at (53.54, -29.36): I advance and look again
+13:02:31.742 [TIMING] scan 0.14 s | processing 0.03 | maps 0.10 | PRM 0.12 | frontier 0.12 | decision: move
+13:02:31.772 [CRUISE] Start from node 584 towards the goal (55.38, -28.94): 5 nodes, 4.70 m, 1.95 m confirmed.
+13:02:31.836 [TIMING] attempt start (robot standing) -> first command: 1.40 s | scan download 0.12 | scan processing 0.04 | global maps 0.03 | maps on disk 0.00 | seen check 0.00 | scan into the PRM 0.00 | graph update 0.41 | allowed cells 0.00 | robot node 0.00 | goal choice 0.03 | breadcrumb 0.12 | goal node and path 0.01 | figure data 0.03 | attempt counters 0.00 | planning turn 0.51 | cruise setup 0.02 | first send 0.07
+13:02:32.581 [CRUISE] Plan 42: 1.90 m confirmed ahead (end_of_data), 5 nodes to the goal | cycle 0.32 s (scan 0.13 maps 0.07 edges 0.09 path 0.00 frontier 0.01 other 0.01), robot at 3 cm from the line, cell seen 44% | edges: slopes 40 recomputed, 10 kept, 64 untouched, 87 out (live scan)
+13:02:32.985 [CRUISE] Replan from node 945: 5 nodes to the goal (cycle 2).
+13:02:33.131 [CRUISE] Plan 43: 1.88 m confirmed ahead (end_of_data), 5 nodes to the goal, PATH CHANGED | cycle 0.45 s (scan 0.18 maps 0.13 edges 0.12 path 0.00 frontier 0.01 other 0.00), Spot grid +0.53 s, robot at 2 cm from the line, cell seen 45% | edges: slopes 9 recomputed, 0 kept, 105 untouched, 96 out (live scan)
+13:02:33.279 [DETOUR] Path 945->1230 4.8 m long, beyond the cap of 4.5 m: I consider it impracticable.
+13:02:33.386 [TARGET] While walking: no path from node 945 to the goal (55.38, -28.94), while from the robot the graph goes on: it is the goal that is isolated. I look for another one in the cell (1/3).
+13:02:33.386 [TARGET] Goal (55.38, -28.94) of cell (1,1) excluded for the rest of the mission: no path in the updated graph.
+13:02:33.415 [TARGET] Cell (1,1): centre occupied in the map, using the unknown point (56.14, -28.73), 0.57 m from the centre  [free=2 unknown=9 discarded=11 tight=1 on_border=8 refused=0]
+13:02:33.418 [NODE] goal chosen again in cell (1,1): attached to node 451 at (56.14, -28.73), 0.00 m from (56.14, -28.73) -- no new node
+13:02:33.421 [REPLAN] To the new goal (56.14, -28.73): 7 waypoint.
+13:02:33.421 [CRUISE] New goal (56.14, -28.73) chosen while walking: 8 nodes from node 584.
+13:02:34.151 [CRUISE] Plan 45: 1.46 m confirmed ahead (end_of_data), 8 nodes to the goal | cycle 0.38 s (scan 0.14 maps 0.09 edges 0.09 path 0.00 frontier 0.03 other 0.02), robot at 0 cm from the line, cell seen 45% | edges: slopes 3 recomputed, 0 kept, 107 untouched, 107 out (live scan)
+13:02:34.737 [TARGET] While walking: no path from node 945 to the goal (56.14, -28.73), while from the robot the graph goes on: it is the goal that is isolated. I look for another one in the cell (2/3).
+13:02:34.737 [TARGET] Goal (56.14, -28.73) of cell (1,1) excluded for the rest of the mission: no path in the updated graph.
+13:02:34.785 [TARGET] Cell (1,1): centre occupied in the map, using the free point (55.28, -29.98), 0.95 m from the centre -- less than 0.30 m from the cell border  [free=2 unknown=8 discarded=12 tight=1 on_border=8 refused=0]
+13:02:34.788 [NODE] goal chosen again in cell (1,1): attached to node 1306 at (55.28, -29.98), 0.00 m from (55.28, -29.98) -- no new node
+13:02:34.791 [REPLAN] To the new goal (55.28, -29.98): 1 waypoint.
+13:02:34.792 [CRUISE] New goal (55.28, -29.98) chosen while walking: 2 nodes from node 584.
+13:02:35.328 [CRUISE] Plan 48: 2.18 m confirmed ahead up to the goal, 2 nodes to the goal | cycle 0.45 s (scan 0.15 maps 0.19 edges 0.09 path 0.00 frontier 0.02 other 0.01), robot at 1 cm from the line, cell seen 58% | edges: slopes 13 recomputed, 0 kept, 91 untouched, 151 out (live scan)
+13:02:35.829 [CRUISE] Plan 49: 2.10 m confirmed ahead up to the goal, 2 nodes to the goal | cycle 0.42 s (scan 0.15 maps 0.14 edges 0.10 path 0.00 frontier 0.03 other 0.00), Spot grid +0.47 s, robot at 5 cm from the line, cell seen 62% | edges: slopes 34 recomputed, 0 kept, 70 untouched, 169 out (live scan)
+13:02:36.327 [CRUISE] Plan 50: 2.05 m confirmed ahead up to the goal, 2 nodes to the goal | cycle 0.46 s (scan 0.16 maps 0.15 edges 0.10 path 0.00 frontier 0.05 other 0.00), Spot grid +0.40 s, robot at 3 cm from the line, cell seen 65% | edges: slopes 18 recomputed, 1 kept, 89 untouched, 182 out (live scan)
+13:02:36.448 [WAYPOINT] wp_15 created at (54.71, -30.69), yaw 121 deg, cell (1,1).
+13:02:36.449 [BREADCRUMB] Waypoint wp_15 at (54.71, -30.69), PRM node 584 (trail: 11 waypoints).
+13:02:36.602 [CRUISE] Plan 51: 2.01 m confirmed ahead up to the goal, 2 nodes to the goal | cycle 0.37 s (scan 0.12 maps 0.13 edges 0.08 path 0.00 frontier 0.03 other 0.01), Spot grid +0.40 s, robot at 1 cm from the line, cell seen 65% | edges: slopes 11 recomputed, 0 kept, 96 untouched, 177 out (live scan)
+13:02:36.888 [BATTERY] loop: charge 92%, 3.86 %/min, 0.268 %/m over 15 m, runtime estimated by Spot 87 min, ~16 min to the 30% threshold
+13:02:36.889 [CRUISE] Plan 52: 1.94 m confirmed ahead up to the goal, 2 nodes to the goal | cycle 0.33 s (scan 0.11 maps 0.10 edges 0.08 path 0.00 frontier 0.04 other 0.00), Spot grid +0.47 s, robot at 1 cm from the line, cell seen 66% | edges: slopes 12 recomputed, 0 kept, 95 untouched, 186 out (live scan)
+13:02:37.414 [CRUISE] Plan 53: 1.84 m confirmed ahead up to the goal, 2 nodes to the goal | cycle 0.35 s (scan 0.10 maps 0.14 edges 0.08 path 0.00 frontier 0.02 other 0.00), Spot grid +0.33 s, robot at 2 cm from the line, cell seen 69% | edges: slopes 12 recomputed, 1 kept, 89 untouched, 199 out (live scan)
+13:02:37.969 [CRUISE] Plan 54: 0.61 m confirmed ahead up to the goal, 2 nodes to the goal | cycle 0.41 s (scan 0.15 maps 0.13 edges 0.09 path 0.00 frontier 0.02 other 0.01), Spot grid +0.47 s, robot at 1 cm from the line, cell seen 75% | edges: slopes 11 recomputed, 0 kept, 91 untouched, 210 out (live scan)
+13:02:38.320 [CRUISE] Plan 55: 0.43 m confirmed ahead (obstacle), 1 nodes to the goal | cycle 0.52 s (scan 0.12 maps 0.28 edges 0.09 path 0.00 frontier 0.01 other 0.01), Spot grid +0.40 s, robot at 1 cm from the line, cell seen 79% | edges: slopes 13 recomputed, 0 kept, 76 untouched, 297 out (live scan)
+13:02:38.572 [CRUISE] Plan 56: 0.58 m confirmed ahead up to the goal, 1 nodes to the goal | cycle 0.31 s (scan 0.11 maps 0.09 edges 0.08 path 0.00 frontier 0.02 other 0.00), Spot grid +0.40 s, robot at 0 cm from the line, cell seen 80% | edges: slopes 5 recomputed, 0 kept, 84 untouched, 263 out (live scan)
+13:02:39.252 [CRUISE] Plan 57: 0.57 m confirmed ahead up to the goal, 1 nodes to the goal | cycle 0.43 s (scan 0.12 maps 0.09 edges 0.21 path 0.00 frontier 0.01 other 0.00), Spot grid +0.47 s, robot at 2 cm from the line, cell seen 80% | edges: slopes 5 recomputed, 0 kept, 84 untouched, 253 out (live scan)
+13:02:39.498 [CRUISE] Plan 58: 0.55 m confirmed ahead up to the goal, 1 nodes to the goal | cycle 0.28 s (scan 0.10 maps 0.09 edges 0.08 path 0.00 frontier 0.01 other 0.00), Spot grid +0.40 s, robot at 0 cm from the line, cell seen 80% | edges: slopes 5 recomputed, 0 kept, 84 untouched, 255 out (live scan)
+13:02:40.016 [CRUISE] Plan 59: 0.56 m confirmed ahead up to the goal, 1 nodes to the goal | cycle 0.32 s (scan 0.11 maps 0.09 edges 0.10 path 0.00 frontier 0.02 other 0.00), Spot grid +0.47 s, robot at 2 cm from the line, cell seen 80% | edges: slopes 6 recomputed, 0 kept, 84 untouched, 253 out (live scan)
+13:02:40.490 [CRUISE] Plan 60: 0.50 m confirmed ahead up to the goal, 1 nodes to the goal | cycle 0.37 s (scan 0.13 maps 0.09 edges 0.12 path 0.00 frontier 0.02 other 0.00), Spot grid +0.40 s, robot at 3 cm from the line, cell seen 80% | edges: slopes 11 recomputed, 0 kept, 84 untouched, 253 out (live scan)
+13:02:40.785 [CRUISE] Plan 61: 0.43 m confirmed ahead up to the goal, 1 nodes to the goal | cycle 0.38 s (scan 0.20 maps 0.08 edges 0.08 path 0.00 frontier 0.01 other 0.00), Spot grid +0.47 s, robot at 0 cm from the line, cell seen 80% | edges: slopes 7 recomputed, 0 kept, 88 untouched, 254 out (live scan)
+13:02:41.041 [CRUISE] Plan 62: 0.28 m confirmed ahead up to the goal, 1 nodes to the goal | cycle 0.32 s (scan 0.14 maps 0.08 edges 0.08 path 0.00 frontier 0.01 other 0.00), Spot grid +0.40 s, robot at 1 cm from the line, cell seen 80% | edges: slopes 7 recomputed, 0 kept, 88 untouched, 261 out (live scan)
+13:02:41.065 [NODE] stop (cruise): attached to node 1306 at (55.28, -29.98), 0.27 m from (55.01, -30.03) -- no new node
+13:02:41.067 [CRUISE] End: in the cell, 0.28 m from the goal: next cell while walking. 1.87 m in 9.3 s (0.20 m/s), 20 plans (21 cycles, 1 path changes), 23 sends, at most 1.9 cm from the line. Robot at (55.01, -30.03), node 1306, 0 nodes to the goal.
+13:02:41.069 [CRUISE] Cycle times (median, s): scan 0.12 maps 0.10 edges 0.09 path 0.00 frontier 0.02 other 0.00 | Spot grid every 0.40 s, 0 read twice out of 18
+13:02:41.629 [WAYPOINT] wp_16 created at (55.03, -30.03), yaw 17 deg, cell (1,1).
+13:02:41.629 [VISITED] Cell (1,1) marked as visited (value 1)
+13:02:41.713 [PROGRESS] 6/64 cells closed (9%): 6 visited, 0 blocked, 58 to do | area seen 11%
+13:02:41.713             1.0 min elapsed, ~12 min to the end (0.21 min per cell) | battery 92%
+13:02:41.728 [SEEN] Cell (1,0): 95% of it already in the global map (threshold 90%) before moving there: explored without going, centre 1.6 m from the robot: no GraphNav waypoint of its own.
+13:02:41.729 [VISITED] Cell (1,0) marked as visited (value 1)
+13:02:41.747 
+13:02:41.747 [ATTEMPT] Trying to enter cell (1,2) from the current position...
+13:02:41.759 [ATTEMPT] Scan of the cruise reused (0.7 s old, already in the maps): no new scan at the start of the attempt.
+13:02:43.275 [GRAPH] Local update: re-evaluated 1526 pairs out of 13006 (near the areas with new data), 698 allowed; the others stay as they were.
+13:02:43.277 [TIMING] local update of the graph: 0.29 s
+13:02:43.277 [EDGES] 476 edges discarded at once by the live scan (they pass less than 0.25 m from an obstacle just seen), before the slope.
+13:02:43.279 [PLAN] Paths allowed only in cells [(0, 0), (0, 1), (0, 2), (0, 3), (0, 4), (1, 0), (1, 1), (1, 2), (2, 1), (2, 2)]: 214 nodes out of 1344. If a non-visited cell must be crossed, I give up this side and move to another cell.
+13:02:43.281 [NODE] attempt start: attached to node 1306 at (55.28, -29.98), 0.04 m from (55.24, -29.99) -- no new node
+13:02:43.381 [TARGET] Cell (1,2): using the geometric centre (57.73, -28.86), unknown; NO point of the cell is reachable from the robot in the graph.
+13:02:43.697 [WAYPOINT] wp_17 created at (55.31, -29.97), yaw 12 deg, cell (1,2).
+13:02:43.698 [BREADCRUMB] Waypoint wp_17 at (55.31, -29.97), PRM node 1306 (trail: 12 waypoints).
+13:02:43.720 [NODE] goal of cell (1,2): attached to node 10 at (57.73, -28.86), 0.00 m from (57.73, -28.86) -- no new node
+13:02:43.724 [GRAPH DISCONNECTED] No path in the PRM from node 1306 to node 10: the two nodes are in separate components of the graph. It is not a Dijkstra error -- it means that all the connecting edges have been vetoed (occupancy or slope). See the counts in [PRM MISSION SUMMARY].
+13:02:43.724  -> Robot start coordinates: (55.24, -29.99)
+13:02:43.724  -> Cell target coordinates: (57.73, -28.86)
+13:02:44.224 [GRAPH] Local update: re-evaluated 1575 pairs out of 13006 (near the areas with new data), 747 allowed; the others stay as they were.
+13:02:44.245 [TARGET] Cell (1,2): using the geometric centre (57.73, -28.86), unknown.
+13:02:44.248 [PLAN] Paths allowed only in cells [(0, 0), (0, 1), (0, 2), (0, 3), (0, 4), (1, 0), (1, 1), (1, 2), (2, 1), (2, 2)]: 214 nodes out of 1344. If a non-visited cell must be crossed, I give up this side and move to another cell.
+13:02:44.251 [NODE] recovery check (robot): attached to node 1306 at (55.28, -29.98), 0.03 m from (55.31, -29.97) -- no new node
+13:02:44.253 [NODE] recovery check (goal): attached to node 10 at (57.73, -28.86), 0.00 m from (57.73, -28.86) -- no new node
+13:02:44.256 [SKIP] No valid alternative path or cost above 4. Carrying on with the normal algorithm.
+13:02:44.256 [SIDE] Cell (1,2): side 0b1 marked as tried (now 0b1001)
+13:02:44.257 [CELL] (1,2) after the failed attempt: of the candidate points, 0 seen free, 13 never seen, 6 inside an obstacle in the global map.
+13:02:44.257 [DEFER] Cell (1,2) not yet tried from all sides (sides tried: 0b1001): it stays a candidate of the frontier; the sides not tried yet face cells never visited ((2,2), (1,3)): it can be retried only if one of them gets visited, otherwise it leaves the frontier at the end.
+13:02:44.332 [PROGRESS] 7/64 cells closed (11%): 7 visited, 0 blocked, 57 to do | area seen 11%
+13:02:44.332             1.1 min elapsed, ~10 min to the end (0.18 min per cell) | battery 92%
+13:02:44.374 
+13:02:44.374 [ATTEMPT] Trying to enter cell (2,1) from the current position...
+13:02:44.485 [GROUND-FILTER] scan-initial: 166 cells discarded, up to 1.40 m above the ground (ground z=-0.807, estimated under the robot on 1696 cells)
+13:02:44.486 [GROUND-FILTER] scan-initial: 2059 cells never written by the sensors (0 below the ground) -> treated as not seen, height +0.0000 m
+13:02:44.786 [GRAPH] Local update: re-evaluated 1575 pairs out of 13006 (near the areas with new data), 737 allowed; the others stay as they were.
+13:02:44.790 [TIMING] local update of the graph: 0.27 s
+13:02:44.790 [EDGES] 528 edges discarded at once by the live scan (they pass less than 0.25 m from an obstacle just seen), before the slope.
+13:02:44.791 [PLAN] Paths allowed only in cells [(0, 0), (0, 1), (0, 2), (0, 3), (0, 4), (1, 0), (1, 1), (1, 2), (2, 0), (2, 1), (2, 2)]: 236 nodes out of 1344. If a non-visited cell must be crossed, I give up this side and move to another cell.
+13:02:44.794 [NODE] attempt start: attached to node 1306 at (55.28, -29.98), 0.03 m from (55.31, -29.97) -- no new node
+13:02:44.935 [TARGET] Cell (2,1): using the geometric centre (55.46, -27.18), unknown; NO point of the cell is reachable from the robot in the graph.
+13:02:44.947 [NODE] goal of cell (2,1): attached to node 17 at (55.46, -27.18), 0.00 m from (55.46, -27.18) -- no new node
+13:02:44.950 [GRAPH DISCONNECTED] No path in the PRM from node 1306 to node 17: the two nodes are in separate components of the graph. It is not a Dijkstra error -- it means that all the connecting edges have been vetoed (occupancy or slope). See the counts in [PRM MISSION SUMMARY].
+13:02:44.950  -> Robot start coordinates: (55.31, -29.97)
+13:02:44.950  -> Cell target coordinates: (55.46, -27.18)
+13:02:45.464 [GRAPH] Local update: re-evaluated 1575 pairs out of 13006 (near the areas with new data), 737 allowed; the others stay as they were.
+13:02:45.488 [TARGET] Cell (2,1): using the geometric centre (55.46, -27.18), unknown.
+13:02:45.490 [PLAN] Paths allowed only in cells [(0, 0), (0, 1), (0, 2), (0, 3), (0, 4), (1, 0), (1, 1), (1, 2), (2, 0), (2, 1), (2, 2)]: 236 nodes out of 1344. If a non-visited cell must be crossed, I give up this side and move to another cell.
+13:02:45.494 [NODE] recovery check (robot): attached to node 1306 at (55.28, -29.98), 0.03 m from (55.31, -29.97) -- no new node
+13:02:45.497 [NODE] recovery check (goal): attached to node 17 at (55.46, -27.18), 0.00 m from (55.46, -27.18) -- no new node
+13:02:45.501 [SKIP] No valid alternative path or cost above 4. Carrying on with the normal algorithm.
+13:02:45.501 [SIDE] Cell (2,1): side 0b1000 marked as tried (now 0b1000)
+13:02:45.502 [CELL] (2,1) after the failed attempt: of the candidate points, 0 seen free, 22 never seen, 0 inside an obstacle in the global map.
+13:02:45.502 [DEFER] Cell (2,1) not yet tried from all sides (sides tried: 0b1000): it stays a candidate of the frontier; the sides not tried yet face cells never visited ((3,1), (2,0), (2,2)): it can be retried only if one of them gets visited, otherwise it leaves the frontier at the end.
+13:02:45.529 [STOP] Move interrupted: no neighbouring cell to continue to
+13:02:45.652 
+13:02:45.652 [FRONTIER_RANK] Looking for the lowest-rank cell among 6 frontier cells
+13:02:45.652   Cell (1,3): rank=12
+13:02:45.652   Cell (0,5): rank=5
+13:02:45.653   Cell (1,4): rank=11
+13:02:45.653   Cell (2,0): rank=16
+13:02:45.653   Cell (1,2): rank=13
+13:02:45.653   Cell (2,1): rank=17
+13:02:45.653 [FRONTIER_RANK] ✓ Lowest-rank cell: (0,5) rank=5
+13:02:45.653 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.659 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.660 [NEAREST_WP] Waypoint in a neighbouring cell: (0, 4)
+13:02:45.661 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.661 [SKIP-ROUND] Cell (0,5): I would get there from the same side already tried without success. For this round I try the next candidate.
+13:02:45.661 
+13:02:45.662 [FRONTIER_RANK] Looking for the lowest-rank cell among 5 frontier cells
+13:02:45.662   Cell (1,3): rank=12
+13:02:45.662   Cell (1,4): rank=11
+13:02:45.662   Cell (2,0): rank=16
+13:02:45.662   Cell (1,2): rank=13
+13:02:45.662   Cell (2,1): rank=17
+13:02:45.662 [FRONTIER_RANK] ✓ Lowest-rank cell: (1,4) rank=11
+13:02:45.667 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.677 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.677 [NEAREST_WP] Waypoint in a neighbouring cell: (0, 4)
+13:02:45.678 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.678 [SKIP-ROUND] Cell (1,4): I would get there from the same side already tried without success. For this round I try the next candidate.
+13:02:45.678 
+13:02:45.678 [FRONTIER_RANK] Looking for the lowest-rank cell among 4 frontier cells
+13:02:45.678   Cell (1,3): rank=12
+13:02:45.678   Cell (2,0): rank=16
+13:02:45.678   Cell (1,2): rank=13
+13:02:45.678   Cell (2,1): rank=17
+13:02:45.678 [FRONTIER_RANK] ✓ Lowest-rank cell: (1,3) rank=12
+13:02:45.679 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.690 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.690 [NEAREST_WP] Waypoint in a neighbouring cell: (0, 3)
+13:02:45.690 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.691 [SKIP-ROUND] Cell (1,3): I would get there from the same side already tried without success. For this round I try the next candidate.
+13:02:45.691 
+13:02:45.691 [FRONTIER_RANK] Looking for the lowest-rank cell among 3 frontier cells
+13:02:45.691   Cell (2,0): rank=16
+13:02:45.691   Cell (1,2): rank=13
+13:02:45.691   Cell (2,1): rank=17
+13:02:45.691 [FRONTIER_RANK] ✓ Lowest-rank cell: (1,2) rank=13
+13:02:45.692 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.698 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.698 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.698 [NEAREST_WP] Waypoint in a neighbouring cell: (0, 2)
+13:02:45.699 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.699 [SKIP-ROUND] Cell (1,2): I would get there from the same side already tried without success. For this round I try the next candidate.
+13:02:45.699 
+13:02:45.699 [FRONTIER_RANK] Looking for the lowest-rank cell among 2 frontier cells
+13:02:45.699   Cell (2,0): rank=16
+13:02:45.699   Cell (2,1): rank=17
+13:02:45.699 [FRONTIER_RANK] ✓ Lowest-rank cell: (2,0) rank=16
+13:02:45.699 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.711 [NEAREST_WP] Nearest waypoint in cell (0, 0) (distance: 2)
+13:02:45.712 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.713 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.725 [PRECHECK] Cell (2,0): from the waypoint of cell (0, 0) the graph does not reach any node of the cell (no edge of the graph links the 46 nodes reachable from there to the 22 usable nodes of the cell: the edges in between are vetoed (obstacle or slope on the way)). I mark the side as tried without moving.
+13:02:45.725 [SIDE] Cell (2,0): side 0b0 marked as tried (now 0b0)
+13:02:45.726 [CELL] (2,0) after the failed attempt: of the candidate points, 0 seen free, 22 never seen, 1 inside an obstacle in the global map.
+13:02:45.727 [DEFER] Cell (2,0) not yet tried from all sides (sides tried: 0b0): it stays a candidate of the frontier; it will be retried later, in the normal order, from the side of (1,0).
+13:02:45.727 
+13:02:45.727 [FRONTIER_RANK] Looking for the lowest-rank cell among 1 frontier cells
+13:02:45.727   Cell (2,1): rank=17
+13:02:45.727 [FRONTIER_RANK] ✓ Lowest-rank cell: (2,1) rank=17
+13:02:45.727 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.733 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.734 [NEAREST_WP] Waypoint in a neighbouring cell: (1, 1)
+13:02:45.734 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.734 [SKIP-ROUND] Cell (2,1): I would get there from the same side already tried without success. For this round I try the next candidate.
+13:02:45.734 [FRONTIER_RANK] All 6 frontier cells skipped in this round: none can be approached from a side not tried yet.
+13:02:45.734 [CELL FRONTIER] Cell (1,3) removed from the frontier: no candidate can be approached any more (the sides not tried yet face only cells never visited, with no waypoint to start from).
+13:02:45.758 
+13:02:45.758 [FRONTIER_RANK] Looking for the lowest-rank cell among 5 frontier cells
+13:02:45.759   Cell (0,5): rank=5
+13:02:45.759   Cell (1,4): rank=11
+13:02:45.759   Cell (2,0): rank=16
+13:02:45.759   Cell (1,2): rank=13
+13:02:45.759   Cell (2,1): rank=17
+13:02:45.759 [FRONTIER_RANK] ✓ Lowest-rank cell: (0,5) rank=5
+13:02:45.759 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.767 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.767 [NEAREST_WP] Waypoint in a neighbouring cell: (0, 4)
+13:02:45.768 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.768 [SKIP-ROUND] Cell (0,5): I would get there from the same side already tried without success. For this round I try the next candidate.
+13:02:45.768 
+13:02:45.768 [FRONTIER_RANK] Looking for the lowest-rank cell among 4 frontier cells
+13:02:45.768   Cell (1,4): rank=11
+13:02:45.768   Cell (2,0): rank=16
+13:02:45.768   Cell (1,2): rank=13
+13:02:45.768   Cell (2,1): rank=17
+13:02:45.768 [FRONTIER_RANK] ✓ Lowest-rank cell: (1,4) rank=11
+13:02:45.769 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.775 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.776 [NEAREST_WP] Waypoint in a neighbouring cell: (0, 4)
+13:02:45.776 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.776 [SKIP-ROUND] Cell (1,4): I would get there from the same side already tried without success. For this round I try the next candidate.
+13:02:45.777 
+13:02:45.777 [FRONTIER_RANK] Looking for the lowest-rank cell among 3 frontier cells
+13:02:45.777   Cell (2,0): rank=16
+13:02:45.777   Cell (1,2): rank=13
+13:02:45.777   Cell (2,1): rank=17
+13:02:45.777 [FRONTIER_RANK] ✓ Lowest-rank cell: (1,2) rank=13
+13:02:45.777 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.782 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.782 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.783 [NEAREST_WP] Waypoint in a neighbouring cell: (0, 2)
+13:02:45.783 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.783 [SKIP-ROUND] Cell (1,2): I would get there from the same side already tried without success. For this round I try the next candidate.
+13:02:45.783 
+13:02:45.783 [FRONTIER_RANK] Looking for the lowest-rank cell among 2 frontier cells
+13:02:45.783   Cell (2,0): rank=16
+13:02:45.783   Cell (2,1): rank=17
+13:02:45.783 [FRONTIER_RANK] ✓ Lowest-rank cell: (2,0) rank=16
+13:02:45.784 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.790 [NEAREST_WP] Nearest waypoint in cell (0, 0) (distance: 2)
+13:02:45.790 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.790 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.799 [PRECHECK] Cell (2,0): from the waypoint of cell (0, 0) the graph does not reach any node of the cell (no edge of the graph links the 46 nodes reachable from there to the 22 usable nodes of the cell: the edges in between are vetoed (obstacle or slope on the way)). I mark the side as tried without moving.
+13:02:45.800 [SIDE] Cell (2,0): side 0b0 marked as tried (now 0b0)
+13:02:45.801 [CELL] (2,0) after the failed attempt: of the candidate points, 0 seen free, 22 never seen, 1 inside an obstacle in the global map.
+13:02:45.801 [DEFER] Cell (2,0) not yet tried from all sides (sides tried: 0b0): it stays a candidate of the frontier; it will be retried later, in the normal order, from the side of (1,0).
+13:02:45.801 
+13:02:45.801 [FRONTIER_RANK] Looking for the lowest-rank cell among 1 frontier cells
+13:02:45.802   Cell (2,1): rank=17
+13:02:45.802 [FRONTIER_RANK] ✓ Lowest-rank cell: (2,1) rank=17
+13:02:45.802 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.811 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.811 [NEAREST_WP] Waypoint in a neighbouring cell: (1, 1)
+13:02:45.811 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.811 [SKIP-ROUND] Cell (2,1): I would get there from the same side already tried without success. For this round I try the next candidate.
+13:02:45.811 [FRONTIER_RANK] All 5 frontier cells skipped in this round: none can be approached from a side not tried yet.
+13:02:45.811 [CELL FRONTIER] Cell (0,5) removed from the frontier: no candidate can be approached any more (the sides not tried yet face only cells never visited, with no waypoint to start from).
+13:02:45.834 
+13:02:45.834 [FRONTIER_RANK] Looking for the lowest-rank cell among 4 frontier cells
+13:02:45.834   Cell (1,4): rank=11
+13:02:45.834   Cell (2,0): rank=16
+13:02:45.835   Cell (1,2): rank=13
+13:02:45.835   Cell (2,1): rank=17
+13:02:45.835 [FRONTIER_RANK] ✓ Lowest-rank cell: (1,4) rank=11
+13:02:45.835 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.840 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.841 [NEAREST_WP] Waypoint in a neighbouring cell: (0, 4)
+13:02:45.841 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.841 [SKIP-ROUND] Cell (1,4): I would get there from the same side already tried without success. For this round I try the next candidate.
+13:02:45.841 
+13:02:45.841 [FRONTIER_RANK] Looking for the lowest-rank cell among 3 frontier cells
+13:02:45.841   Cell (2,0): rank=16
+13:02:45.841   Cell (1,2): rank=13
+13:02:45.842   Cell (2,1): rank=17
+13:02:45.842 [FRONTIER_RANK] ✓ Lowest-rank cell: (1,2) rank=13
+13:02:45.842 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.849 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.849 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.849 [NEAREST_WP] Waypoint in a neighbouring cell: (0, 2)
+13:02:45.850 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.850 [SKIP-ROUND] Cell (1,2): I would get there from the same side already tried without success. For this round I try the next candidate.
+13:02:45.850 
+13:02:45.850 [FRONTIER_RANK] Looking for the lowest-rank cell among 2 frontier cells
+13:02:45.850   Cell (2,0): rank=16
+13:02:45.850   Cell (2,1): rank=17
+13:02:45.850 [FRONTIER_RANK] ✓ Lowest-rank cell: (2,0) rank=16
+13:02:45.850 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.857 [NEAREST_WP] Nearest waypoint in cell (0, 0) (distance: 2)
+13:02:45.857 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.858 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.865 [PRECHECK] Cell (2,0): from the waypoint of cell (0, 0) the graph does not reach any node of the cell (no edge of the graph links the 46 nodes reachable from there to the 22 usable nodes of the cell: the edges in between are vetoed (obstacle or slope on the way)). I mark the side as tried without moving.
+13:02:45.865 [SIDE] Cell (2,0): side 0b0 marked as tried (now 0b0)
+13:02:45.866 [CELL] (2,0) after the failed attempt: of the candidate points, 0 seen free, 22 never seen, 1 inside an obstacle in the global map.
+13:02:45.866 [DEFER] Cell (2,0) not yet tried from all sides (sides tried: 0b0): it stays a candidate of the frontier; it will be retried later, in the normal order, from the side of (1,0).
+13:02:45.867 
+13:02:45.867 [FRONTIER_RANK] Looking for the lowest-rank cell among 1 frontier cells
+13:02:45.867   Cell (2,1): rank=17
+13:02:45.867 [FRONTIER_RANK] ✓ Lowest-rank cell: (2,1) rank=17
+13:02:45.867 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.878 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.880 [NEAREST_WP] Waypoint in a neighbouring cell: (1, 1)
+13:02:45.880 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.880 [SKIP-ROUND] Cell (2,1): I would get there from the same side already tried without success. For this round I try the next candidate.
+13:02:45.880 [FRONTIER_RANK] All 4 frontier cells skipped in this round: none can be approached from a side not tried yet.
+13:02:45.880 [CELL FRONTIER] Cell (1,4) removed from the frontier: no candidate can be approached any more (the sides not tried yet face only cells never visited, with no waypoint to start from).
+13:02:45.898 
+13:02:45.899 [FRONTIER_RANK] Looking for the lowest-rank cell among 3 frontier cells
+13:02:45.899   Cell (2,0): rank=16
+13:02:45.899   Cell (1,2): rank=13
+13:02:45.899   Cell (2,1): rank=17
+13:02:45.899 [FRONTIER_RANK] ✓ Lowest-rank cell: (1,2) rank=13
+13:02:45.899 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.911 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.911 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.911 [NEAREST_WP] Waypoint in a neighbouring cell: (0, 2)
+13:02:45.912 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.912 [SKIP-ROUND] Cell (1,2): I would get there from the same side already tried without success. For this round I try the next candidate.
+13:02:45.912 
+13:02:45.912 [FRONTIER_RANK] Looking for the lowest-rank cell among 2 frontier cells
+13:02:45.912   Cell (2,0): rank=16
+13:02:45.912   Cell (2,1): rank=17
+13:02:45.912 [FRONTIER_RANK] ✓ Lowest-rank cell: (2,0) rank=16
+13:02:45.913 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.920 [NEAREST_WP] Nearest waypoint in cell (0, 0) (distance: 2)
+13:02:45.921 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.921 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.929 [PRECHECK] Cell (2,0): from the waypoint of cell (0, 0) the graph does not reach any node of the cell (no edge of the graph links the 46 nodes reachable from there to the 22 usable nodes of the cell: the edges in between are vetoed (obstacle or slope on the way)). I mark the side as tried without moving.
+13:02:45.929 [SIDE] Cell (2,0): side 0b0 marked as tried (now 0b0)
+13:02:45.930 [CELL] (2,0) after the failed attempt: of the candidate points, 0 seen free, 22 never seen, 1 inside an obstacle in the global map.
+13:02:45.931 [DEFER] Cell (2,0) not yet tried from all sides (sides tried: 0b0): it stays a candidate of the frontier; it will be retried later, in the normal order, from the side of (1,0).
+13:02:45.931 
+13:02:45.931 [FRONTIER_RANK] Looking for the lowest-rank cell among 1 frontier cells
+13:02:45.931   Cell (2,1): rank=17
+13:02:45.931 [FRONTIER_RANK] ✓ Lowest-rank cell: (2,1) rank=17
+13:02:45.931 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.939 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.940 [NEAREST_WP] Waypoint in a neighbouring cell: (1, 1)
+13:02:45.940 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.940 [SKIP-ROUND] Cell (2,1): I would get there from the same side already tried without success. For this round I try the next candidate.
+13:02:45.940 [FRONTIER_RANK] All 3 frontier cells skipped in this round: none can be approached from a side not tried yet.
+13:02:45.940 [CELL FRONTIER] Cell (2,0) removed from the frontier: no candidate can be approached any more (the sides not tried yet face only cells never visited, with no waypoint to start from).
+13:02:45.956 
+13:02:45.956 [FRONTIER_RANK] Looking for the lowest-rank cell among 2 frontier cells
+13:02:45.956   Cell (1,2): rank=13
+13:02:45.957   Cell (2,1): rank=17
+13:02:45.957 [FRONTIER_RANK] ✓ Lowest-rank cell: (1,2) rank=13
+13:02:45.957 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.962 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.963 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.963 [NEAREST_WP] Waypoint in a neighbouring cell: (0, 2)
+13:02:45.963 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.963 [SKIP-ROUND] Cell (1,2): I would get there from the same side already tried without success. For this round I try the next candidate.
+13:02:45.963 
+13:02:45.963 [FRONTIER_RANK] Looking for the lowest-rank cell among 1 frontier cells
+13:02:45.963   Cell (2,1): rank=17
+13:02:45.964 [FRONTIER_RANK] ✓ Lowest-rank cell: (2,1) rank=17
+13:02:45.964 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.973 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.973 [NEAREST_WP] Waypoint in a neighbouring cell: (1, 1)
+13:02:45.973 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.974 [SKIP-ROUND] Cell (2,1): I would get there from the same side already tried without success. For this round I try the next candidate.
+13:02:45.975 [FRONTIER_RANK] All 2 frontier cells skipped in this round: none can be approached from a side not tried yet.
+13:02:45.975 [CELL FRONTIER] Cell (1,2) removed from the frontier: no candidate can be approached any more (the sides not tried yet face only cells never visited, with no waypoint to start from).
+13:02:45.987 
+13:02:45.987 [FRONTIER_RANK] Looking for the lowest-rank cell among 1 frontier cells
+13:02:45.987   Cell (2,1): rank=17
+13:02:45.988 [FRONTIER_RANK] ✓ Lowest-rank cell: (2,1) rank=17
+13:02:45.988 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.994 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.994 [NEAREST_WP] Waypoint in a neighbouring cell: (1, 1)
+13:02:45.994 [WAYPOINTS] 8 manual waypoints with their cell
+13:02:45.994 [SKIP-ROUND] Cell (2,1): I would get there from the same side already tried without success. For this round I try the next candidate.
+13:02:45.994 [FRONTIER_RANK] All 1 frontier cells skipped in this round: none can be approached from a side not tried yet.
+13:02:45.994 [CELL FRONTIER] Cell (2,1) removed from the frontier: no candidate can be approached any more (the sides not tried yet face only cells never visited, with no waypoint to start from).
+13:02:45.994 [END] Exploration finished with 57 cells not closed; removed from the frontier because their sides not tried yet face only cells never visited: (1,3), (0,5), (1,4), (2,0), (1,2), (2,1). The others never bordered a visited cell.
+13:02:46.068 [PROGRESS] End of exploration: 7/64 cells closed (11%): 7 visited, 0 blocked, 57 to do | area seen 11%
+13:02:46.068             1.1 min of exploration (0.19 min per cell), 57 cells never reached | battery 92%
+13:02:46.069 
+13:02:46.069 --- Cell map ---
+13:02:46.069 1 1 1 1 1 0 0 0
+13:02:46.069 1 1 0 0 0 0 0 0
+13:02:46.069 0 0 0 0 0 0 0 0
+13:02:46.069 0 0 0 0 0 0 0 0
+13:02:46.069 0 0 0 0 0 0 0 0
+13:02:46.069 0 0 0 0 0 0 0 0
+13:02:46.069 0 0 0 0 0 0 0 0
+13:02:46.069 0 0 0 0 0 0 0 0
+13:02:46.069 Current cell: (1, 1)
+13:02:46.070 -----------------------
+13:02:46.070 
+13:02:46.223 [WAYPOINT] wp_18 created at (55.31, -29.97), yaw 12 deg, cell (1,1).
+13:02:46.223 [FINAL SCAN] Last scan around the robot before going back to the start...
+13:02:46.335 [GROUND-FILTER] scan-final: 153 cells discarded, up to 1.42 m above the ground (ground z=-0.807, estimated under the robot on 1696 cells)
+13:02:46.336 [GROUND-FILTER] scan-final: 2038 cells never written by the sensors (0 below the ground) -> treated as not seen, height -0.0010 m
+13:02:47.494 [MAP] Global maps saved in 1.10 s.
+13:02:47.530 [FINAL SCAN] Done: the last scan is in the global maps.
+13:02:47.531 
+13:02:47.531 ================ [PRM MISSION SUMMARY] ================
+13:02:47.532 Slope source used in the edge cost (total 22496 queries):
+13:02:47.532   live           :   2602  ( 11.6%)
+13:02:47.532   global_map     :    428  (  1.9%)
+13:02:47.533   fallback_nodes :  19466  ( 86.5%)
+13:02:47.533 Vetoes -- DISTINCT edges (and, in brackets, total evaluations, which count the same edge at every refresh):
+13:02:47.533   longitudinal: 0 (0)  lateral: 0 (0)  occupancy: 1455 (23850)
+13:02:47.533 Maximum slope measured on an edge -- longitudinal: 0.032, lateral: 0.071 (veto threshold 0.600)
+13:02:47.533 Edge profile geometry -- base 0.25 m, lateral slice +/-0.30 m
+13:02:47.533 Cost weights -- alpha=1.0, beta(long)=2.0, beta_lateral=2.0, gamma=0.0
+13:02:47.533 Slope veto flips near the threshold (possible oscillation): 0
+13:02:47.533 =========================================================
+13:02:47.533 
+13:02:47.533 ================ [MISSION STATS] ================
+13:02:47.534 Gait tier distribution (total 1 steps):
+13:02:47.534   PLAIN     :      1  (100.0%)
+13:02:47.534   MODERATE  :      0  (  0.0%)
+13:02:47.534   HARD      :      0  (  0.0%)
+13:02:47.534 Total replans: 11
+13:02:47.534 Segments recorded in the CSV: 0
+13:02:47.534 .npz saves for edges near the threshold: 0
+13:02:47.534 Blocks confirmed by the frontier: 0, stops halfway through a move: 0, rotations refused: 0, straight back-offs: 0, goals chosen again: 8, shortcuts: 2
+13:02:47.534 Advances in the rotation cone: 0, back-offs avoided as useless: 0, immediate replans: 0
+13:02:47.534 Returns with GraphNav: 0 successful, 0 failed (walked fallback); PRM nodes discarded as inside obstacles: 1
+13:02:47.534 Goals excluded for the mission: 8, choices without reachable points: 4, arrivals with the robot just outside the cell: 0, returns without movement: 0
+13:02:47.534 Traps recognized by the fan: 0, steps refused for lack of exits on arrival: 0
+13:02:47.535 Multi-node moves: 0; stopped at an intermediate node (rotation or arrival): 0
+13:02:47.535 PRM edge refreshes: 6 done, 0 skipped because without events (0% of turns saved)
+13:02:47.535 Falls: 0, got up by itself: 0
+13:02:47.535 Legs not completed but arrived within 0.10 m of the point (valid): 0
+13:02:47.535 GraphNav moves successful: 1, failed: 0
+13:02:47.535 Odometry drift: 1 measurements at GraphNav arrivals, maximum 0.06 m, last 0.06 m (details in drift.csv)
+13:02:47.535 Spot loop closure: 0 calls, 0 s, 0 edges, 0 ended at the time limit, 0 failed attempts
+13:02:47.535 GraphNav re-anchorings (robot lost): 0 successful, 0 failed | cells deferred after 2 returns in the same attempt: 0 | edges removed by the live scan in the refreshes: 1149
+13:02:47.535 Scans discarded (layers missing or misaligned): main loop 0, check while moving 0
+13:02:47.536 Scan bundles saved: 23
+13:02:47.536 Battery: from 96% to 92% in 1.2 min and 16 m; charge 92%, 3.44 %/min, 0.254 %/m over 16 m, ~18 min to the 30% threshold (details in battery.csv)
+13:02:47.536 [TIMING] Breakdown of the measured time (59 s):
+13:02:47.536   motion                     29.1 s  ( 49.1%)
+13:02:47.536   GraphNav                   20.3 s  ( 34.3%)
+13:02:47.536   graph construction          3.4 s  (  5.7%)
+13:02:47.536   maps on disk                2.4 s  (  4.1%)
+13:02:47.536   scan                        1.4 s  (  2.3%)
+13:02:47.536   PRM and replanning          0.9 s  (  1.5%)
+13:02:47.536   frontier and decision       0.6 s  (  1.1%)
+13:02:47.537   global maps                 0.5 s  (  0.8%)
+13:02:47.537   figure data                 0.4 s  (  0.7%)
+13:02:47.537   grid processing             0.2 s  (  0.3%)
+13:02:47.537 ===================================================
+13:02:47.537 
+13:02:47.825 [GRAPHNAV] before the return to wp_0: path to wp_0 3.4 m -> 2.0 m with 1 shortcuts (up to 3.0 m, seen free with 0.30 m of margin).
+13:02:47.825 [GRAPHNAV] before the return to wp_0: 1 shortcuts from the global map + 0 from Spot (loop closures with collision check).
+13:02:47.848 [LOOPS] Created 0 new edges.
+13:02:47.856 [RECORDING] Map recording stopped.
+13:02:47.887 [GRAPHNAV] Spot loop closure (full): 0 edges in 0.0 s (limit 45 s, finished).
+13:02:47.887 
+13:02:47.887 [========================================]
+13:02:47.887 [ANCHORING] Starting global anchoring optimization...
+13:02:47.905 [ANCHORING] ✓ Optimization completed!
+13:02:47.906 [ANCHORING] Status: 1, Iterations: 5, Final cost: 4147.4155
+13:02:47.906 [========================================]
+13:02:47.906 
+13:02:47.919 [BATTERY] start of the return to wp_0: charge 92%, 3.28 %/min, 0.254 %/m over 16 m, runtime estimated by Spot 87 min, ~19 min to the 30% threshold
+13:02:47.940 [GRAPHNAV] return to wp_0: start (at most 480 s, 0.5 m/s).
+13:02:47.955 [LOCALIZATION] before 'return to wp_0': localized on wp_18 | localizations accepted 320, rejected 1 (1 since the last accepted, 0.0 m done like that), bad edges in a row 0 | last step PLAIN, pitch 0.4 deg.
+13:02:53.139 [GRAPHNAV] return to wp_0: arrived in 5 s.
+13:02:53.152 [DRIFT] return to wp_0: localized on wp_0, created 1.3 min ago -> the odometry (VISION) is off by 0.02 m (dx +0.01, dy -0.02) from where GraphNav puts the robot.
+13:02:53.184 [BATTERY] end of the return to wp_0: charge 92%, 3.06 %/min, 0.227 %/m over 18 m, runtime estimated by Spot 86 min, ~20 min to the 30% threshold
+13:02:53.184 [BATTERY] Return to wp_0: from 92% to 92% (0.0 points in 5 s)
+13:02:59.222 [MAP DOWNLOAD] The new map will go to: Graph_09-11-2026_13-02-59
+13:02:59.223 
+13:02:59.223 [MAP DOWNLOAD] Downloading...
+13:02:59.223 [MAP DOWNLOAD] Destination: Graph_09-11-2026_13-02-59
+13:02:59.224 [MAP DOWNLOAD] Graph downloaded: 24 waypoints and 25 edges
+13:02:59.807 [MAP DOWNLOAD] Waypoint snapshots: 24 of 24.
+13:03:00.038 [MAP DOWNLOAD] Edge snapshots: 25 of 25.
+13:03:00.038 [MAP DOWNLOAD] ✓ Map saved in: /data/home/spot/ans/code/graph/Mission_09-11-2026_13-01-27/Graph_09-11-2026_13-02-59
+13:03:00.038 [TIMING] Mission closure, 12.5 s in all:
+13:03:00.038   sit and power off                   6.0 s
+13:03:00.038   return to wp_0                      5.3 s
+13:03:00.038   map download                        0.8 s
+13:03:00.038   map closure and anchoring           0.4 s
+13:03:00.048 [ESTOP] Robot stopped

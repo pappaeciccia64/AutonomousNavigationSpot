@@ -1,0 +1,214 @@
+15:31:11.753 [LOG] Copia completa dell'output su file: /home/andrea/spotSDK/v2/AutonomousNavigationSpot/MissionLogs/Mission_29-10-2026_15-31-11/mission_log.txt
+15:31:11.753 [LOG] Cartella log: /home/andrea/spotSDK/v2/AutonomousNavigationSpot/MissionLogs/Mission_29-10-2026_15-31-11  |  dati e immagini: /home/andrea/spotSDK/v2/AutonomousNavigationSpot/MissionMap/Mission_29-10-2026_15-31-11
+15:31:11.753 [CONFIG] INTERRUTTORI: MISSION_GRAPH_SAMPLING=casuale  BATCH_SLOPES=True  REFRESH_BATCH_SLOPES=True  PLAN_ONLY_EXPLORED_CELLS=True  GRAPHNAV_SHORTCUTS=True  GRAPHNAV_PRECHECK=True  REPICK_ON_REPLAN_FAIL=True  GRAPHNAV_ARRIVAL_HEADING=verso_obiettivo  WP0_FIDUCIAL_CORRECTION=True  MOVE_NEAR_GOAL_M=0.1  GRAPHNAV_SDK_LOOP_CLOSURE=True  GRAPHNAV_SDK_LOOP_BUDGET_FINAL_S=45.0  SAVE_SCAN_BUNDLES=True  SAVE_EXTRA_LAYERS=['intensity', 'no_step']  DISABLE_FOOT_OBSTACLE_AVOIDANCE_DEFAULT=True  ARC_BODY_EXTENSION_M=0.55  ROBOT_CLEARANCE_AIR_M=0.0  PLAN_CLEARANCE_EXTRA_M=0.03  BATTERY_RETURN_PCT=30.0
+15:31:11.753 [CONFIG] SLOPE_THRESHOLD=0.6  LATERAL_SLOPE_COST_MULTIPLIER=1.0  OBSTACLE_THRESHOLD=0.15  ROUGH_THRESHOLD=0.15  NEAR_THRESHOLD_MARGIN_FRACTION=0.15
+15:31:11.753 [CONFIG] PROFILO ARCO: base=0.25m  fetta_laterale=+/-0.3m  copertura_minima=50%
+15:31:11.753 [CONFIG] GAIT: plain<0.15/0.05  moderate<0.25/0.1  mu=0.8/0.6/0.4
+15:31:11.753 [CONFIG] TERRENO: terrain_valid >= 0.5 (era > 0.0, dipendeva dal segno di un residuo numerico)  celle mai scritte: plateau >= 100 celle, almeno 80% marcate non valide da Spot
+15:31:11.753 [CONFIG] ROTAZIONE: prefiltro 0.604 m (aria 0.00 m, separata dai 0.00 m dell'avanzamento), poi controllo sul settore spazzato a passi di 5 gradi (tolleranza 0.15 m sul rumore); MARCIA DI TRAVERSO DISATTIVATA
+15:31:11.753 [CONFIG] SE NON PUO' RUOTARE: 1) ventaglio nel cono +/-90 gradi a passi di 10, si va nella direzione piu' libera fra quelle che avvicinano di almeno 0.20 m; 2) arretramento dritto fino a 0.60 m SOLO se da li' la rotazione diventa possibile, max 2 consecutivi; 3) si scarta il tratto
+15:31:11.753 [CONFIG] TRAPPOLA: ventaglio a 360 gradi a passi di 15 (24 direzioni); una direzione vale se concede 0.30 m E il robot puo' girarsi per puntarla. Zero direzioni -> si ripercorre il tratto da cui si e' venuti SUBITO, senza scartare archi. Controllo sulla posa d'arrivo per i passi sotto 0.40 m o con obstacle_distance sotto 0.50 m, max 3 rifiuti. Scarto da [SUBITO] e da [ARRIVO]: NON permanente
+15:31:11.753 [CONFIG] RITORNI: briciola GraphNav ogni 0.75 m, ritorno con GraphNav fino a 3 waypoint indietro riprovando la pianificazione a ogni tappa, poi si rimanda la cella; ritirata a zampe solo come ultima rete. Nodi PRM scartati sotto 0.25 m di spazio libero, solo dove visti. Deroga di 0.70 m alla mappa globale attorno al robot: ora solo dopo una caduta
+15:31:11.753 [CONFIG] OSTACOLI: mediana su 3 scansioni + isteresi 0.04 m attorno a 0.25 m (rumore misurato 1.5 cm tipici, 7.3 di punta); celle-ostacolo escluse dal campionamento della pendenza d'arco
+15:31:11.753 [CONFIG] BATTERIA: rientro a wp_0 sotto 30% (2 letture di fila; 0 = spento), lettura al massimo ogni 5 s, dati in battery.csv
+15:31:11.753 [CONFIG] OBIETTIVO: tolleranza d'arrivo 0.65 m (= meta' corpo + margine del fronte), riscelta del punto fino a 3 volte se risulta irraggiungibile; ripianificazione alla PRIMA cella bloccante, fino a 4 volte per tentativo
+15:31:11.753 [CONFIG] SCELTA OBIETTIVO: solo punti raggiungibili dal robot nel grafo (se ce ne sono), spazio libero preferito 0.33 m (minimo 0.28), almeno 0.30 m dal bordo della cella, obiettivi rifiutati dal fronte esclusi per la missione; arrivo valido anche col robot fuori dalla cella fino a 0.35 m
+15:31:17.680 [BATTERIA] avvio: carica 59%, autonomia stimata da Spot 56 min
+15:31:17.803 [REGISTRAZIONE] Registrazione della mappa avviata.
+15:31:17.843 [FIDUCIAL] Fiducial di partenza: tag 546 a 1.12 m, dietro (-0.61 m avanti, -0.94 m a sinistra), telecamera right
+15:31:17.952 [WAYPOINT] wp_0 creato in (54.85, -27.15), imbardata -86 gradi, cella (0,0).
+15:31:17.952 
+15:31:17.952 [========================================]
+15:31:17.952 [FIDUCIAL INIT] Inizializzazione con il FIDUCIAL...
+15:31:17.960 [FIDUCIAL INIT] Fiducial cercato: ID 546
+15:31:18.515 [FIDUCIAL INIT] ✓ RIUSCITO: robot localizzato sul fiducial, che resta nella mappa.
+15:31:18.515 [========================================]
+15:31:18.515 
+15:31:18.515 [CONFIG] Griglia di missione: 8 x 5 celle da 2.0 m (16 m a sinistra x 10 m davanti; fonte: mission_graph.MISSION_*)
+15:31:18.515 [CONFIG] Reticolo: passo richiesto 0.500 m, anelli tutti
+15:31:18.515 [CONFIG] Grafo: nodi casuale (poisson, 9 nodi/m2, seme a caso); archi da 0.5 a 1.25 m
+15:31:18.526 [OK] Origine fissata alle coordinate (54.85, -27.15)
+15:31:18.526 [OK] Orientamento iniziale: -85.9°
+15:31:18.526 [OK] Cella di partenza (0, 0) segnata come visitata
+15:31:18.533 [QUOTE] Riferimento quote = suolo all'avvio missione: z=-3.225 m nel frame VISION (piano del suolo di Spot), cioe' -3.23 m rispetto all'accensione -- il robot e' stato acceso a un'altra quota (scale?). La navigazione non ne risente; il valore e' salvato come mission_z0 in ogni file e mission_viewer mostra le quote rispetto all'avvio missione.
+15:31:18.781 [GRAFO] Missione 8x5 celle da 2.0 m = 160 m2; nodi CASUALI, archi fra 0.50 e 1.25 m
+15:31:18.781 [GRAFO] Nodi casuali: distribuzione poisson, densita' 9.00 nodi/m2, seme 827456648 (per ripetere: --grafo casuale --distribuzione poisson --densita 9 --seme 827456648)
+15:31:18.781 [GRAFO] 1480 nodi, 9.25 nodi/m2, 25173 archi, grado medio 34.0 (min 9, max 45)
+15:31:18.781 [GRAFO] Lunghezze degli archi 0.50-1.25 m, min_edge_length=0.50 m, 4416 coppie di vicini troppo vicini, non collegate
+15:31:18.781 [GRAFO] Copertura misurata 0.37 m (95% dell'area entro 0.22 m; un corridoio utile al fronte e' largo almeno 0.50 m)
+15:31:18.781 [GRAFO] Obiettivi di cella: 40 su 40, tutti nel centro geometrico esatto
+15:31:18.781 [GRAFO] Connessione geometrica: UNICA componente, nessun nodo isolato
+15:31:18.781 [GRAFO] Accensione = centro della cella di partenza = nodo 0 (nessun nodo di boot da aggiungere)
+15:31:18.786 ArcVerificationTracker (fronte sicuro) avviato in background.
+15:31:18.786 [INFO] Cartella per scaricare il grafo: /home/andrea/spotSDK/v2/AutonomousNavigationSpot/graph/Mission_29-10-2026_15-31-11
+15:31:18.797 [PROGRESSO] 1/40 celle chiuse (2%): 1 visitate, 0 bloccate, 39 da fare | area vista ?
+15:31:18.797             0.0 min trascorsi | batteria 59%
+15:31:18.807 
+15:31:18.807 [ATTEMPT] Provo a entrare nella cella (0,1) dalla posizione attuale...
+15:31:18.889 [MAP] Inizializzata nuova mappa di occupazione globale persistente.
+15:31:18.889 [MAP] Inizializzata nuova mappa globale persistente del terreno (altezza).
+15:31:18.892 [GROUND-FILTER] scan-iniziale: 112 celle scartate, fino a 1.35 m sopra il suolo (suolo z=-3.229, stimato sotto il robot su 897 celle)
+15:31:18.892 [GROUND-FILTER] scan-iniziale: 2869 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota -0.0005 m
+15:31:19.293 [GRAFO] 24626 archi ammessi su 25173 coppie del grafo (1480 nodi, nodi casuali poisson); 23226 in zona senza dati, con il solo costo geometrico
+15:31:19.295 [TEMPO] costruzione completa del grafo: 0.35 s
+15:31:19.295 [ARCHI] 547 archi scartati subito dalla scansione dal vivo (passano a meno di 0.25 m da un ostacolo appena visto), prima della pendenza.
+15:31:19.297 [PIANO] Percorsi ammessi solo nelle celle [(0, 0), (0, 1)]: 76 nodi su 1480. Se serve passare da una cella non visitata, rinuncio a questo lato e passo a un'altra cella.
+15:31:19.298 [NODO] partenza tentativo: agganciato al nodo 0 in (54.85, -27.15), a 0.00 m da (54.85, -27.15) -- nessun nodo nuovo
+15:31:19.306 [TARGET] Cella (0,1): uso il centro geometrico (55.00, -29.14), ignoto.
+15:31:19.422 [WAYPOINT] wp_1 creato in (54.85, -27.15), imbardata -86 gradi, cella (0,1).
+15:31:19.423 [BRICIOLA] Waypoint wp_1 in (54.85, -27.15), nodo PRM 0 (traccia: 1 waypoint).
+15:31:19.444 [LOCALIZZAZIONE] briciola wp_1: localizzato su wp_1 | localizzazioni accettate 14849, rifiutate 129002 (0 dall'ultima accettata, 0.0 m fatti cosi'), archi cattivi di fila 0 | ultimo passo None, beccheggio 0.1 gradi.
+15:31:19.446 [NODO] obiettivo cella (0,1): agganciato al nodo 1 in (55.00, -29.14), a 0.00 m da (55.00, -29.14) -- nessun nodo nuovo
+15:31:19.555 [GROUND-FILTER] scan-passo: 94 celle scartate, fino a 1.38 m sopra il suolo (suolo z=-3.230, stimato sotto il robot su 1619 celle)
+15:31:19.555 [GROUND-FILTER] scan-passo: 2858 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota -0.0008 m
+15:31:19.676 [ARCHI] 425 archi fuori dal grafo per la scansione dal vivo (310 rivalutati, 115 oltre il raggio di refresh), prima della pendenza.
+15:31:19.677 [NODI] 1 nodi scartati: meno di 0.25 m di spazio libero dove li vediamo (primi: [1152]).
+15:31:19.678 [REPLAN STABILE] Percorso invariato da 0 a 1 (39 nodi locali rivalutati): l'alternativa non supera la soglia di stabilita'. Proseguo sul piano corrente.
+15:31:19.680 [FRONTE] 1.76 m confermati su 2.00 m di percorso, avanzamento consentito 1.11 m -- si ferma sul bordo dei dati in (54.99, -28.91): avanzo e riguardo
+15:31:19.714 [TEMPO] scansione 0.08 s | elaborazione 0.01 | mappe 0.03 | PRM 0.09 | fronte 0.04 | decisione: move
+15:31:19.714 [OK] Tratto 0->933 confermato libero dal fronte. Eseguo movimento...
+15:31:19.715 [GAIT] Livello del terreno: PLAIN (pendenza=0.010, rugosita'=0.001) -> locomotion_hint=1, swing_height=2, ground_mu_hint=0.8, vel_max=0.50 m/s, rot_max=0.60 rad/s
+15:31:20.671 [MOVIMENTO] Rotazione completata: -1 gradi su -1 richiesti (il centro del corpo si e' spostato di 0.01 m girando).
+15:31:23.793 [MOVIMENTO] Arrivato: percorsi 0.98 m su 0.94 richiesti.
+15:31:24.859 [WAYPOINT] wp_2 creato in (54.88, -28.12), imbardata -87 gradi, cella (0,1).
+15:31:24.859 [BRICIOLA] Waypoint wp_2 in (54.88, -28.12), nodo PRM 933 (traccia: 2 waypoint).
+15:31:24.994 [GROUND-FILTER] scan-passo: 286 celle scartate, fino a 1.39 m sopra il suolo (suolo z=-3.228, stimato sotto il robot su 1696 celle)
+15:31:24.994 [GROUND-FILTER] scan-passo: 2736 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota -0.0008 m
+15:31:25.152 [ARCHI] 848 archi fuori dal grafo per la scansione dal vivo (445 rivalutati, 403 oltre il raggio di refresh), prima della pendenza.
+15:31:25.154 [TARGET] Ripianificazione fallita: nessun percorso da 933 all'obiettivo (55.00, -29.14) nel grafo aggiornato, mentre dal robot il grafo prosegue: e' isolato l'obiettivo. Ne cerco un altro nella cella (1/3).
+15:31:25.154 [TARGET] Obiettivo (55.00, -29.14) della cella (0,1) escluso per il resto della missione: nessun percorso nel grafo aggiornato.
+15:31:25.161 [TARGET] Cella (0,1): centro gia' scartato dal vivo, uso il punto libero (54.98, -28.64), a 0.51 m dal centro  [liberi=11 ignoti=0 scartati=27 stretti=2 sul bordo=7 rifiutati=0]
+15:31:25.161 [NODO] obiettivo riscelto cella (0,1): agganciato al nodo 80 in (54.98, -28.64), a 0.00 m da (54.98, -28.64) -- nessun nodo nuovo
+15:31:25.162 [REPLAN] Verso il nuovo obiettivo (54.98, -28.64): 1 waypoint.
+15:31:25.162 [FRONTE] 0.70 m confermati su 0.52 m di percorso, avanzamento consentito 0.05 m -- ostacolo a 0.24 m dalla linea centrale in (55.02, -28.81) (minimo 0.25 m)
+15:31:25.163 [OBIETTIVO] Il robot e' fuori dalla cella (0,1) di 0.03 m, a 0.52 m dall'obiettivo: vale come arrivo (fuori al massimo di 0.35 m, il muso e' dentro).
+15:31:25.200 [TEMPO] scansione 0.11 s | elaborazione 0.01 | mappe 0.03 | PRM 0.13 | fronte 0.04 | decisione: arrived
+15:31:25.200 [OBIETTIVO] Il fronte non permette gli ultimi 0.52 m (ostacolo), entro la tolleranza di 0.65 m: considero raggiunto l'obiettivo.
+15:31:25.345 [WAYPOINT] wp_3 creato in (54.88, -28.12), imbardata -87 gradi, cella (0,1).
+15:31:25.345 [VISITED] Cella (0,1) segnata come visitata (valore 1)
+15:31:25.384 [PROGRESSO] 2/40 celle chiuse (5%): 2 visitate, 0 bloccate, 38 da fare | area vista 7%
+15:31:25.384             0.1 min trascorsi, ~4 min alla fine (0.11 min a cella) | batteria 59%
+15:31:25.393 [CELLA] Il robot e' nella cella (0, 0), ma 0.03 m fuori dalla (0, 1) appena visitata: cerco le confinanti dalla (0, 1).
+15:31:25.393 
+15:31:25.393 [ATTEMPT] Provo a entrare nella cella (0,2) dalla posizione attuale...
+15:31:25.479 [GROUND-FILTER] scan-iniziale: 289 celle scartate, fino a 1.39 m sopra il suolo (suolo z=-3.228, stimato sotto il robot su 1696 celle)
+15:31:25.479 [GROUND-FILTER] scan-iniziale: 2730 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota -0.0008 m
+15:31:25.757 [GRAFO] Aggiornamento locale: rivalutate 3580 coppie su 25173 (vicine alle zone con dati nuovi), 2221 ammesse; le altre restano come erano.
+15:31:25.761 [TEMPO] aggiornamento locale del grafo: 0.21 s
+15:31:25.761 [ARCHI] 1161 archi scartati subito dalla scansione dal vivo (passano a meno di 0.25 m da un ostacolo appena visto), prima della pendenza.
+15:31:25.761 [PIANO] Percorsi ammessi solo nelle celle [(0, 0), (0, 1), (0, 2)]: 115 nodi su 1480. Se serve passare da una cella non visitata, rinuncio a questo lato e passo a un'altra cella.
+15:31:25.762 [NODO] partenza tentativo: agganciato al nodo 933 in (54.90, -28.09), a 0.04 m da (54.88, -28.12) -- nessun nodo nuovo
+15:31:25.831 [TARGET] Cella (0,2): uso il centro geometrico (55.14, -31.14), ignoto; NESSUN punto della cella e' raggiungibile dal robot nel grafo.
+15:31:25.934 [WAYPOINT] wp_4 creato in (54.88, -28.12), imbardata -87 gradi, cella (0,2).
+15:31:25.934 [BRICIOLA] Waypoint wp_4 in (54.88, -28.12), nodo PRM 933 (traccia: 3 waypoint).
+15:31:25.945 [NODO] obiettivo cella (0,2): agganciato al nodo 2 in (55.14, -31.14), a 0.00 m da (55.14, -31.14) -- nessun nodo nuovo
+15:31:25.947 [GRAFO DISCONNESSO] Nessun percorso nel PRM dal nodo 933 al nodo 2: i due nodi stanno in componenti separate del grafo. Non e' un errore di Dijkstra -- vuol dire che tutti gli archi di collegamento sono stati vetati (occupazione o pendenza). Vedi i conteggi in [PRM MISSION SUMMARY].
+15:31:25.947  -> Coordinate partenza robot: (54.88, -28.12)
+15:31:25.947  -> Coordinate target cella: (55.14, -31.14)
+15:31:26.219 [GRAFO] Aggiornamento locale: rivalutate 3580 coppie su 25173 (vicine alle zone con dati nuovi), 2221 ammesse; le altre restano come erano.
+15:31:26.227 [TARGET] Cella (0,2): uso il centro geometrico (55.14, -31.14), ignoto.
+15:31:26.228 [PIANO] Percorsi ammessi solo nelle celle [(0, 0), (0, 1), (0, 2)]: 115 nodi su 1480. Se serve passare da una cella non visitata, rinuncio a questo lato e passo a un'altra cella.
+15:31:26.229 [NODO] verifica recupero (robot): agganciato al nodo 933 in (54.90, -28.09), a 0.04 m da (54.88, -28.12) -- nessun nodo nuovo
+15:31:26.229 [NODO] verifica recupero (obiettivo): agganciato al nodo 2 in (55.14, -31.14), a 0.00 m da (55.14, -31.14) -- nessun nodo nuovo
+15:31:26.231 [SKIP] Nessun percorso alternativo valido o costo superiore a 4. Continuo l'algoritmo normale.
+15:31:26.231 [SIDE] Cella (0,2): lato 0b1 segnato come provato (ora 0b1)
+15:31:26.231 [CELLA] (0,2) dopo il tentativo fallito: dei punti candidati, 0 visti liberi, 40 mai visti, 0 dentro un ostacolo nella mappa globale.
+15:31:26.231 [DEFER] Cella (0,2) non ancora provata da tutti i lati (lati provati: 0b1): resta candidata della frontiera e si ritentera' piu' avanti, nell'ordine normale, da un lato non ancora provato.
+15:31:26.242 [CELLA] Il robot e' nella cella (0, 0), ma 0.03 m fuori dalla (0, 1) appena visitata: cerco le confinanti dalla (0, 1).
+15:31:26.242 
+15:31:26.242 [ATTEMPT] Provo a entrare nella cella (1,1) dalla posizione attuale...
+15:31:26.299 [GROUND-FILTER] scan-iniziale: 290 celle scartate, fino a 1.39 m sopra il suolo (suolo z=-3.228, stimato sotto il robot su 1696 celle)
+15:31:26.299 [GROUND-FILTER] scan-iniziale: 2720 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota -0.0005 m
+15:31:26.547 [GRAFO] Aggiornamento locale: rivalutate 3580 coppie su 25173 (vicine alle zone con dati nuovi), 2221 ammesse; le altre restano come erano.
+15:31:26.549 [TEMPO] aggiornamento locale del grafo: 0.19 s
+15:31:26.549 [ARCHI] 1162 archi scartati subito dalla scansione dal vivo (passano a meno di 0.25 m da un ostacolo appena visto), prima della pendenza.
+15:31:26.549 [PIANO] Percorsi ammessi solo nelle celle [(0, 0), (0, 1), (1, 1)]: 113 nodi su 1480. Se serve passare da una cella non visitata, rinuncio a questo lato e passo a un'altra cella.
+15:31:26.550 [NODO] partenza tentativo: agganciato al nodo 933 in (54.90, -28.09), a 0.04 m da (54.88, -28.12) -- nessun nodo nuovo
+15:31:26.558 [TARGET] Cella (1,1): centro troppo vicino a un ostacolo nella mappa, uso il punto libero (56.77, -28.53), a 0.52 m dal centro  [liberi=6 ignoti=20 scartati=11 stretti=2 sul bordo=13 rifiutati=0]
+15:31:26.676 [WAYPOINT] wp_5 creato in (54.88, -28.12), imbardata -87 gradi, cella (1,1).
+15:31:26.676 [BRICIOLA] Waypoint wp_5 in (54.88, -28.12), nodo PRM 933 (traccia: 4 waypoint).
+15:31:26.694 [NODO] obiettivo cella (1,1): agganciato al nodo 1154 in (56.77, -28.53), a 0.00 m da (56.77, -28.53) -- nessun nodo nuovo
+15:31:26.818 [GROUND-FILTER] scan-passo: 289 celle scartate, fino a 1.39 m sopra il suolo (suolo z=-3.228, stimato sotto il robot su 1696 celle)
+15:31:26.818 [GROUND-FILTER] scan-passo: 2732 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota -0.0005 m
+15:31:26.965 [ARCHI] 439 archi fuori dal grafo per la scansione dal vivo (439 rivalutati, 0 oltre il raggio di refresh), prima della pendenza.
+15:31:26.967 [REPLAN STABILE] Percorso invariato da 933 a 1154 (41 nodi locali rivalutati): l'alternativa non supera la soglia di stabilita'. Proseguo sul piano corrente.
+15:31:26.968 [FRONTE] 1.97 m confermati su 1.94 m di percorso, avanzamento consentito 1.32 m -- si ferma sul bordo dei dati in (56.80, -28.54): avanzo e riguardo
+15:31:27.004 [TEMPO] scansione 0.09 s | elaborazione 0.01 | mappe 0.04 | PRM 0.11 | fronte 0.04 | decisione: move
+15:31:27.004 [OK] Tratto 933->835 confermato libero dal fronte. Eseguo movimento...
+15:31:27.005 [GAIT] Livello del terreno: PLAIN (pendenza=0.019, rugosita'=0.001) -> locomotion_hint=1, swing_height=2, ground_mu_hint=0.8, vel_max=0.50 m/s, rot_max=0.60 rad/s
+15:31:30.373 [MOVIMENTO] Rotazione completata: +77 gradi su +78 richiesti (il centro del corpo si e' spostato di 0.06 m girando).
+15:31:33.784 [MOVIMENTO] Arrivato: percorsi 1.06 m su 1.02 richiesti.
+15:31:34.328 [WAYPOINT] wp_6 creato in (55.97, -28.27), imbardata -10 gradi, cella (1,1).
+15:31:34.328 [BRICIOLA] Waypoint wp_6 in (55.97, -28.27), nodo PRM 835 (traccia: 5 waypoint).
+15:31:34.373 [BATTERIA] ciclo: carica 58%, autonomia stimata da Spot 55 min
+15:31:34.438 [GROUND-FILTER] scan-passo: 206 celle scartate, fino a 1.37 m sopra il suolo (suolo z=-3.230, stimato sotto il robot su 1696 celle)
+15:31:34.438 [GROUND-FILTER] scan-passo: 1788 celle mai scritte dai sensori (0 sotto il suolo) -> trattate come non viste, quota -0.0010 m
+15:31:34.587 [ARCHI] 1191 archi fuori dal grafo per la scansione dal vivo (664 rivalutati, 527 oltre il raggio di refresh), prima della pendenza.
+15:31:34.589 [REPLAN STABILE] Percorso invariato da 835 a 1154 (46 nodi locali rivalutati): l'alternativa non supera la soglia di stabilita'. Proseguo sul piano corrente.
+15:31:34.590 [FRONTE] 1.39 m confermati su 0.84 m di percorso, avanzamento consentito 0.84 m -- percorso libero fino all'obiettivo
+15:31:34.638 [TEMPO] scansione 0.10 s | elaborazione 0.00 | mappe 0.03 | PRM 0.12 | fronte 0.05 | decisione: move
+15:31:34.696 [OK] Tratto 835->1154 confermato libero dal fronte. Eseguo movimento...
+15:31:34.696 [GAIT] Livello del terreno: PLAIN (pendenza=0.019, rugosita'=0.001) -> locomotion_hint=1, swing_height=2, ground_mu_hint=0.8, vel_max=0.50 m/s, rot_max=0.60 rad/s
+15:31:35.930 
+15:31:35.930 [EMERGENZA] Missione interrotta (KeyboardInterrupt): fermo il robot, lo faccio sedere, salvo la mappa GraphNav.
+15:31:35.936 [STOP] Movimento interrotto: missione interrotta
+15:31:41.967 [EMERGENZA] Robot seduto e motori spenti.
+15:31:41.982 [REGISTRAZIONE] Registrazione della mappa fermata.
+15:31:41.991 [MAP DOWNLOAD] La mappa nuova andra' in: Grafo_29-10-2026_15-31-41
+15:31:41.991 
+15:31:41.991 [MAP DOWNLOAD] Scaricamento in corso...
+15:31:41.991 [MAP DOWNLOAD] Destinazione: Grafo_29-10-2026_15-31-41
+15:31:41.991 [MAP DOWNLOAD] Grafo scaricato: 9 waypoint e 8 archi
+15:31:42.867 [MAP DOWNLOAD] Istantanee dei waypoint: 9 su 9.
+15:31:42.950 [MAP DOWNLOAD] Istantanee degli archi: 8 su 8.
+15:31:42.950 [MAP DOWNLOAD] ✓ Mappa salvata in: /home/andrea/spotSDK/v2/AutonomousNavigationSpot/graph/Mission_29-10-2026_15-31-11/Grafo_29-10-2026_15-31-41
+15:31:42.950 [EMERGENZA] Mappa GraphNav scaricata.
+15:31:42.960 
+15:31:42.960 ================ [PRM MISSION SUMMARY] ================
+15:31:42.960 Fonte pendenza usata nel costo degli archi (totale 33169 query):
+15:31:42.960   live           :   4400  ( 13.3%)
+15:31:42.960   global_map     :      4  (  0.0%)
+15:31:42.960   fallback_nodes :  28765  ( 86.7%)
+15:31:42.960 Veti -- archi DISTINTI (e, tra parentesi, valutazioni totali, che contano lo stesso arco a ogni refresh):
+15:31:42.960   longitudinale: 0 (0)  laterale: 0 (0)  occupazione: 2059 (7673)
+15:31:42.960 Pendenza massima misurata su un arco -- longitudinale: 0.288, laterale: 0.300 (soglia veto 0.600)
+15:31:42.960 Geometria del profilo d'arco -- base 0.25 m, fetta laterale +/-0.30 m
+15:31:42.960 Pesi del costo -- alpha=1.0, beta(long)=2.0, beta_lateral=2.0, gamma=0.0
+15:31:42.960 Flip del veto pendenza vicino soglia (possibile oscillazione): 0
+15:31:42.960 =========================================================
+15:31:42.960 
+15:31:42.960 ================ [MISSION STATS] ================
+15:31:42.960 Distribuzione tier di gait (totale 3 passi):
+15:31:42.960   PLAIN     :      3  (100.0%)
+15:31:42.960   MODERATE  :      0  (  0.0%)
+15:31:42.960   HARD      :      0  (  0.0%)
+15:31:42.960 Ripianificazioni totali: 0
+15:31:42.960 Segmenti registrati nel CSV: 2
+15:31:42.960 Salvataggi .npz per archi vicino soglia: 0
+15:31:42.960 Blocchi confermati dal fronte: 0, arresti a meta' movimento: 0, rotazioni rifiutate: 0, arretramenti dritti: 0, obiettivi riscelti: 1, scorciatoie: 0
+15:31:42.960 Avanzamenti nel cono di rotazione: 0, arretramenti evitati perche' inutili: 0, ripianificazioni immediate: 0
+15:31:42.960 Ritorni con GraphNav: 0 riusciti, 0 falliti (ripiego a zampe); nodi PRM scartati perche' dentro ostacoli: 1
+15:31:42.960 Obiettivi esclusi per la missione: 1, scelte senza punti raggiungibili: 1, arrivi con il robot appena fuori dalla cella: 1, ritorni senza movimento: 0
+15:31:42.960 Trappole riconosciute dal ventaglio: 0, passi rifiutati per mancanza di uscite all'arrivo: 0
+15:31:42.961 Movimenti multinodo: 0; fermati a un nodo intermedio (rotazione o arrivo): 0
+15:31:42.961 Refresh degli archi del PRM: 4 fatti, 0 saltati perche' senza eventi (0% di giri risparmiati)
+15:31:42.961 Cadute: 0, rialzate da solo: 0
+15:31:42.961 Tratti non conclusi ma arrivati entro 0.10 m dal punto (validi): 0
+15:31:42.961 Spostamenti GraphNav riusciti: 0, falliti: 0
+15:31:42.961 Deriva dell'odometria: 0 misure agli arrivi GraphNav, massima 0.00 m, ultima 0.00 m (dettaglio in drift.csv)
+15:31:42.961 Chiusura d'anello di Spot: 0 chiamate, 0 s, 0 archi, 0 finite allo scadere del limite, 0 tentativi falliti
+15:31:42.961 Riagganci GraphNav (robot perso): 0 riusciti, 0 falliti | celle rimandate dopo 2 ritorni nello stesso tentativo: 0 | archi tolti dalla scansione dal vivo nei refresh: 2903
+15:31:42.961 Scansioni scartate (layer mancanti o non allineati): ciclo principale 0, controllo in movimento 0
+15:31:42.961 Pacchetti di scansione salvati: 4
+15:31:42.961 Batteria: da 59% a 58% in 0.3 min e 2 m; carica 58% (dettaglio in battery.csv)
+15:31:42.961 [TEMPO] Ripartizione del tempo misurato (13 s):
+15:31:42.961   movimento                  10.9 s  ( 83.8%)
+15:31:42.961   costruzione grafo           0.7 s  (  5.8%)
+15:31:42.961   scansione                   0.5 s  (  4.0%)
+15:31:42.961   PRM e ripianificazione      0.4 s  (  3.4%)
+15:31:42.961   fronte e decisione          0.2 s  (  1.2%)
+15:31:42.961   mappe globali               0.1 s  (  1.0%)
+15:31:42.961   dati figure                 0.1 s  (  0.6%)
+15:31:42.961   elaborazione griglia        0.0 s  (  0.2%)
+15:31:42.961 ===================================================
+15:31:42.961 

@@ -2,6 +2,8 @@
 .idea/
 __pycache__/
 *.pyc
+# Mission data: not tracked, except the missions listed in README ("Missions in the
+# repository"), added with git add -f (their logs and scans only).
 MissionLogs/
 MissionMap/
 downloaded_graph/

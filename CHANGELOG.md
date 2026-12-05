@@ -10,6 +10,15 @@ Until 29-10-2026 the code was a flat set of Italian-named modules (`easy_walk.py
 
 ## 2026-12-05 (cleanup of mission/, blocks E, F19 and F20)
 
+- **Mission data in the repository: a selection** (user 05-12). Before: 16 missions of October
+  tracked with everything (GraphNav maps in `graph/`, 713 MB; views, global maps) and ~160 more
+  only on disk. Now 21 real-robot missions, chosen to cover different cases (indoors/outdoors,
+  stop-and-go/cruise, slopes, grass, drift, GraphNav stuck, CORE I/O, emergency shutdowns, the 4
+  of the perception check), with only their logs and scans: 421 MB, no photos (the GraphNav
+  snapshots have no images either: checked on 60 of 38 missions). `graph/` and every other
+  mission untracked, kept on disk; the list and the reasons in README. The history is left as
+  it is (user).
+
 - **Docs against the code of today**: FIELD_TEST.md (mission size with `--length/--width/--start`,
   the goal and progress lines of the serpentine, no cells, no lattice, no `test_goal_selection`;
   test_replay not usable until the long tests are adapted), SIMULATOR.md (baseline = serpentine,
