@@ -10,6 +10,14 @@ Until 29-10-2026 the code was a flat set of Italian-named modules (`easy_walk.py
 
 ## 2026-12-05 (cleanup of mission/, blocks E, F19 and F20)
 
+- **Read-through of `attempt_cruise.py`**: `motion.mobility_tier` (the gait level, one place:
+  `select_mobility_params` and the cruise's gait hold used two copies of the thresholds);
+  `motion.angle_diff` public (the cruise used the private one); `_length(polyline)` for the three
+  hand-written sums; `_CruiseRun.state_client` and the reassignment of the planner's client out
+  (always `robot_state_client`); `_after_cruise(c)` with the cruise state instead of 8 arguments,
+  no return value (it was always CONTINUE); `_log_plan` takes the `ahead` already computed;
+  imports, blank lines, a 170-character docstring line. No change in behaviour.
+
 - **Serpentine: a refused goal was chosen again** (found reading the code, reproduced by the new
   `tests/test_serpentine.py`). A failed goal is refused for the mission within
   `FRONTIER_REFUSED_RADIUS_M` (0.6 m), but the serpentine compared the refused goals with its

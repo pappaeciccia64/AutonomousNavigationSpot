@@ -82,6 +82,17 @@ in `__init__`, docstrings) done. E (the dated comments), F19 (`[CRUISE-DIAG]` de
 **Planning period** (later, on the real robot): 0.4 s stays (1.0 s worse in Isaac 30-11); the
 switches `SETTLED_EDGES`, `SLOPE_ONCE` (off) cut the edge phase, ~70% of the cycle, for the CORE.
 
+**After the cleanup: the cruise as an object of its own** (decided with the user 05-12, not
+before the Isaac check of 09-12). `GoalAttempt` is one object made of three files through mixins
+(`class GoalAttempt(ScanSteps, CruiseSteps)`): `CruiseSteps` (attempt_cruise.py, ~1150 lines)
+reads and writes the attempt's state on `self` (target_x/y, goal_id, robot_node_id, scan, snap,
+polyline, path_waypoints, tried_goals, _block_chain, _pending_visit, ...), defined in
+goal_attempt.py. To understand the cruise one has to know attributes spread over three files.
+The state of one cruise is already in `_CruiseRun` (`c`). Next: a `Cruise` object with its own
+state, given by the attempt only what it needs (goal, graph, clients) and giving back the
+outcome; `ScanSteps` the same. Touches almost every method of the cruise: do it with the
+simulator at hand.
+
 **Found 03-12, to discuss after the cleanup**
 - GraphNav threshold: on a 14 m area the change of row falls at 8-9 m, right at
   `GRAPHNAV_MIN_WAY_M`; with zero drift in the simulator it is only a stop. Also the way is

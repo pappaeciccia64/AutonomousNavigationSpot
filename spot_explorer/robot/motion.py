@@ -501,7 +501,7 @@ PATH_STILL_M = 0.03
 PATH_STILL_DEG = 3.0              # turning on the spot is moving too
 
 
-def _angle_diff(a, b):
+def angle_diff(a, b):
     """a - b in (-pi, pi]."""
     return float(np.arctan2(np.sin(a - b), np.cos(a - b)))
 
@@ -513,7 +513,7 @@ def _wrap(a):
 def _turn_delta(frm, to, checked=0.0):
     """Signed rotation from heading frm to heading to: on the side of the rotation checked
     (its sign) if that is at most PATH_TURN_SIDE_MARGIN_DEG more than it, else the shorter."""
-    d = _angle_diff(to, frm)
+    d = angle_diff(to, frm)
     if checked and abs(d) > 1e-9 and np.sign(d) != np.sign(checked):
         other = d + np.sign(checked) * 2.0 * np.pi
         if abs(other) <= abs(checked) + np.radians(PATH_TURN_SIDE_MARGIN_DEG):
@@ -584,14 +584,14 @@ def path_trajectory(path_xy, start_xy, start_yaw, max_linear_vel, max_angular_ve
             poses.append((bx, by, seg[k]))
             poses += _turn_poses(bx, by, seg[k], _turn_delta(seg[k], seg[k + 1], rot[k + 1]))
         else:
-            poses.append((bx, by, _wrap(seg[k] + 0.5 * _angle_diff(seg[k + 1], seg[k]))))
+            poses.append((bx, by, _wrap(seg[k] + 0.5 * angle_diff(seg[k + 1], seg[k]))))
 
     v, w = abs(float(max_linear_vel)) or 0.1, abs(float(max_angular_vel)) or 0.1
     vb = min(v, RETREAT_MAX_LINEAR_VEL_MPS)
     out = [(poses[0][0], poses[0][1], _wrap(poses[0][2]), 0.0)]
     for (px, py, ph), (qx, qy, qh) in zip(poses, poses[1:]):
         ds = float(np.hypot(qx - px, qy - py))
-        dh = abs(_angle_diff(qh, ph))
+        dh = abs(angle_diff(qh, ph))
         # Backwards: the step goes against the heading it ends with.
         tail = ds > 1e-9 and np.cos(np.arctan2(qy - py, qx - px) - qh) < 0
         # Walking and turning happen together: the longer of the two times, not their sum
@@ -807,7 +807,7 @@ class PathCommand:
             return self._result('stopped')
         now = time.time()
         if (self._still_xy is None or np.hypot(x - self._still_xy[0], y - self._still_xy[1]) > PATH_STILL_M
-                or abs(_angle_diff(yaw, self._still_xy[2])) > np.radians(PATH_STILL_DEG)):
+                or abs(angle_diff(yaw, self._still_xy[2])) > np.radians(PATH_STILL_DEG)):
             self._still_xy, self._still_t = (x, y, yaw), now
         blocked = traj.final_goal_status == traj.FINAL_GOAL_STATUS_BLOCKED
         if blocked and not self.goal_blocked:
@@ -864,6 +864,17 @@ def check_and_recover_fall(robot_state_client, command_client, global_map, where
     return (st['x'], st['y'])
 
 
+def mobility_tier(gradient, roughness):
+    """The gait level for the terrain (see select_mobility_params): 'PLAIN', 'MODERATE' or
+    'HARD', the worse of slope and roughness deciding."""
+    plain_max, moderate_max = gait.slope_thresholds()
+    if gradient < plain_max and roughness < gait.GAIT_PLAIN_ROUGH_MAX:
+        return 'PLAIN'
+    if gradient < moderate_max and roughness < gait.GAIT_MODERATE_ROUGH_MAX:
+        return 'MODERATE'
+    return 'HARD'
+
+
 def select_mobility_params(gradient, roughness):
     """
     Gait on three levels, chosen from the terrain difficulty of the SINGLE leg about to be
@@ -885,16 +896,14 @@ def select_mobility_params(gradient, roughness):
     """
     # Tuned for OUTDOORS: even a flat lawn is not a floor, so at least a medium
     # step for all levels, and limited speeds at every level.
-    plain_max, moderate_max = gait.slope_thresholds()
-    if gradient < plain_max and roughness < gait.GAIT_PLAIN_ROUGH_MAX:
-        tier = "PLAIN"
+    tier = mobility_tier(gradient, roughness)
+    if tier == 'PLAIN':
         params = dict(locomotion_hint=spot_command_pb2.HINT_AUTO,
                       swing_height=spot_command_pb2.SWING_HEIGHT_MEDIUM,
                       ground_mu_hint=gait.GAIT_MU_PLAIN,
                       max_linear_vel=gait.GAIT_VEL_PLAIN,
                       max_angular_vel=gait.GAIT_ANG_PLAIN)
-    elif gradient < moderate_max and roughness < gait.GAIT_MODERATE_ROUGH_MAX:
-        tier = "MODERATE"
+    elif tier == 'MODERATE':
         # Normal gait (AUTO): the care is in speed, friction and step. Switching to CRAWL
         # here would change the hint at every PLAIN/MODERATE change, and Spot makes a side
         # step of 10-15 cm at each hint change while walking; AUTO handles slopes up to 30 deg.
@@ -904,7 +913,6 @@ def select_mobility_params(gradient, roughness):
                       max_linear_vel=gait.GAIT_VEL_MODERATE,
                       max_angular_vel=gait.GAIT_ANG_MODERATE)
     else:
-        tier = "HARD"
         params = dict(locomotion_hint=spot_command_pb2.HINT_CRAWL,
                       swing_height=spot_command_pb2.SWING_HEIGHT_HIGH,
                       ground_mu_hint=gait.GAIT_MU_HARD,
