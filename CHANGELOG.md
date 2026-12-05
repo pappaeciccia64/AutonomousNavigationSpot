@@ -10,6 +10,18 @@ Until 29-10-2026 the code was a flat set of Italian-named modules (`easy_walk.py
 
 ## 2026-12-05 (cleanup of mission/, blocks E, F19 and F20)
 
+- **Serpentine: a refused goal was chosen again** (found reading the code, reproduced by the new
+  `tests/test_serpentine.py`). A failed goal is refused for the mission within
+  `FRONTIER_REFUSED_RADIUS_M` (0.6 m), but the serpentine compared the refused goals with its
+  POINTS, not with the goal nodes. A point inside an obstacle has its goal on a node up to
+  `SNAP_M` (1 m) from it: beyond 0.6 m the check missed, and the same node came back after each
+  failure (3 times out of 3 in the test), up to `FRONTIER_MAX_FAILURES` (6 in a row: end of the
+  exploration). Now `_goal_node` skips the nodes within 0.6 m of a refused goal or of a goal left
+  in the attempt (`exclude`), as the frontier does; and the point of a refused goal is given up
+  (`SerpentineRules.given_up`): one failure per point, otherwise the point took another node
+  around it after each failure (3 failures in a row in the test). Whether the 0.6 m radius is
+  still needed: to see on the Isaac failures (TODO).
+
 - **Read-through of the small files of `mission/`**: `area.axis_stops` with the plain
   `ceil(side / spacing)` (the same count, checked on 4000 lengths), the dead `'center'` alias;
   `serpentine.seen_fraction` (a plain call of `attempt_common.disc_seen_fraction`) out, the

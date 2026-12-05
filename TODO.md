@@ -6,6 +6,24 @@ with the reason: progress is read there, here only what is missing.
 
 ---
 
+## For the Isaac session of Wednesday 09-12
+
+- **The cleanup of 05-12 onwards** (home PC, no Isaac until then; each block checked with fast
+  tests, perception on the real scans and `tools/sim_missions.sh`): serpentine and frontier on
+  boscaglia (`--length 14 --width 14 --seed 177747119 --density 5`) against the reference of
+  03-12 17:14 (99% in ~7.3 min, 47 goals, 39 done, 7 excluded, ~129 waypoints).
+- **The refused-goal radius** (`frontier.FRONTIER_REFUSED_RADIUS_M`, 0.6 m, decided with the
+  user 05-12): a goal that fails (`[... ] Goal ... not reached`, `goal_excluded_rest`) takes out
+  the nodes within 0.6 m of it, for the frontier and the serpentine. The user's question: nodes
+  in an obstacle the robot has seen are already out (occupied in the global map, or no path in
+  the graph), so is the radius needed? It is only for failures the map does not explain (Spot
+  "blocked", no progress, a fall, a passage that is wide enough on the map but the robot does
+  not get in). To do: for every goal refused in the Isaac missions, read why it failed and look
+  at the map around it. If every failure is explained by the map (the nodes near it occupied or
+  unreachable after the failure), drop the radius: only the failed node refused, for both goal
+  sources. The serpentine already gives up the point of a failed goal (05-12), so there the
+  radius matters little.
+
 ## Hand-off 03-12 (office PC, afternoon): where the cleanup stands
 
 Decided 03-12 with the user: **clean the code first, then new work.** Done today (CHANGELOG
@@ -86,7 +104,7 @@ What was discussed and decided with Andrea up to 30-11, for whoever goes on from
 - One branch, `continuous-motion`: `git pull` before working, push when a step is verified. No
   `Co-Authored-By` lines in commits.
 - Tests: only the fast ones after a change (`test_errors`, `test_log`,
-  `test_path_command`, `test_coverage`, `test_frontier`, `test_sim_core`, plus
+  `test_path_command`, `test_coverage`, `test_frontier`, `test_serpentine`, `test_sim_core`, plus
   `tools/behaviour_snapshot.py check ... --parts perception replay`). The long fake-robot tests
   (`test_mission`, `test_e2e_loop`, `test_cruise`, `test_any_goal`, cruise reference, snapshot
   missions) only when Andrea asks. Validation = real missions in the simulator: here

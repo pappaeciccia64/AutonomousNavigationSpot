@@ -59,6 +59,7 @@ class SerpentineRules:
         self.first = 0                     # points before this are seen or done: never looked at again
         self.reached = set()               # indices of the points whose goal was done
         self.refused = []                  # (x, y) of the goals that failed
+        self.given_up = set()              # indices of the points whose goal failed: not tried again
         self.areas = {}                    # (x, y) of a goal node, rounded to the cm -> its point's disc
         self.point_of = {}                 # (x, y) of a goal node, rounded to the cm -> its point's index
 
@@ -69,7 +70,13 @@ class SerpentineRules:
         return self.areas.get((round(float(x), 2), round(float(y), 2)))
 
     def refuse(self, x, y):
+        """The goal at (x, y) failed: no goal within frontier.FRONTIER_REFUSED_RADIUS_M of it, and
+        its point given up (one failure per point: a point inside an obstacle would otherwise
+        give a goal on another node around it after each failure)."""
         self.refused.append((float(x), float(y)))
+        k = self.point_of.get((round(float(x), 2), round(float(y), 2)))
+        if k is not None:
+            self.given_up.add(k)
 
     def done(self, x, y):
         """The goal at (x, y) done: its point is done for good, also if its disc is not seen
@@ -79,28 +86,35 @@ class SerpentineRules:
         if k is not None:
             self.reached.add(k)
 
-    def _goal_node(self, px, py, global_map, dist):
+    def _goal_node(self, px, py, global_map, dist, avoid):
         """The node nearest to (px, py) within SNAP_M, reachable (in `dist`, the costs of a
-        Dijkstra search from the robot) and not occupied in the global map; None if none."""
+        Dijkstra search from the robot), not occupied in the global map and not within
+        frontier.FRONTIER_REFUSED_RADIUS_M of a point of `avoid` (goals refused or left);
+        None if none."""
         best, best_d = None, SNAP_M
         for i in dist:
             if i == edge_evaluation.TEMP_NODE or i not in self.prm.nodes:
                 continue
             nx, ny = self.prm.nodes[i]
             d = float(np.hypot(nx - px, ny - py))
-            if d <= best_d and not (global_map is not None and global_map.occupied_many(
+            if d > best_d or any(float(np.hypot(nx - ax, ny - ay)) <= frontier.FRONTIER_REFUSED_RADIUS_M
+                                 for ax, ay in avoid):
+                continue
+            if not (global_map is not None and global_map.occupied_many(
                     np.array([nx]), np.array([ny]), geometry.PRM_EDGE_SAFETY_MARGIN_M)[0]):
                 best, best_d = i, d
         return best
 
     def choose(self, robot_xy, global_map, exclude=(), start_node=None):
         """The first point in order with something left to see, as a travel.Choice with the
-        goal on its node; None if no point is left that the robot can reach. Not a goal within
-        frontier.FRONTIER_REFUSED_RADIUS_M of a point in exclude (goals left in this attempt).
+        goal on its node; None if no point is left that the robot can reach. The goal node is
+        not within frontier.FRONTIER_REFUSED_RADIUS_M of a refused goal (refuse) or of a point in
+        exclude (goals left in this attempt), as with the frontier: the point takes another
+        node, or waits.
         start_node: the search starts from this node (in cruise, the node the robot walks to)."""
         prm = self.prm
         x, y = float(robot_xy[0]), float(robot_xy[1])
-        excl = [tuple(float(v) for v in p) for p in (exclude or ())]
+        avoid = list(self.refused) + [tuple(float(v) for v in p) for p in (exclude or ())]
         start = start_node if start_node is not None else prm.anchor_node(
             x, y, global_map, geometry.PRM_EDGE_SAFETY_MARGIN_M,
             ignore_near_m=roadmap.ANCHOR_IGNORE_NEAR_M, connected_first=True)
@@ -111,19 +125,15 @@ class SerpentineRules:
         skipped = 0
         for k in range(self.first, len(self.points)):
             px, py = self.points[k]
-            if k in self.reached or attempt_common.disc_seen_fraction(global_map, px, py, radius) >= SEEN_FRACTION:
+            if k in self.reached or k in self.given_up or attempt_common.disc_seen_fraction(global_map, px, py, radius) >= SEEN_FRACTION:
                 if k == self.first:
-                    self.first += 1            # seen or done, and every point before it too: for good
+                    self.first += 1            # seen, done or given up, and every point before it too: for good
                 skipped += 1
                 continue
-            if any(float(np.hypot(px - rx, py - ry)) <= frontier.FRONTIER_REFUSED_RADIUS_M for rx, ry in self.refused):
-                continue
-            node = self._goal_node(px, py, global_map, dist)
+            node = self._goal_node(px, py, global_map, dist, avoid)
             if node is None:
                 continue                       # nothing reachable near it now: tried again later
             gx, gy = (float(v) for v in prm.nodes[node])
-            if any(float(np.hypot(gx - ex, gy - ey)) <= frontier.FRONTIER_REFUSED_RADIUS_M for ex, ey in excl):
-                continue
             self.areas[(round(gx, 2), round(gy, 2))] = (float(px), float(py), radius)
             self.point_of[(round(gx, 2), round(gy, 2))] = k
             stat_add('serpentine_goals')
