@@ -55,9 +55,8 @@ tests + preflight, an Isaac serpentine on boscaglia (`--length 14 --width 14 --s
 --density 5`, reference 17:14: 99% in ~7.3 min, 47 goals, 39 done, 7 excluded, ~129 waypoints),
 then the commit. `mission/`: blocks A-C (dead code, leftovers of the switches in `varianti/` and
 of the cells) and D (`records.stat_add`, one no-path branch in `CruisePlanner._path`, attributes
-in `__init__`, docstrings) done. E (the dated comments) and F19 (`[CRUISE-DIAG]` deleted) done 05-12. Left for `mission/`:
-F20 the mission state hung on `MissionArea` (`env._goal_rules`, `_moving_pc`, `_handoff_t`,
-`_gait_*`, `_traveled_arcs`, ...: a `MissionState` object, own commit). Then `missionLog.py`,
+in `__init__`, docstrings) done. E (the dated comments), F19 (`[CRUISE-DIAG]` deleted) and F20 (`mission/state.py`
+`MissionState`) done 05-12. Then `missionLog.py`,
 `planning/`, `perception/`, `graphnav/`, `robot/`, `records.py`/`config.py`, tools and tests
 (the long tests still on cells), the mission data tracked in git (`graph/` 731 MB, `MissionMap/`
 84 MB of October missions: which ones `test_replay` needs; untrack the rest).

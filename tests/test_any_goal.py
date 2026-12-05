@@ -9,7 +9,7 @@ For each world a fake mission in cruise (tests/test_mission.run), where the expl
 replaced by a sequence of goals drawn at random among ALL the nodes of the mission graph:
 seen or never seen, in the open, next to boxes, inside boxes, behind walls. Each goal is one
 attempt of the real code (goal_attempt -> cruise), with the goal forced on the node, and no
-next cell chained (env._goal_rules = None): the robot goes to that node and stops.
+next cell chained (env.state.goal_rules = None): the robot goes to that node and stops.
 
 The truth comes from the fake world: a node is reachable if a disk of radius
 TRUTH_RADIUS_M (the 0.30 m clearance rule) can slide from the start to it through free
@@ -75,7 +75,7 @@ class AnyGoalMission(exploration.Mission):
 
     def explore(self):
         env, prm = self.env, self.prm
-        env._goal_rules = None                     # no next cell chained: one goal, one attempt
+        env.state.goal_rules = None                     # no next cell chained: one goal, one attempt
         everywhere = mission_prm.planning_cells
         mission_prm.planning_cells = lambda *a, **k: None     # paths may cross any cell
         try:
@@ -97,9 +97,9 @@ class AnyGoalMission(exploration.Mission):
                 env._forced_goal = (row, col, gx, gy)
                 # As the frontier variant before every goal: the marks a failed attempt leaves on
                 # the cell (left for later, chained choice) would end the next one at once.
-                env._chain_choice = None
+                env.state.chain_choice = None
                 env._attempt_left_unreachable = False
-                env._attempt_fail_why = None
+                env.state.attempt_fail_why = None
                 print(f"[ANY-GOAL] Goal {k + 1}/{self.N_GOALS}: node {node} at ({gx:.2f}, {gy:.2f}) in cell "
                       f"({row},{col}); {'seen' if seen else 'never seen'}; truth: {'reachable' if truth else 'UNREACHABLE'}.")
                 t0 = time.time()
@@ -107,7 +107,7 @@ class AnyGoalMission(exploration.Mission):
                 dt = time.time() - t0
                 x, y, _, _ = connection.getPosition(self.robot_state_client)
                 arrived = float(np.hypot(x - gx, y - gy)) <= P.GOAL_REACHED_TOLERANCE_M
-                why = getattr(env, '_attempt_fail_why', None)
+                why = env.state.attempt_fail_why
                 self.results.append(dict(node=node, xy=(gx, gy), seen=seen, truth=truth, arrived=arrived,
                                          why=why, seconds=dt, end_dist=float(np.hypot(x - gx, y - gy))))
                 print(f"[ANY-GOAL] -> {'arrived' if arrived else 'not arrived'} in {dt:.0f} s"

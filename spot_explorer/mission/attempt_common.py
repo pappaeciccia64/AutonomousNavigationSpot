@@ -32,9 +32,9 @@ def goal_seen_fraction(env, global_map, goal_xy):
     """Share already seen of what the goal at goal_xy was chosen to see: one test for the choice
     and for the walk towards it (attempt_cruise._handoff_why: the goal is left, the next one
     prepared, as soon as this reaches GOAL_SEEN_FRACTION). The goal source says it
-    (env._goal_rules.goal_area(x, y) -> (x, y, radius) of a disc, as the serpentine points).
+    (env.state.goal_rules.goal_area(x, y) -> (x, y, radius) of a disc, as the serpentine points).
     None without one (the frontier goals: a node next to the unseen, no area of its own)."""
-    rules = getattr(env, '_goal_rules', None)
+    rules = env.state.goal_rules
     if goal_xy is None or not hasattr(rules, 'goal_area'):
         return None
     area = rules.goal_area(float(goal_xy[0]), float(goal_xy[1]))

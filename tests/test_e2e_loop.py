@@ -449,8 +449,8 @@ def run(name, rects, start, target_cell, ghosts=True, dynamic=None, fall=None, s
     prm.mission_graph = mg
     mg.into_prm(prm)
     env = FakeEnv() if env is None else env
-    if getattr(env, '_goal_rules', None) is not None:
-        env._goal_rules.prm = prm               # the cell rules of the run work on its graph
+    if env.state.goal_rules is not None:
+        env.state.goal_rules.prm = prm               # the cell rules of the run work on its graph
     folder = tempfile.mkdtemp(prefix="mission_e2e_")
     for k in list(records.MISSION_STATS['time_s']):
         records.MISSION_STATS['time_s'][k] = 0.0

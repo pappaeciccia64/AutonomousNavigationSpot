@@ -79,8 +79,8 @@ def run(name, rects, start, cells_seq, on_step=None, env=None):
                       connection_radius=config.PRM_CONNECTION_RADIUS_M)
     prm.mission_graph = mg
     mg.into_prm(prm)
-    if getattr(env, '_goal_rules', None) is not None:
-        env._goal_rules.prm = prm               # the cell rules of the run work on its graph
+    if env.state.goal_rules is not None:
+        env.state.goal_rules.prm = prm               # the cell rules of the run work on its graph
     spot, tracker = RTSpot(on_step), PlanTracker()
     gg = NS(global_occupancy_map=None, global_terrain_map=None)
     env = e2e.FakeEnv() if env is None else env
@@ -339,8 +339,8 @@ def main():
         real_env.set_origin(3.5, 3.5, 0.0)
     rules = cell_rules.CellRules(real_env, None, real_env.generate_visit_path('auto', start_cell=(0, 0)))
     done_cb = []
-    real_env._goal_rules = rules
-    real_env._on_chained_visit = lambda r, c, x, y: done_cb.append((r, c))
+    real_env.state.goal_rules = rules
+    real_env.state.on_chained_visit = lambda r, c, x, y: done_cb.append((r, c))
     near0, travel.GRAPHNAV_MIN_WAY_M = travel.GRAPHNAV_MIN_WAY_M, 8.0
     try:
         r = run("step C: one cruise through three cells", [], (2.0, 2.0, 0.785), [(0, 1)], env=real_env)
@@ -377,8 +377,8 @@ def main():
     env2 = cells_mod.EnvironmentMap(rows=2, cols=2, cell_size=5.0)
     with contextlib.redirect_stdout(io.StringIO()):
         env2.set_origin(3.5, 3.5, 0.0)
-    env2._goal_rules = cell_rules.CellRules(env2, None, env2.generate_visit_path('auto', start_cell=(0, 0)))
-    env2._on_chained_visit = lambda r, c, x, y: None
+    env2.state.goal_rules = cell_rules.CellRules(env2, None, env2.generate_visit_path('auto', start_cell=(0, 0)))
+    env2.state.on_chained_visit = lambda r, c, x, y: None
     # The way to the next cell goes around the box (~10 m): "near" up to 15 m here.
     near0, travel.GRAPHNAV_MIN_WAY_M = travel.GRAPHNAV_MIN_WAY_M, 15.0
     try:

@@ -77,7 +77,7 @@ class Mission:
         """The goal at goal_xy done with the robot at (x, y): a GraphNav waypoint where the robot
         is, if it is within GOAL_WAYPOINT_RADIUS_M of the goal (a goal seen from afar, at the
         attempt start or in cruise, gets no waypoint of its own). Also for the goals done in
-        cruise (env._on_chained_visit), called once the robot walks towards the next goal."""
+        cruise (env.state.on_chained_visit), called once the robot walks towards the next goal."""
         d = float(np.hypot(x - goal_xy[0], y - goal_xy[1]))
         if d <= P.GOAL_WAYPOINT_RADIUS_M:
             self.recordingInterface.create_default_waypoint()
@@ -131,7 +131,7 @@ class Mission:
                                              self.command_client, label, face_xy=face_xy)
         # GraphNav does not record the legs travelled: the old ones no longer describe the way
         # the robot came, the retreat must not use them.
-        self.env._traveled_arcs = []
+        self.env.state.traveled_arcs = []
         fell = motion.check_and_recover_fall(self.robot_state_client, self.command_client,
                                              self.global_grid.global_occupancy_map,
                                              "during the move with GraphNav") is not None

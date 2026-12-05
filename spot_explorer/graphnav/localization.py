@@ -101,9 +101,9 @@ def graphnav_log_localization(env, recordingInterface, robot_state_client, where
         return loc
     key = (loc.get('is_lost'), bool(loc.get('wp_id')), (loc.get('rej_since') or 0) > 0,
            (loc.get('bad_edges') or 0) > 0)
-    prev = getattr(env, '_loc_key', None) if env is not None else None
+    prev = env.state.loc_key if env is not None else None
     if env is not None:
-        env._loc_key = key
+        env.state.loc_key = key
     if not force and key == prev:
         return loc
     pitch = float('nan')

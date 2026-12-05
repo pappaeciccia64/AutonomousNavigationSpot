@@ -103,17 +103,17 @@ class GoalAttempt(ScanSteps, CruiseSteps):
                                                   self.global_grid.global_occupancy_map, "during the cruise")
                     recovery.retreat_along_traveled_path(self.env, self.robot_state_client, self.command_client,
                                                          mobility_kwargs=self.mobility_kwargs)
-                    self.env._attempt_fail_why = f"fall during the cruise ({why})"
+                    self.env.state.attempt_fail_why = f"fall during the cruise ({why})"
                     return False
                 if why.startswith(attempt_cruise.BLOCKED_ON_SPOT):
                     # Every goal needs a way the robot cannot take from where it stands: a new
                     # cruise from here would find the same.
-                    self.env._attempt_fail_why = f"cruise ended {why}"
+                    self.env.state.attempt_fail_why = f"cruise ended {why}"
                     ML.goal_attempt_failed(self)
                     return False
                 if why.startswith(attempt_cruise.NO_PROGRESS):
                     # The cruise replanned all along: a new one from here would do the same.
-                    self.env._attempt_fail_why = f"cruise ended: {why}"
+                    self.env.state.attempt_fail_why = f"cruise ended: {why}"
                     ML.goal_attempt_failed(self)
                     return False
                 if battery_return_due():
@@ -123,7 +123,7 @@ class GoalAttempt(ScanSteps, CruiseSteps):
                 # arrived or handed off starts the count again.
                 restarts = 1 if self.cruise_progressed else restarts + 1
                 if restarts > MAX_CRUISE_RESTARTS:
-                    self.env._attempt_fail_why = (f"{MAX_CRUISE_RESTARTS} cruises in a row ended early "
+                    self.env.state.attempt_fail_why = (f"{MAX_CRUISE_RESTARTS} cruises in a row ended early "
                                                   f"without progress (the last: {why})")
                     ML.goal_attempt_failed(self)
                     return False
@@ -141,7 +141,7 @@ class GoalAttempt(ScanSteps, CruiseSteps):
                 # stuck computer. A failure of the goal, with its cause.
                 self.loop_iter = 0
                 why = self.start_failure_reason or "the planning thread gave no path"
-                self.env._attempt_fail_why = f"start in the planning thread failed: {why}"
+                self.env.state.attempt_fail_why = f"start in the planning thread failed: {why}"
                 MISSION_STATS.setdefault('start_failures', []).append(
                     dict(goal=[self.target_x, self.target_y], reason=why))
                 ML.goal_attempt_no_start_from_thread(self, why)
@@ -149,7 +149,7 @@ class GoalAttempt(ScanSteps, CruiseSteps):
             if started is None:
                 # The first plan did not allow to start, and no other goal did in time
                 # (attempt_cruise._first_plan: a block at once): the goal fails.
-                self.env._attempt_fail_why = (f"no start in cruise: "
+                self.env.state.attempt_fail_why = (f"no start in cruise: "
                                               f"{self.start_failure_reason or 'no plan'}")
                 ML.goal_attempt_failed(self)
                 return False

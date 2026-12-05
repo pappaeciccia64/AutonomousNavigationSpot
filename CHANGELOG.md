@@ -8,7 +8,16 @@ Until 29-10-2026 the code was a flat set of Italian-named modules (`easy_walk.py
 
 ---
 
-## 2026-12-05 (cleanup of mission/, blocks E and F19)
+## 2026-12-05 (cleanup of mission/, blocks E, F19 and F20)
+
+- **Block F20: the running state of the mission in one object**, `mission/state.py`
+  `MissionState`, created with the area (`MissionArea.state`): the 15 attributes hung on the area
+  with an underscore and read with `getattr(env, '_x', None)` (goal source, hand-off, gait,
+  arcs walked, breadcrumbs, localization state) are now fields listed in one place, each with its
+  start value and who sets it. `traveled_arcs` and `graphnav_trail` start as empty lists (before:
+  missing until the first cruise / breadcrumb, read as empty). No change in behaviour.
+  `tests/test_any_goal.py` and `test_cruise.py` still set `_forced_goal` and
+  `_attempt_left_unreachable`, read by no code any more: with the long tests (still on cells).
 
 - The history out of the comments of `mission/` (`area.py`, `attempt_cruise.py`, `frontier.py`,
   `planning_cycle.py`, `run.py`, `travel.py`): dates and mission times removed, the reason kept in

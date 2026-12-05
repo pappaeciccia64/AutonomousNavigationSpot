@@ -581,14 +581,12 @@ def graphnav_drop_breadcrumb(env, recordingInterface, robot_state_client, prm_no
     the last one dropped, plus always one at the start of an attempt (force=True). A waypoint at
     every stop would make the map too dense: partial steps leave stops 20-60 cm apart.
 
-    The trail lives on env (_graphnav_trail) because it must survive the attempts.
+    The trail lives on env.state (graphnav_trail) because it must survive the attempts.
     Never raises: a missed breadcrumb is a breadcrumb, not a reason to stop the robot.
     """
     if recordingInterface is None:
         return None
-    trail = getattr(env, '_graphnav_trail', None)
-    if trail is None:
-        trail = env._graphnav_trail = []
+    trail = env.state.graphnav_trail
     try:
         x, y, _, _ = connection.getPosition(robot_state_client)
     except ROBOT_ERRORS as e:

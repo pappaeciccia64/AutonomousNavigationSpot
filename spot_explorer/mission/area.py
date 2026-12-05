@@ -24,6 +24,8 @@ the point n//2 (the more ahead / more to the left of the two central ones).
 """
 import numpy as np
 
+from spot_explorer.mission.state import MissionState
+
 POINT_SPACING_M = 2.0
 
 START_POSITIONS = (
@@ -65,8 +67,8 @@ def _start_index(where, n):
 
 class MissionArea:
     """The mission rectangle (x0, x1, y0, y1) in the area frame, and the pose of that frame in
-    the world (set_origin, at power-on). Besides the geometry the mission keeps its running
-    state on this object (env._goal_rules, env._chain_choice, ...)."""
+    the world (set_origin, at power-on), and the running state of the mission (state, a
+    state.MissionState)."""
 
     def __init__(self, x0, x1, y0, y1, start='bottom-right'):
         if not (x1 > x0 and y1 > y0):
@@ -74,6 +76,7 @@ class MissionArea:
         self.x0, self.x1, self.y0, self.y1 = float(x0), float(x1), float(y0), float(y1)
         self.start = start
         self.origin_x = self.origin_y = self.origin_yaw = 0.0
+        self.state = MissionState()
 
     @classmethod
     def for_start(cls, length_m, width_m, start='bottom-right'):

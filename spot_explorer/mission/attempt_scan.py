@@ -110,7 +110,7 @@ class ScanSteps:
         # after a hand-off: the waypoint of the goal just done is 10 cm
         # behind and the cruise left its breadcrumbs, so only with the usual spacing (each
         # waypoint costs ~0.4 s).
-        moving = getattr(self.env, '_moving_pc', None) is not None
+        moving = self.env.state.moving_pc is not None
         map_recording.graphnav_drop_breadcrumb(self.env, self.recordingInterface, self.robot_state_client, self.robot_node_id,
                                                force=not moving)
         HANDOFF.mark("breadcrumb")

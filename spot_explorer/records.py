@@ -520,6 +520,6 @@ def save_visualization_bundle(save_path, pts, terrain_real, obstacle_mask, robot
             env_origin=np.full(3, np.nan) if env is None else np.array(
                 (env.origin_x, env.origin_y, env.origin_yaw), dtype=np.float64),
             env_origin_yaw=np.nan if env is None else float(env.origin_yaw),
-            traveled_arcs=np.array(getattr(env, '_traveled_arcs', []), dtype=np.float64).reshape(-1, 4),
+            traveled_arcs=np.array([] if env is None else env.state.traveled_arcs, dtype=np.float64).reshape(-1, 4),
         )
     timing_add('figure data', time.perf_counter() - t0)

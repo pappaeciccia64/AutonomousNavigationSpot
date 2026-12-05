@@ -880,7 +880,7 @@ def navigation_graphnav_route_blocked(label, details, t0, fb):
 def cruise_gait_hint_changed(hint, kwargs, now, g):
     if enabled('GAIT'):
         print(f"[GAIT] locomotion_hint {hint} -> {kwargs['locomotion_hint']} after "
-              f"{now - g._gait_hint_since:.1f} s of plans asking for it.")
+              f"{now - g.state.gait_hint_since:.1f} s of plans asking for it.")
 
 
 def cruise_first_plan_not_usable(last, p):
@@ -1104,7 +1104,7 @@ def goal_attempt_battery(self):
 
 def goal_attempt_failed(self):
     if enabled('ATTEMPT'):
-        print(f"[ATTEMPT] Goal ({self.target_x:.2f}, {self.target_y:.2f}): {self.env._attempt_fail_why}.")
+        print(f"[ATTEMPT] Goal ({self.target_x:.2f}, {self.target_y:.2f}): {self.env.state.attempt_fail_why}.")
 
 
 def goal_attempt_no_path_from_thread(k):
@@ -1196,7 +1196,7 @@ def goal_source_intro(tag, intro):
 def frontier_goal_not_reached(tag, gx, gy, self, FRONTIER_REFUSED_RADIUS_M, failures):
     if enabled(tag):
         print(f"[{tag}] Goal ({gx:.2f}, {gy:.2f}) not reached "
-              f"({getattr(self.env, '_attempt_fail_why', None) or 'attempt failed'}): no goal within "
+              f"({self.env.state.attempt_fail_why or 'attempt failed'}): no goal within "
               f"{FRONTIER_REFUSED_RADIUS_M} m of it for the rest of the mission ({failures} failed in a row).")
 
 

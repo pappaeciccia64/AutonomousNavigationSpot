@@ -31,7 +31,7 @@ def retreat_along_traveled_path(env, robot_state_client, command_client,
     was wide enough to pass. And backing up along the body axis is not sideways walking:
     the footprint stays 0.50 m wide.
 
-    The points it passed through are already recorded in env._traveled_arcs, filled at
+    The points it passed through are already recorded in env.state.traveled_arcs, filled at
     every completed move. They are retraced backwards, one by one, keeping the current
     heading (see motion.move_to_world_point_without_turning).
 
@@ -44,7 +44,7 @@ def retreat_along_traveled_path(env, robot_state_client, command_client,
         (segments_travelled: int, total_distance: float)
     """
     mobility_kwargs = mobility_kwargs or {}
-    traveled = getattr(env, '_traveled_arcs', None)
+    traveled = env.state.traveled_arcs
     if not traveled:
         ML.recovery_retreat_travelled_leg_recorded_do()
         return 0, 0.0

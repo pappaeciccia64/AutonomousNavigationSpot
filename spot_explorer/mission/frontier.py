@@ -179,8 +179,8 @@ class FrontierMission(exploration.Mission):
 
     def _explore_frontier(self):
         rules = self.rules = self.make_rules()
-        self.env._goal_rules = rules              # in cruise: the next goal while walking
-        self.env._on_chained_visit = self._on_visited
+        self.env.state.goal_rules = rules        # in cruise: the next goal while walking
+        self.env.state.on_chained_visit = self._on_visited
         self._t0 = time.time()
         failures, why_end = 0, None
         self._first_scan()
@@ -198,11 +198,11 @@ class FrontierMission(exploration.Mission):
             if choice is None:
                 why_end = self.NONE_LEFT
                 break
-            self.env._chain_choice = None
-            self.env._attempt_fail_why = None
+            self.env.state.chain_choice = None
+            self.env.state.attempt_fail_why = None
             ok = self._go(choice)
             # In cruise the robot may have gone on through other goals: the last one.
-            last = getattr(self.env, '_chain_choice', None) or choice
+            last = self.env.state.chain_choice or choice
             gx, gy = last.node_xy
             x, y, _, _ = connection.getPosition(self.robot_state_client)
             if ok or float(np.hypot(x - gx, y - gy)) <= P.GOAL_REACHED_TOLERANCE_M:

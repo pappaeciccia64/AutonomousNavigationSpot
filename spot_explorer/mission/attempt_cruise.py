@@ -32,7 +32,7 @@ PATH_HOLD_S, so the main thread has that long):
   - the next goal not prepared in cruise (far: GraphNav; none): the hand-off. Within
     CRUISE_HANDOFF_M of the goal (or within
     GOAL_REACHED_TOLERANCE_M with the last stretch closed by an obstacle), the attempt
-    ends successfully with the robot still walking towards the goal (env._moving_pc, last
+    ends successfully with the robot still walking towards the goal (env.state.moving_pc, last
     command over the whole confirmed stretch, not PATH_HOLD_S): the
     mission counts the goal done and the next attempt starts while the robot walks; its first plan
     carries the rotation at the start (forward or backward), made on the spot inside the new
@@ -140,10 +140,10 @@ CRUISE_REJOIN_MAX_M = 0.20
 def stop_if_moving(env, reason):
     """If an attempt ended with the robot still walking (hand-off), stop it and wait until it
     stands. Before GraphNav, at the end of the exploration, after a failed attempt."""
-    pc = getattr(env, '_moving_pc', None)
+    pc = env.state.moving_pc
     if pc is None:
         return
-    env._moving_pc = None
+    env.state.moving_pc = None
     pc.stop(reason)
     CruiseSteps._cruise_settle(pc)
     _close_track(env)
@@ -158,8 +158,8 @@ def _close_track(env):
     """The trajectory of a cruise is recorded until the robot stops or the next command
     takes over: after a hand-off the robot is still walking, and that stretch belongs to the
     cruise too."""
-    rec = getattr(env, '_moving_track', None)
-    env._moving_track = None
+    rec = env.state.moving_track
+    env.state.moving_track = None
     if rec is None:
         return
     recorder, target, seg_id = rec
@@ -340,39 +340,39 @@ class CruiseSteps:
         harder one at once, a lighter one only after GAIT_DOWN_HOLD_S of plans asking for it.
         The locomotion_hint (AUTO <-> CRAWL) changes only after GAIT_HINT_HOLD_S of plans asking
         for the new one, both ways; until then the new level's speed, friction and step go
-        with the old hint. The state lives on env: it carries over the hand-offs.
+        with the old hint. The state lives on env.state: it carries over the hand-offs.
         """
         if self.mobility_kwargs:
             return self.mobility_kwargs
         g, now = self.env, time.time()
         tier = _tier(*terrain)
-        cur = getattr(g, '_gait_tier', None)
+        cur = g.state.gait_tier
         if cur is not None and _TIERS.index(tier) < _TIERS.index(cur):
-            if getattr(g, '_gait_down_since', None) is None:
-                g._gait_down_since = now
-            if now - g._gait_down_since < GAIT_DOWN_HOLD_S:
+            if g.state.gait_down_since is None:
+                g.state.gait_down_since = now
+            if now - g.state.gait_down_since < GAIT_DOWN_HOLD_S:
                 tier = cur
             else:
-                g._gait_down_since = None
+                g.state.gait_down_since = None
         else:
-            g._gait_down_since = None
+            g.state.gait_down_since = None
         if tier != cur:
-            g._gait_params = motion.select_mobility_params(*terrain)
-            g._gait_tier = tier
-        kwargs = dict(g._gait_params)
-        hint = getattr(g, '_gait_hint', None)
+            g.state.gait_params = motion.select_mobility_params(*terrain)
+            g.state.gait_tier = tier
+        kwargs = dict(g.state.gait_params)
+        hint = g.state.gait_hint
         if hint is None:
-            g._gait_hint = hint = kwargs['locomotion_hint']
+            g.state.gait_hint = hint = kwargs['locomotion_hint']
         if kwargs['locomotion_hint'] != hint:
-            if getattr(g, '_gait_hint_since', None) is None:
-                g._gait_hint_since = now
-            if now - g._gait_hint_since >= GAIT_HINT_HOLD_S:
+            if g.state.gait_hint_since is None:
+                g.state.gait_hint_since = now
+            if now - g.state.gait_hint_since >= GAIT_HINT_HOLD_S:
                 ML.cruise_gait_hint_changed(hint, kwargs, now, g)
-                g._gait_hint, g._gait_hint_since = kwargs['locomotion_hint'], None
+                g.state.gait_hint, g.state.gait_hint_since = kwargs['locomotion_hint'], None
             else:
                 kwargs['locomotion_hint'] = hint
         else:
-            g._gait_hint_since = None
+            g.state.gait_hint_since = None
         return kwargs
 
     def _start_in_thread(self, planner, scan, robot):
@@ -461,7 +461,7 @@ class CruiseSteps:
                     why = f"{BLOCKED_ON_SPOT}: {why}"
                 break
             break
-        moving = getattr(self.env, '_moving_pc', None) is not None
+        moving = self.env.state.moving_pc is not None
         if plan is None:
             why = self.start_failure_reason = _no_first_plan_why(bad, wait_s)
         elif why is None and (plan['status'] != 'ok' or plan['advance'] < CRUISE_MIN_AHEAD_M):
@@ -559,13 +559,13 @@ class CruiseSteps:
         # Robot still walking from the previous goal (hand-off): this command replaces that
         # one, turning while walking within PATH_START_IN_PLACE_DEG, beyond it on the spot
         # inside the command.
-        c.start_in_place = (motion.PATH_START_IN_PLACE_DEG if getattr(self.env, '_moving_pc', None) is not None
+        c.start_in_place = (motion.PATH_START_IN_PLACE_DEG if self.env.state.moving_pc is not None
                             else motion.LEG_START_IN_PLACE_DEG)
-        t_hand = getattr(self.env, '_handoff_t', None)
-        self.env._handoff_t = None
-        if t_hand is not None and getattr(self.env, '_moving_pc', None) is not None:
+        t_hand = self.env.state.handoff_t
+        self.env.state.handoff_t = None
+        if t_hand is not None and self.env.state.moving_pc is not None:
             ML.cruise_handoff_start(t_hand)
-        self.env._moving_pc = None
+        self.env.state.moving_pc = None
         _close_track(self.env)
         c.state_client = self.robot_state_client
         planner.robot_state_client = c.state_client
@@ -763,7 +763,7 @@ class CruiseSteps:
             c.pc.send(plan['confirmed'], hold_s=None, backward=_point_flags(plan),
                       turns=plan.get('turns'), **self._cruise_gait(plan['terrain']))
             c.n_sends += 1
-            self.env._handoff_t = time.time()
+            self.env.state.handoff_t = time.time()
             c.switch.ask(why)
             return
         if ahead < CRUISE_MIN_AHEAD_M:
@@ -838,7 +838,7 @@ class CruiseSteps:
         walks on towards the next goal (hand-off) or arrived; planning stopped; timing, track."""
         self._visit_after_send()     # cruise ended before a send towards the next goal
         if c.handoff:
-            self.env._moving_pc = c.pc          # still walking to the goal: the hand-off
+            self.env.state.moving_pc = c.pc    # still walking to the goal: the hand-off
         elif not c.arrived:
             c.pc.stop(f"end of the cruise: {c.reason}")
             self._cruise_settle(c.pc)
@@ -851,8 +851,8 @@ class CruiseSteps:
         ML.cruise_main_thread_timing(c.turn_t, c.poll_s, c.send_s)
         if c.crumb is not None:
             c.crumb.join(timeout=5.0)
-        self.env._moving_track = (c.recorder, (self.target_x, self.target_y),
-                                  [self.iteration, self.loop_iter, c.ids[0], self.goal_id])
+        self.env.state.moving_track = (c.recorder, (self.target_x, self.target_y),
+                                        [self.iteration, self.loop_iter, c.ids[0], self.goal_id])
         if not c.handoff:
             _close_track(self.env)
 
@@ -961,7 +961,7 @@ class CruiseSteps:
         t0 = time.perf_counter()
         env, prm, gm = self.env, self.prm_graph, self.global_map
         info = dict(kind='goal', done=done, why=why, goal=None)
-        rules = env._goal_rules
+        rules = env.state.goal_rules
         _seg, prev_id, next_id = planner.robot_edge(robot)
         # Point goals (frontier, serpentine): chosen from the node the robot walks to (the end of the edge being
         # walked), where the path to the new goal starts too (_goal_with_path from next_id), so
@@ -1018,7 +1018,7 @@ class CruiseSteps:
             # left for this attempt only (tried_goals), not refused for the mission.
             ML.cruise_goal_left_rotation_not_clear(gx, gy)
         else:
-            env._goal_rules.refuse(gx, gy)
+            env.state.goal_rules.refuse(gx, gy)
             stat_add('goals_refused')
             ML.goal_excluded_rest(gx, gy, why or "no path in the updated graph")
         planner.tried_goals.append((gx, gy))
@@ -1033,7 +1033,7 @@ class CruiseSteps:
     def _apply_switch(self, sw):
         """Main thread, a plan with what the planning thread prepared (see _prepare_next_goal,
         _on_no_path): the next goal (with done: the GraphNav waypoint of the goal done,
-        exploration env._on_chained_visit). The attempt now on the new goal, the log."""
+        exploration env.state.on_chained_visit). The attempt now on the new goal, the log."""
         prev = (self.target_x, self.target_y)
         self.target_x, self.target_y = sw['goal']
         self.goal_id = sw['goal_id']
@@ -1042,7 +1042,7 @@ class CruiseSteps:
             # The GraphNav waypoint of the goal done (a call to the robot, ~0.8 s) is made after
             # the first command towards the next goal (_visit_after_send), so the robot does not
             # finish the old command and stop meanwhile.
-            cb = getattr(self.env, '_on_chained_visit', None)
+            cb = self.env.state.on_chained_visit
             if cb is not None:
                 self._pending_visit = functools.partial(cb, tuple(done))
             what = f"Goal ({done[0]:.2f}, {done[1]:.2f}) done while walking ({sw['why']})"
@@ -1050,7 +1050,7 @@ class CruiseSteps:
             what = (f"Goal ({prev[0]:.2f}, {prev[1]:.2f}) left while walking "
                     f"({sw['why']}: not failed, unreachable now)")
         self.tried_goals = []
-        self.env._chain_choice = sw['choice']
+        self.env.state.chain_choice = sw['choice']
         key = 'cruise_goals_done' if done is not None else 'cruise_goals_left'
         stat_add(key)
         if done is not None and str(sw.get('why', '')).startswith(SEEN_WHY):
@@ -1123,11 +1123,9 @@ class CruiseSteps:
         duration = time.time() - t0
         x, y, _, _ = connection.getPosition(self.robot_state_client)
         track = track + [(x, y)]
-        if not hasattr(self.env, '_traveled_arcs'):
-            self.env._traveled_arcs = []
         for (ax, ay), (bx, by) in zip(track, track[1:]):
             if np.hypot(bx - ax, by - ay) > 0.05:
-                self.env._traveled_arcs.append((ax, ay, bx, by))
+                self.env.state.traveled_arcs.append((ax, ay, bx, by))
         if planner.last_scan is not None:
             self.scan, self.snap = planner.last_scan, planner.last_snap
         remainder = planner.path_ids[min(planner._seg + 1, len(planner.path_ids) - 1):]
