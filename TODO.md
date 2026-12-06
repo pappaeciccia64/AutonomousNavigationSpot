@@ -47,6 +47,16 @@ Order (decided with the user 05-12):
 4. **To decide with the simulator** (sections below): the thresholds of a rotation on the spot;
    one segment sampling for the gait roughness (`occupancy_samples`); the retreat after a fall
    (check each leg with the safe frontier); later, the cruise as an object of its own.
+5. **The HARD gait threshold** (user 06-12): `test_replay` fails one invariant, 2 legs of 13-10
+   12:40 with the robot pitched 20-23 degrees come out MODERATE (plane slope 0.191 and 0.194,
+   HARD from `gait.GAIT_MODERATE_SLOPE_MAX` 0.20, ~11 degrees). In Isaac (SIMULATOR.md, point 5):
+   ramps of known slope (e.g. 8, 11, 14 degrees), the plane estimate against the true slope
+   (`varianti/tools/slope_check.py`) and the `[GAIT]` level chosen. If the estimate reads low,
+   lower the threshold (0.19 makes 16/16 steep legs HARD, 77 HARD legs of 352 instead of 63).
+   Isaac does not tell whether HARD is needed (the simulator reads only the speed limit of the
+   gait, not CRAWL nor the friction): the last word on the robot. Until then 0.20 stays and
+   `replay_reference.json` is regenerated after the decision (`--update-reference` refuses
+   while an invariant fails).
 
 ## Tests and tools: the review of 06-12 (one by one with the user)
 
