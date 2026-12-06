@@ -8,6 +8,30 @@ Until 29-10-2026 the code was a flat set of Italian-named modules (`easy_walk.py
 
 ---
 
+## 2026-12-06 (the review of the tests, one by one with the user; varianti/ into the repository)
+
+- **varianti/ in the repository** (user): a plain folder (its own 5.4 GB history kept on disk);
+  out of it what only served the cells (side_rules, cell_on_the_way, route_line,
+  compare_cell_rules, compare_route_line, run_legacy_mission) and `detour_cap` (whether a goal
+  is worth a long way round is for the goal choice, since 25-11). 7 variants still to hook in
+  again (a_star, ground_from_grid, cruise_state_cache, event_driven_planning: later, to try in
+  the simulator).
+- **Fast tests reviewed and kept.** test_frontier split: the route of the visit and the
+  cruise/GraphNav rule, used by both goal sources, in the new `test_travel.py`. test_cruise_along
+  without the old rule it was compared with; test_path_command with planar's distance instead of
+  its own copy; test_errors runs the real planning thread (not one built from its private
+  attributes) and checks Spot not answering the scan request (was S18 of test_e2e_loop).
+  `ArcVerificationTracker` without its `robot` argument, never used.
+- **The long tests on today's mission.** Their fakes in `tests/fake_world.py` (robot, world,
+  local grid, falls, GraphNav, `run_mission`). test_e2e_loop: one attempt towards a goal point
+  in the cases neither simulator makes (a person stepping in, falls, a corridor with the goal
+  behind, a bug in the planning thread), ~80 s. test_mission: whole missions checked on goals
+  and area seen (fiducial, forced failures, fall after GraphNav, return stuck, battery, start
+  closed, return corrected on the tag, emergencies), ~10 min. The attempt alone ended on
+  `None.done()` when a goal was done while walking without a goal source: the mission always
+  has one, so the test gives it one with no next goal. World B ends at 86% of the area: the part
+  beyond the long wall is reached only through 0.6 m, too narrow for the 0.30 m margin.
+
 ## 2026-12-05 (cleanup of mission/, blocks E, F19 and F20)
 
 - **The old slope estimate out of the main code, into `varianti/tools/slope_baseline.py`** (user
