@@ -2,24 +2,31 @@
 REPLAY test on the real scans saved during missions.
 
 Replays the scans of one or more missions (MissionMap/<mission>/scans/*.npz, in time
-order) through the real code: global maps, mission lattice, graph update, replanning,
-gait choice. Used to check a change WITHOUT the robot, on field data, in a few minutes.
+order) through today's code: global maps, mission graph, graph update, path search, gait
+choice. Used to check a change WITHOUT the robot, on field data, in a few minutes.
+
+The graph is today's, not the mission's: the October missions had the lattice, which no longer
+exists (random nodes since 22-10, the area instead of the cells since 03-12). So the replay
+builds the mission graph of today's code on the mission area (REPLAY_GRAPH: fixed seed, the
+same graph at every run); the robot and the goal saved in a scan attach to the graph as in the
+mission (PRM.anchor_robot, PRM.anchor_node). The node ids and the blocks saved in the scans
+are those of the old graph, not used. An attempt starts when the attempt number in the scan name
+(scan_it<N>_...) changes: there the graph is updated, as in the mission.
 
 Two kinds of check:
 
   INVARIANTS -- must always hold, whatever the change. If one fails there is a bug, and
   the test exits with code 1.
-    1. Local graph update IDENTICAL to the full build (edges and weights), at every cell
-       start; and the local update REALLY USED at every cell start after the first
+    1. Local graph update IDENTICAL to the full build (edges and weights), at every attempt
+       start; and the local update REALLY USED at every attempt start after the first
        (without this second check the first would pass even if the code always rebuilt
-       everything). As in the mission, the replay records the edges travelled (the robot
-       node changes between two scans) and the confirmed blocks.
+       everything).
     2. Slopes of the global terrain map equal to the live ones on the same edges (at least
        99.5%): the two sources must measure the same thing.
     3. Gait: every leg travelled where the robot tilted more than 18 degrees (measured
        pitch) must come out HARD.
-    4. At every cell start there is a path from the robot to the goal (in the mission the
-       cells were reached, so the graph must not have broken).
+    4. At every attempt start there is a path from the robot to the goal (in the mission the
+       goals were reached, so the graph must not have broken).
     5. Return to wp_0 with GraphNav (if the downloaded graph is in graph/<mission>/): with
        the shortcuts chosen by map_shortcuts.plan_graphnav_shortcuts the path is not longer
        than today's, and is within 1.5 times the straight line plus 2 m.
@@ -33,19 +40,16 @@ Two kinds of check:
 Usage:
     python3 tests/test_replay.py                       # 2 reference missions, full check
     python3 tests/test_replay.py --all                 # all 10 replayable missions
-    python3 tests/test_replay.py --fast                # invariant 1 only on 3 scattered cell starts
+    python3 tests/test_replay.py --fast                # invariant 1 only on 3 scattered attempt starts
     python3 tests/test_replay.py --missions 13-10-2026_12-40-38
     python3 tests/test_replay.py --update-reference
-    python3 tests/test_replay.py --all --graph random --distribution poisson --seed 7
+    python3 tests/test_replay.py --all --distribution halton --density 7 --seed 3
 
-GRAPH COMPARISON -- with --graph, --spacing (and --distribution, --density, --seed,
-  --min-edge, --max-edge) the missions are replayed with a graph different from the one
-  they had in the mission, on the same scans. The comparison with the reference makes no
-  sense and is skipped; the invariants still hold. At the end a table per mission (paths
-  found, length and number of edges of the paths, graph time) to put next to the one of
-  the same command without --graph. The robot attaches to the nearest node, the goal is
-  the nearest node with at least one valid edge, and the blocks confirmed in the mission
-  (given as lattice edges) are not replayed.
+GRAPH COMPARISON -- with --distribution, --density, --seed, --min-edge, --max-edge the
+  missions are replayed with a graph other than REPLAY_GRAPH, on the same scans. The
+  comparison with the reference makes no sense and is skipped; the invariants still hold. At
+  the end a table per mission (paths found, length and number of edges of the paths, graph
+  time) to put next to the one of the same command without those options.
 
 The scans are in MissionMap/ and the logs in MissionLogs/, ignored by git. Since 26-10 the
 validation missions (the 10 of ALL_MISSIONS, the three of 22-10 and the one of 26-10 15:11,
@@ -56,9 +60,8 @@ A mission missing on this PC is skipped, with a warning.
 Known limits of the replay (not of the mission code):
   - in the mission the graph is updated on the scan taken at the start of the attempt,
     which is not saved; here the first saved scan of the attempt is used;
-  - the cells allowed for the path are those of the previous attempts (in the reference
-    missions all cells were reached);
-  - the free-space map and the stop nodes are not replayed.
+  - the blocks confirmed in the mission, the free-space map and the stop nodes are not
+    replayed.
 """
 import argparse
 import contextlib
@@ -98,21 +101,14 @@ GLOBAL_LIVE_MIN_MATCH = 0.995      # invariant 2
 HARD_PITCH_DEG = 18.0              # invariant 3
 ARCS_PER_SCAN = 60                 # random edges per scan, invariant 2
 FAST_FULL_CHECKS = 3               # --fast: comparisons with the full build
+# The graph of the replay (config names): today's kind of mission graph, fixed seed, fixed
+# here and not read from config.py (the local density changes with the field).
+REPLAY_GRAPH = dict(MISSION_RANDOM_DISTRIBUTION='poisson', MISSION_RANDOM_DENSITY=9.0,
+                    MISSION_RANDOM_SEED=1, PRM_MIN_EDGE_M=0.5, PRM_MAX_EDGE_M=1.25)
 # Time zone of the segments.csv timestamps (that of the laptop in the mission). Without
 # zoneinfo (Python 3.8) the machine's local time is used, right on the mission laptop.
 MISSION_TZ = ZoneInfo('Europe/Rome') if ZoneInfo is not None else None
 
-
-
-def _block_edge_forever(prm, a, b):
-    """The confirmed block of the old missions: the edge out for the rest of the mission
-    (tracker_blocked_edges, never put back by a refresh)."""
-    key = (min(a, b), max(a, b))
-    prm.edge_validity[key] = False
-    prm.tracker_blocked_edges.add(key)
-    prm.traversed_edges.discard(key)
-    for u, v in ((a, b), (b, a)):
-        prm.edges[u] = [(n, w) for n, w in prm.edges.get(u, []) if n != v]
 
 def _quiet():
     return contextlib.redirect_stdout(io.StringIO())
@@ -126,14 +122,11 @@ with _quiet():
     from spot_explorer.perception import global_maps
     from spot_explorer.perception import slopes
     from spot_explorer.perception import spot_grid
-    from spot_explorer.planning import roadmap
-    from spot_explorer.planning import edge_evaluation
-    from spot_explorer.mission import cells
     from spot_explorer.mission import mission_prm
     from spot_explorer.planning import graph_nodes
+    from spot_explorer.planning import roadmap
     from spot_explorer.graphnav import map_shortcuts
     from spot_explorer.robot import motion
-    from spot_explorer.planning import goal
     from spot_explorer import records
     from spot_explorer import config as P
 
@@ -142,7 +135,7 @@ with _quiet():
 # Reading the mission
 # --------------------------------------------------------------------------------------
 def mission_setup(name):
-    """Origin, heading, grid and graph (spacing, or random nodes and seed) from the log;
+    """Origin, heading, area (or the old grid of cells) and the mission's graph from the log;
     scans in order."""
     log_path = os.path.join(ROOT, 'MissionLogs', f'Mission_{name}', 'mission_log.txt')
     scans = glob.glob(os.path.join(ROOT, 'MissionMap', f'Mission_{name}', 'scans', '*.npz'))
@@ -162,8 +155,6 @@ def mission_setup(name):
     # Starting cell (env.set_origin): chosen since 06-11, before always (0, 0).
     sc = re.search(r'(?:Starting cell|Cella di partenza) \((\d+), (\d+)\)', log)
     start_cell = (int(sc.group(1)), int(sc.group(2))) if sc else (0, 0)
-    s = re.search(r'(?:Reticolo: passo richiesto|Lattice: requested spacing) ([\d.]+) m', log)
-    spacing = float(s.group(1)) if s else 0.25
     # Since 22-10: node method and edge length; for random nodes distribution,
     # density and actual seed. The earlier missions are all lattice, edges 0.5-1.25.
     gr = re.search(r'\[CONFIG\] (?:Grafo: nodi|Graph: nodes) (\w+).*; (?:archi da|edges from) ([\d.]+) (?:a|to) ([\d.]+) m', log)
@@ -181,7 +172,7 @@ def mission_setup(name):
         area_args = (float(ar.group(1)), float(ar.group(2)), ar.group(3))
     else:   # before 03-12-2026: the area of the cells, the robot at the centre of start_cell
         area_args = None
-    return dict(origin=(ox, oy), yaw_deg=yaw, rows=rows, cols=cols, cell=cell, spacing=spacing,
+    return dict(origin=(ox, oy), yaw_deg=yaw, rows=rows, cols=cols, cell=cell,
                 start_cell=start_cell, area_args=area_args,
                 graph=graph,
                 scans=scans, segments=seg_path if os.path.exists(seg_path) else None)
@@ -253,30 +244,19 @@ def replay_mission(job):
         return name, None
     t_start = time.perf_counter()
     rng = np.random.default_rng(0)
-    out = dict(cell_starts=[], invariants={}, notes=[], graph_time_s=0.0)
+    out = dict(attempt_starts=[], invariants={}, notes=[], graph_time_s=0.0)
     with _quiet():
-        env = cells.EnvironmentMap(rows=m['rows'], cols=m['cols'], cell_size=m['cell'])
-        env.set_origin(m['origin'][0], m['origin'][1], math.radians(m['yaw_deg']), *m['start_cell'])
-        P.MISSION_LATTICE_SPACING_M = m['spacing']
-        g = m['graph']
-        P.MISSION_GRAPH_SAMPLING = g['sampling']
-        P.PRM_MIN_EDGE_M, P.PRM_MAX_EDGE_M = g['min_edge'], g['max_edge']
-        if g['sampling'] == 'random':
-            P.MISSION_RANDOM_DISTRIBUTION = g['distribution']
-            P.MISSION_RANDOM_DENSITY = g['density']
-            P.MISSION_RANDOM_SEED = g['seed']
-        # Graph comparison: the graph requested on the command line instead of the mission's
-        # one. The node ids saved in the scans are then no longer valid.
-        foreign = bool(override)
-        for k, v in (override or {}).items():
+        env = mission_area(m)
+        for k, v in {**REPLAY_GRAPH, **(override or {})}.items():
             setattr(P, k, v)
-        prm, _sampler, mg = mission_prm.build_mission_prm(env, verbose=False)
+        prm = mission_prm.build_mission_prm(env, verbose=False)
+        mg = prm.mission_graph
         out['graph'] = mg.describe()
         gm = global_maps.GlobalGrid()
         tm = global_maps.GlobalTerrainGrid()
         tm.update_rects = []
         prm.set_global_terrain_map(tm)
-    # --fast: the comparison with the full graph is done on FAST_FULL_CHECKS cell starts
+    # --fast: the comparison with the full graph is done on FAST_FULL_CHECKS attempt starts
     # scattered along the mission, the last included. The first ones are not enough: they have
     # little history behind them, and a margin too narrow leaves them still identical (tried:
     # margin cut to a fifth, first 3 identical, 7 different out of 10 in the rest of the mission).
@@ -284,34 +264,18 @@ def replay_mission(job):
     later = attempts[1:]
     fast_pick = {later[round(i * (len(later) - 1) / max(FAST_FULL_CHECKS - 1, 1))]
                  for i in range(FAST_FULL_CHECKS)} if later else set()
-    node_cells = None
-    prev_it, done_cells = None, []
+    prev_it = None
     full_checks = full_same = 0
     local_used = local_expected = 0
-    lattice_pairs = {(min(int(a), int(b)), max(int(a), int(b))) for a, b in mg.pairs}
-    prev_node = None
     gl_total = gl_same = 0
     for f in m['scans']:
         d = np.load(f)
-        it, tr, tc = (int(v) for v in re.search(r'scan_it(\d+)_cell(\d+)_(\d+)', f).groups())
+        it = int(re.search(r'scan_it(\d+)_', os.path.basename(f)).group(1))
         a = scan_arrays(d)
         rx, ry, _ = a['robot']
         with _quiet():
             feed_scan(a, prm, gm, tm)
-            robot_node = int(d['robot_node_id']) if not foreign and int(d['robot_node_id']) in prm.nodes else \
-                min(prm.nodes, key=lambda k: math.hypot(prm.nodes[k][0] - rx, prm.nodes[k][1] - ry))
-            prm.set_robot_node(robot_node, 0.0)
-            # As in the mission: edge travelled when the robot moves from a node to the neighbour
-            # (step completed), edge blocked when the frontier confirms a block.
-            if prev_node is not None and prev_node != robot_node:
-                key = (min(prev_node, robot_node), max(prev_node, robot_node))
-                if key in lattice_pairs:
-                    prm.traversed_edges.add(key)
-            prev_node = robot_node
-            nxt = [int(n) for n in np.ravel(d['path_node_ids'])] if 'path_node_ids' in d.files else []
-            if not foreign and str(d['decision_kind']) == 'blocked' and nxt and \
-                    (min(robot_node, nxt[0]), max(robot_node, nxt[0])) in lattice_pairs:
-                _block_edge_forever(prm, robot_node, nxt[0])
+            prm.set_robot_node(prm.anchor_robot(rx, ry, gm), 0.0)
             if it != prev_it:
                 # --- start of an attempt: graph update as in the mission ----
                 do_full = (not fast) or it in fast_pick
@@ -326,37 +290,27 @@ def replay_mission(job):
                     mission_prm.rebuild_prm_edges(twin[0], twin[1], incremental=False)
                     full_checks += 1
                     full_same += same_edges(prm, twin[0])
-                # --- path towards the goal, with the mission's restrictions ------
-                if node_cells is None:
-                    node_cells = mission_prm.node_cells(prm, env)
-                allowed_cells = set(done_cells) | {(tr, tc)} | {tuple(int(v) for v in env.get_cell_from_world(rx, ry))}
-                prm.set_allowed_nodes([n for n, c in node_cells.items() if c in allowed_cells])
+                # --- path towards the goal, robot and goal attached as in the mission -----
                 gx, gy = map(float, d['goal_xy'])
-                # With another graph the saved goal may not be a node: if the mission
-                # had moved it from the centre (occupied), the nearest node may be against
-                # the obstacle, without edges. In the mission the fallback would choose among that
-                # graph's nodes, so here the nearest one with at least one valid edge is taken.
-                cand = [k for k in prm.nodes if prm.edges.get(k)] if foreign else prm.nodes
-                goal = min(cand, key=lambda k: math.hypot(prm.nodes[k][0] - gx, prm.nodes[k][1] - gy))
-                path = prm.find_path_dijkstra(robot_node, goal)
-                prm.set_allowed_nodes(None)
+                start = prm.anchor_robot(rx, ry, gm)
+                goal = prm.anchor_node(gx, gy, gm, geometry.PRM_EDGE_SAFETY_MARGIN_M)
+                path = prm.find_path_dijkstra(start, goal)
                 ev = prm.edge_validity
                 length = (sum(math.dist(prm.nodes[p], prm.nodes[q]) for p, q in zip(path[:-1], path[1:]))
                           if path else None)
-                out['cell_starts'].append(dict(
-                    attempt=it, cell=[tr, tc],
+                out['attempt_starts'].append(dict(
+                    attempt=it,
                     valid_arcs=sum(1 for v in ev.values() if v),
                     discarded_arcs=sum(1 for v in ev.values() if not v),
                     path_found=path is not None,
                     path_arcs=(len(path) - 1) if path else None,
                     path_len_m=round(length, 2) if path else None))
                 prev_it = it
-                done_cells.append((tr, tc))
             else:
                 t_g = time.perf_counter()
                 prm.refresh_local_edge_weights(global_map=gm, edge_safety_margin=geometry.PRM_EDGE_SAFETY_MARGIN_M)
                 out['graph_time_s'] += time.perf_counter() - t_g
-        # --- invariant 2: global map against live, on random edges in the window --
+    # --- invariant 2: global map against live, on random edges in the window --
         span = a['nx'] * a['cs']
         usable = spot_grid.slope_usable_mask(a['valid'].ravel(), a['od_raw'].ravel(), (a['ny'], a['nx']))
         single = global_maps.GlobalTerrainGrid()          # global map made of this scan only,
@@ -383,8 +337,8 @@ def replay_mission(job):
     out['invariants']['local_graph_equals_full'] = [full_same, full_checks]
     out['invariants']['local_update_used'] = [local_used, local_expected]
     out['invariants']['global_map_equals_live'] = [gl_same, gl_total]
-    out['invariants']['path_at_every_cell_start'] = [
-        sum(c['path_found'] for c in out['cell_starts']), len(out['cell_starts'])]
+    out['invariants']['path_at_every_attempt_start'] = [
+        sum(c['path_found'] for c in out['attempt_starts']), len(out['attempt_starts'])]
     out['wp0_return'] = return_route_check(name, gm)
     out['gait'] = gait_check(m)
     out['seconds'] = round(time.perf_counter() - t_start, 1)
@@ -450,13 +404,13 @@ def gait_check(m):
         a = scan_arrays(np.load(prev[-1]))
         usable = spot_grid.slope_usable_mask(a['valid'].ravel(), a['od_raw'].ravel(), (a['ny'], a['nx']))
         seg = [float(x[k]) for k in ('x_from', 'y_from', 'x_to', 'y_to')]
-        # The slope of the mission (the local plane); the reference was made with the old
-        # estimate, to be redone with the long tests.
-        u2 = np.asarray(usable, dtype=bool).reshape(a['z'].shape)
-        pgx, pgy, _ = slopes.plane_gradient_field(np.where(u2, a['z'], np.nan), u2, a['cs'],
-                                                  half_window_m=slopes.PLANE_EDGE_HALF_WINDOW_M)
-        lo, la, has = slopes.plane_slope_along(pgx, pgy, a['ox'], a['oy'], a['cs'], *seg)
-        if not has:
+        # The slope of the mission's gait choice (planning_cycle._terrain): the mission's own
+        # function on this scan (plane, with the body).
+        ev = roadmap.PRM()
+        ev.update_local_grid_data(grad_values_2d=a['grad'], rough_values_2d=a['rough'], terrain_values_2d=a['z'],
+                                  valid_2d=usable, grid_origin_x=a['ox'], grid_origin_y=a['oy'], cell_size=a['cs'])
+        lo, la, _ro = ev.sample_terrain_between_points(*seg)
+        if ev.last_slope_source != 'live':
             continue
         with _quiet():
             motion.select_mobility_params(max(lo, la), float(x['roughness']))
@@ -472,7 +426,7 @@ def summary_for_reference(out):
     tiers = {}
     for r in out['gait'] or []:
         tiers[r['tier']] = tiers.get(r['tier'], 0) + 1
-    return dict(cell_starts=out['cell_starts'], wp0_return=out.get('wp0_return'), gait_tiers=dict(sorted(tiers.items())),
+    return dict(attempt_starts=out['attempt_starts'], wp0_return=out.get('wp0_return'), gait_tiers=dict(sorted(tiers.items())),
                 gait_by_segment=[f"{r['time']} {r['tier']}" for r in out['gait'] or []])
 
 
@@ -513,26 +467,26 @@ def check_invariants(name, out):
               f"-> {r['with_shortcuts_m']} m with {r['shortcuts']} shortcuts (straight line {r['straight_line_m']} m)")
         if not ok:
             fails.append(f"{name}: return to wp_0 {r['with_shortcuts_m']} m (today {r['today_m']}, limit {limit:.1f})")
-    a, b = out['invariants']['path_at_every_cell_start']
-    print(f"  [{'OK ' if a == b else 'FAIL'}] path found at every cell start: {a}/{b}")
+    a, b = out['invariants']['path_at_every_attempt_start']
+    print(f"  [{'OK ' if a == b else 'FAIL'}] path found at every attempt start: {a}/{b}")
     if a != b:
-        fails.append(f"{name}: no path in {b - a} cell starts")
+        fails.append(f"{name}: no path in {b - a} attempt starts")
     return fails
 
 
 def compare_reference(name, now, ref):
     """List the behaviour differences from the reference."""
-    if ref is None:
-        print("  [-- ] no reference saved for this mission")
+    if ref is None or 'attempt_starts' not in ref:
+        print("  [-- ] no reference saved for this mission (or one of the cells, before 06-12)")
         return []
     diffs = []
-    rc, nc = ref['cell_starts'], now['cell_starts']
+    rc, nc = ref['attempt_starts'], now['attempt_starts']
     if len(rc) != len(nc):
-        diffs.append(f"cell starts {len(rc)} -> {len(nc)}")
+        diffs.append(f"attempt starts {len(rc)} -> {len(nc)}")
     for r, n in zip(rc, nc):
         for k in ('valid_arcs', 'discarded_arcs', 'path_found', 'path_arcs', 'path_len_m'):
             if r.get(k) != n.get(k):
-                diffs.append(f"attempt {n['attempt']} cell {tuple(n['cell'])}: {k} {r.get(k)} -> {n.get(k)}")
+                diffs.append(f"attempt {n['attempt']}: {k} {r.get(k)} -> {n.get(k)}")
     if ref.get('wp0_return') != now.get('wp0_return'):
         diffs.append(f"return to wp_0 {ref.get('wp0_return')} -> {now.get('wp0_return')}")
     if ref['gait_tiers'] != now['gait_tiers']:
@@ -553,7 +507,7 @@ def compare_reference(name, now, ref):
 
 
 def graph_table(names, results):
-    """One line per mission: the graph used, the paths at cell start and the graph time."""
+    """One line per mission: the graph used, the paths at attempt start and the graph time."""
     print("\n" + "=" * 70)
     print(f"{'mission':22s}{'nodes':>7}{'pairs':>8}{'paths':>10}{'mean len.':>13}"
           f"{'mean edges':>12}{'graph time':>13}")
@@ -562,7 +516,7 @@ def graph_table(names, results):
         out = results.get(name)
         if out is None:
             continue
-        cs = [c for c in out['cell_starts'] if c['path_found']]
+        cs = [c for c in out['attempt_starts'] if c['path_found']]
         g = out.get('graph', {})
         ml = np.mean([c['path_len_m'] for c in cs]) if cs else float('nan')
         ma = np.mean([c['path_arcs'] for c in cs]) if cs else float('nan')
@@ -570,7 +524,7 @@ def graph_table(names, results):
         arcs += [c['path_arcs'] for c in cs]
         tot_t += out['graph_time_s']
         print(f"{name:22s}{g.get('nodes', 0):>7}{g.get('pairs', 0):>8}"
-              f"{len(cs):>6}/{len(out['cell_starts']):<3}{ml:>11.2f} m{ma:>12.1f}"
+              f"{len(cs):>6}/{len(out['attempt_starts']):<3}{ml:>11.2f} m{ma:>12.1f}"
               f"{out['graph_time_s']:>11.1f} s")
     if lens:
         print(f"{'TOTAL':22s}{'':>15}{len(lens):>10}{np.mean(lens):>11.2f} m"
@@ -584,45 +538,29 @@ def main():
     ap.add_argument('--all', action='store_true',
                     help=f"all {len(ALL_MISSIONS)} replayable missions (about 5 minutes)")
     ap.add_argument('--fast', action='store_true',
-                    help=f"comparison with the full graph only on {FAST_FULL_CHECKS} scattered cell starts")
+                    help=f"comparison with the full graph only on {FAST_FULL_CHECKS} scattered attempt starts")
     ap.add_argument('--update-reference', action='store_true',
                     help="save the current behaviour as the new reference")
-    ap.add_argument('--graph', choices=graph_nodes.GRAPH_SAMPLINGS,
-                    help="replay with this node method (see GRAPH COMPARISON)")
-    ap.add_argument('--distribution', choices=graph_nodes.RANDOM_DISTRIBUTIONS)
+    ap.add_argument('--distribution', choices=graph_nodes.RANDOM_DISTRIBUTIONS,
+                    help="replay with these random nodes (see GRAPH COMPARISON)")
     ap.add_argument('--density', type=float, help="random nodes per m2")
-    ap.add_argument('--spacing', type=float, help="lattice spacing in m")
-    ap.add_argument('--seed', type=int, help="seed of the random nodes (default: drawn at random)")
+    ap.add_argument('--seed', type=int, help="seed of the random nodes")
     ap.add_argument('--min-edge', type=float, help="minimum edge length in m")
     ap.add_argument('--max-edge', type=float, help="maximum edge length in m")
     args = ap.parse_args()
 
-    override = {}
-    if args.graph is not None:
-        override['MISSION_GRAPH_SAMPLING'] = args.graph
-    if args.distribution is not None:
-        override['MISSION_RANDOM_DISTRIBUTION'] = args.distribution
-    if args.density is not None:
-        override['MISSION_RANDOM_DENSITY'] = args.density
-    if args.spacing is not None:
-        override['MISSION_LATTICE_SPACING_M'] = args.spacing
-    if args.min_edge is not None:
-        override['PRM_MIN_EDGE_M'] = args.min_edge
-    if args.max_edge is not None:
-        override['PRM_MAX_EDGE_M'] = args.max_edge
-    if override and override.get('MISSION_GRAPH_SAMPLING', P.MISSION_GRAPH_SAMPLING) == 'random':
-        # A single seed for all missions, written below so the comparison can be repeated.
-        override['MISSION_RANDOM_SEED'] = (args.seed if args.seed is not None
-                                           else graph_nodes.draw_seed())
+    given = dict(MISSION_RANDOM_DISTRIBUTION=args.distribution, MISSION_RANDOM_DENSITY=args.density,
+                 MISSION_RANDOM_SEED=args.seed, PRM_MIN_EDGE_M=args.min_edge, PRM_MAX_EDGE_M=args.max_edge)
+    override = {k: v for k, v in given.items() if v is not None}
     if override and args.update_reference:
-        ap.error("--update-reference is not used with a graph different from the mission's")
+        ap.error("--update-reference is not used with a graph different from REPLAY_GRAPH")
 
     if args.all:
         args.missions = ALL_MISSIONS
     t0 = time.perf_counter()
     print(f"Replay of {len(args.missions)} missions{' (fast)' if args.fast else ''}, in parallel...")
     if override:
-        print("Graph different from the missions' one: " +
+        print("Graph different from REPLAY_GRAPH: " +
               ", ".join(f"{k}={v}" for k, v in override.items()))
     with Pool(min(len(args.missions), os.cpu_count() or 1)) as pool:
         results = dict(pool.map(replay_mission, [(n, args.fast, override) for n in args.missions]))
@@ -635,11 +573,11 @@ def main():
         if out is None:
             print("  [-- ] scans or log not present on this PC: mission skipped")
             continue
-        print(f"  replayed in {out['seconds']:.0f} s: {len(out['cell_starts'])} cell starts")
+        print(f"  replayed in {out['seconds']:.0f} s: {len(out['attempt_starts'])} attempt starts")
         fails += check_invariants(name, out)
         now = summary_for_reference(out)
         if override:
-            print("  [-- ] graph different from the mission's: comparison with the reference skipped")
+            print("  [-- ] graph different from REPLAY_GRAPH: comparison with the reference skipped")
         else:
             diffs += [f"{name}: {x}" for x in compare_reference(name, now, ref_all.get(name))]
         new_ref[name] = now

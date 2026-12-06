@@ -68,7 +68,14 @@ Order (decided with the user 05-12):
   test_cruise), the truth of the fake world ("at least 0.30 m", as the robot's rule); the random
   worlds (fake_world.random_world) in metres, out of behaviour_snapshot; ~8 min. A hang is now a
   stretch of more than 180 s without a goal done or refused (the cruise goes through the goals).
-- Still to review: test_replay and replay_reference.json (still on the cells), then the tools.
+- **test_replay.py: rewritten 06-12.** Today's graph (REPLAY_GRAPH: poisson, 9 nodes/m2, seed 1)
+  on the mission area, robot and goal attached as in the mission (anchor_robot, anchor_node),
+  the graph update at every attempt start; the gait check through the mission's own function
+  (sample_terrain_between_points: plane, with the body; until 12-11 it read the old estimate).
+  ~1.5 min with --all. **Pending a decision**: 2 legs of 13-10 12:40 with the robot pitched
+  20-23 degrees come out MODERATE (slope 0.191, 0.194; HARD from 0.20); replay_reference.json
+  is regenerated once the invariants pass.
+- Then the tools.
 - `tools/behaviour_snapshot.py`, part `missions`: still imports test_mission's old names (the
   perception part, the one used, does not): see it with the tools.
 
