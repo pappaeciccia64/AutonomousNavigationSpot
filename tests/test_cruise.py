@@ -1,6 +1,6 @@
 """
 End-to-end test of the CRUISE (continuous motion, attempt_cruise.py) with the real planning
-thread: the worlds and the fake local grid of test_e2e_loop.py, the fake Spot of fake_spot.py
+thread: the worlds and the fake local grid of fake_world.py, the fake Spot of fake_spot.py
 moving the robot in REAL time (the planning cycles take their real time), the frontier thread
 in planning mode (safe_frontier.ArcVerificationTracker.start_planning).
 
@@ -27,7 +27,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.dirname(HERE), HERE]
 
-import test_e2e_loop as e2e                                                    # noqa: E402
+import fake_world as e2e                                                       # noqa: E402
 from spot_explorer import config, records                                      # noqa: E402
 from spot_explorer.mission import attempt_common, attempt_cruise, goal_attempt, cells, planning_cycle, travel  # noqa: E402
 from spot_explorer.perception import geometry                                  # noqa: E402
@@ -56,7 +56,7 @@ PlanTracker = e2e.PlanTracker
 
 
 class RTSpot(e2e.RTSpot):
-    """The real-time fake Spot of test_e2e_loop, its walked track in TRACK."""
+    """The real-time fake Spot of fake_world, its walked track in TRACK."""
 
     def __init__(self, on_step=None):
         super().__init__(on_step, track=TRACK)

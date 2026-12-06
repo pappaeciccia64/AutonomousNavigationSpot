@@ -5,7 +5,7 @@ hangs. Independent of how the goals are chosen (cells, serpentine, frontier).
 
     python3 tests/test_any_goal.py [--goals 6] [--worlds A B rand1 rand2 rand3] [--seed 1]
 
-For each world a fake mission in cruise (tests/test_mission.run), where the exploration is
+For each world a fake mission in cruise (fake_world.run_mission), where the exploration is
 replaced by a sequence of goals drawn at random among ALL the nodes of the mission graph:
 seen or never seen, in the open, next to boxes, inside boxes, behind walls. Each goal is one
 attempt of the real code (goal_attempt -> cruise), with the goal forced on the node, and no
@@ -37,8 +37,7 @@ sys.path[:0] = [os.path.dirname(HERE), HERE, os.path.join(os.path.dirname(HERE),
 import numpy as np                                                   # noqa: E402
 from scipy.ndimage import distance_transform_edt, label             # noqa: E402
 
-import test_e2e_loop as T                                            # noqa: E402
-import test_mission as M                                             # noqa: E402
+import fake_world as F                                               # noqa: E402
 from behaviour_snapshot import random_world                          # noqa: E402
 from spot_explorer import config as P                                # noqa: E402
 from spot_explorer.mission import exploration, frontier, mission_prm, run  # noqa: E402
@@ -60,9 +59,9 @@ def check(cond, msg):
 
 def truth_reachable(world, start_xy):
     """Boolean (W, W) map: cells a disk of TRUTH_RADIUS_M reaches from the start."""
-    free = distance_transform_edt(~world.occ) * T.CS > TRUTH_RADIUS_M
+    free = distance_transform_edt(~world.occ) * F.CS > TRUTH_RADIUS_M
     lab, _n = label(free, structure=np.ones((3, 3)))
-    r, c = int(start_xy[1] / T.CS), int(start_xy[0] / T.CS)
+    r, c = int(start_xy[1] / F.CS), int(start_xy[0] / F.CS)
     k = lab[r, c]
     return (lab == k) if k else np.zeros_like(free)
 
@@ -81,7 +80,7 @@ class AnyGoalMission(exploration.Mission):
         try:
             self._first_scan()
             rng = np.random.default_rng(self.SEED)
-            reach = truth_reachable(T.WORLD, T.START_XY)
+            reach = truth_reachable(F.WORLD, F.START_XY)
             inside = [i for i, (x, y) in prm.nodes.items()
                       if 0 <= env.get_cell_from_world(x, y)[0] < env.rows and 0 <= env.get_cell_from_world(x, y)[1] < env.cols]
             for k in range(self.N_GOALS):
@@ -90,8 +89,8 @@ class AnyGoalMission(exploration.Mission):
                 node = int(rng.choice(cand))
                 gx, gy = (float(v) for v in prm.nodes[node])
                 row, col = (int(v) for v in env.get_cell_from_world(gx, gy))
-                r, c = int(gy / T.CS), int(gx / T.CS)
-                truth = bool(0 <= r < T.W and 0 <= c < T.W and reach[r, c])
+                r, c = int(gy / F.CS), int(gx / F.CS)
+                truth = bool(0 <= r < F.W and 0 <= c < F.W and reach[r, c])
                 seen = bool(self.global_grid.global_occupancy_map is not None
                             and self.global_grid.global_occupancy_map.is_known(gx, gy))
                 env._forced_goal = (row, col, gx, gy)
@@ -144,12 +143,12 @@ def forced_goal_choice():
 
 def one_world(name, n_goals, seed):
     if name.startswith('rand'):
-        M.ROWS, M.COLS, M.CELL, M.START = 4, 5, 2.0, (1.0, 1.0, 0.0)
+        F.ROWS, F.COLS, F.CELL, F.START = 4, 5, 2.0, (1.0, 1.0, 0.0)
         walls = random_world(int(name[4:]), 4, 5, 2.0)
     else:
-        M.ROWS, M.COLS, M.CELL, M.START = 3, 3, 3.0, (1.5, 1.5, 0.0)
-        walls = M.WORLDS[name]
-    T.START_XY = M.START[:2]
+        F.ROWS, F.COLS, F.CELL, F.START = 3, 3, 3.0, (1.5, 1.5, 0.0)
+        walls = F.WORLDS[name]
+    F.START_XY = F.START[:2]
     AnyGoalMission.N_GOALS, AnyGoalMission.SEED, AnyGoalMission.results = n_goals, seed, []
     choose, best = forced_goal_choice()
     # run.py takes the mission class from run.GOAL_MODES (--goals): replaced there.
@@ -157,13 +156,13 @@ def one_world(name, n_goals, seed):
     run.GOAL_MODES['cells'], goal.find_best_point_in_cell = AnyGoalMission, choose
     try:
         with contextlib.redirect_stdout(io.StringIO()):
-            r = M.run(walls=walls, name=f'any_goal_{name}', cruise=True)
+            r = F.run_mission(walls=walls, name=f'any_goal_{name}')
     finally:
         run.GOAL_MODES['cells'], goal.find_best_point_in_cell = real_mission, best
     # Closest approach measured on the track, on the world's own distance map (the robot's
     # min_clear is updated only by some of the fake movers).
-    track = np.array(T.ROBOT.track, dtype=float).reshape(-1, 2)
-    clear = min((float(T.WORLD.od_at(x, y)) for x, y in track), default=float('inf'))
+    track = np.array(F.ROBOT.track, dtype=float).reshape(-1, 2)
+    clear = min((float(F.WORLD.od_at(x, y)) for x, y in track), default=float('inf'))
     return r, list(AnyGoalMission.results), clear
 
 

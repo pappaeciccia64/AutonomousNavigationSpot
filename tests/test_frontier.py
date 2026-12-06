@@ -8,7 +8,7 @@ Frontier goals (`run_mission.py --goals frontier`, mission/frontier.py) without 
      with an edge towards a node never seen;
   2. the goal left in an attempt (choose's exclude): the next choice is another node, beyond
      FRONTIER_REFUSED_RADIUS_M of it;
-  3. the whole fake mission of tests/test_mission.py (world A, in cruise) with --goals
+  3. a whole fake mission (fake_world.run_mission, world A) with --goals
      frontier: it ends by itself, sees most of the area, goes from one frontier goal to the
      next while walking, no traceback; the option is in the log.
 The route of the visit and the cruise/GraphNav rule, used by both goal sources: test_travel.py.
@@ -100,17 +100,16 @@ def units():
 
 
 def mission():
-    print("== the whole fake mission, world A, in cruise, --goals frontier ==")
-    import test_e2e_loop as T
-    import test_mission as M
+    print("== a whole fake mission, world A, --goals frontier ==")
+    import fake_world as F
     with contextlib.redirect_stdout(io.StringIO()):
-        r = M.run(walls=M.WORLDS['A'], name='frontier', cruise=True, extra_args=['--goals', 'frontier'])
+        r = F.run_mission(name='frontier', extra_args=['--goals', 'frontier'])
     log = r['log']
     seen = [int(v) for v in re.findall(r'area seen (\d+)%', log)]
     goals = len(re.findall(r'\[FRONTIER\] Goal:', log))
     chained = len(re.findall(r'next cell while walking|done while walking', log))
     end = re.search(r'\[FRONTIER\] End of the exploration: ([^,]+)', log)
-    track = np.array(T.ROBOT.track, dtype=float).reshape(-1, 2)
+    track = np.array(F.ROBOT.track, dtype=float).reshape(-1, 2)
     check('Traceback' not in log, "no traceback in the log")
     check('[CONFIG] Goals: frontier' in log, "the option is in the log")
     check(end is not None, f"the exploration ends by itself ({end.group(1) if end else None})")

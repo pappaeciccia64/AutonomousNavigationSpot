@@ -52,15 +52,15 @@ Order (decided with the user 05-12):
 
 - Fast tests reviewed, kept: test_coverage, test_frontier (split: test_travel.py), test_serpentine,
   test_cruise_along, test_path_command, test_errors, test_log, test_sim_core.
-- **test_e2e_loop.py** (decided 06-12, to do after the review of the other long tests, since
-  test_mission / test_cruise / test_any_goal use the same fakes): the fakes (World, RTSpot,
-  FakeLocalGrid, PlanTracker, falls...) into `tests/fake_world.py`; the scenarios rewritten for
-  today's attempt (GoalAttempt towards a goal point, random nodes), only what neither simulator
-  does: S1 open field (base check), S3 a person steps in, S6 fall and get up + second attempt,
-  S7 fall without getting up, S11 0.80 m corridor with the goal behind (08-10 16:35), S19 a bug
-  in the planning thread. S18 (Spot not answering the scan request) into test_errors. Out: S2,
-  S4, S5, S8, S10, S13, S14, S15, S16 (the kinematic simulator, also at home, and test_any_goal
-  cover them; S14 was a cell rule). It stays a long test, run on request (~2-3 min).
+- **test_e2e_loop.py and test_mission.py: done 06-12.** The fakes of both in
+  `tests/fake_world.py` (fake robot, world, local grid, GraphNav, `run_mission`), without the
+  leftovers (frontier-only mode, navigate_to, cells). test_e2e_loop: S1, S3, S6, S7, S11, S19 on
+  GoalAttempt towards a goal point (~1.5 min); S18 in test_errors. test_mission: worlds A, B, C
+  (forced failures, fall after GraphNav, return stuck), D (battery), E (start closed), G (return
+  corrected on the tag), F (emergencies), on goals and area seen (~15 min). test_any_goal and
+  test_cruise only point at fake_world for now: their content is the next review.
+- `tools/behaviour_snapshot.py`, part `missions`: still imports test_mission's old names (the
+  perception part, the one used, does not): see it with the tools.
 
 ## Hand-off 03-12 (office PC, afternoon): where the cleanup stands
 

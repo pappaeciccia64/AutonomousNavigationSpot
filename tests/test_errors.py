@@ -11,7 +11,10 @@ The two error rules of spot_explorer/robot/errors.py, without the robot.
      error, while a bug inside the robot call is not hidden;
   4. the planning thread (the real one, ArcVerificationTracker): a robot error is retried, a bug
      is kept, stops the thread and is raised again in the main thread (raise_if_failed);
-  5. photos.capture is an optional part: a failing camera costs the photos, not the mission.
+  5. photos.capture is an optional part: a failing camera costs the photos, not the mission;
+  6. Spot does not answer the scan request (spot_grid.SCAN_TIMEOUT_S): one request with the
+     short timeout, the cause kept, the single request for all the layers not given up, the
+     planning cycle ends 'no_scan' with that cause.
 """
 import contextlib
 import io
@@ -135,6 +138,32 @@ def main():
     photos._STATE.update(client=None, folder=None)
     check(files == [] and "[PHOTO] test: skipped after an error (RpcError" in out.getvalue(),
           "a failing camera: no photos, one line, the mission goes on")
+
+    print("== scan request without an answer ==")
+    from types import SimpleNamespace as NS
+    from bosdyn.client.exceptions import TimedOutError
+    from spot_explorer.mission import planning_cycle
+    from spot_explorer.perception import spot_grid
+    calls = []
+
+    def silent(names, **kw):
+        calls.append((tuple(names), kw.get('timeout')))
+        raise TimedOutError(None, "fake: no answer")
+    lg = spot_grid.LocalGrid(NS(ensure_client=lambda name: NS(get_local_grids=silent)))
+    with contextlib.redirect_stdout(io.StringIO()):
+        scan = lg.fetch_scan(None, timeout=spot_grid.SCAN_TIMEOUT_S, max_attempts=1)
+    check(scan is None and "no answer from Spot" in (lg.last_fetch_problem or ''),
+          f"no scan, the cause kept ({lg.last_fetch_problem})")
+    check(len(calls) == 1 and calls[0][1] == spot_grid.SCAN_TIMEOUT_S,
+          f"one request, with the short timeout ({calls})")
+    check(lg._multi_request_ok and lg._multi_request_fails == 0,
+          "the single request for all the layers is not given up for a timeout")
+    planner = planning_cycle.CruisePlanner.__new__(planning_cycle.CruisePlanner)
+    planner.local_grid, planner.robot_state_client = lg, None
+    with contextlib.redirect_stdout(io.StringIO()):
+        plan = planner()
+    check(plan['status'] == 'no_scan' and "no answer from Spot" in plan.get('error', ''),
+          f"planning cycle: 'no_scan' with the cause ({plan.get('status')}: {plan.get('error')})")
 
     print(f"\n{'ALL OK' if not FAILS else f'{len(FAILS)} FAILED: ' + '; '.join(FAILS)}")
     return 1 if FAILS else 0

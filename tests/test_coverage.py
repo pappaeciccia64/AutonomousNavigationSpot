@@ -8,7 +8,7 @@ the robot.
   1. the area seen counted on the raster (known_many) equals a reference count, point by point
      on the keys of the global map, on maps filled at random;
   2. a [COVERAGE] line every COVERAGE_STEP of growth and one at the end, coverage.csv written;
-  3. the whole fake mission of tests/test_mission.py (world A): [COVERAGE] lines with the area
+  3. a whole fake mission (fake_world.run_mission, world A): [COVERAGE] lines with the area
      growing, coverage.csv and the coverage in the progress of the summary, and the
      [PROGRESS] lines (one per goal done);
   4. what counts as seen (config.SEEN_RANGE_M, GlobalGrid.mark_seen / seen_many): None = the
@@ -87,9 +87,9 @@ def unit():
 
 def mission():
     print("== the whole fake mission, world A ==")
-    import test_mission as M
+    import fake_world as F
     with contextlib.redirect_stdout(io.StringIO()):
-        r = M.run(walls=M.WORLDS['A'], name='coverage')
+        r = F.run_mission(name='coverage')
     log = r['log']
     seen = [int(v) for v in re.findall(r'\[COVERAGE\] (?:End: )?area seen (\d+)%', log)]
     check(len(seen) >= 4 and seen == sorted(seen), f"[COVERAGE] lines, area growing ({seen})")
