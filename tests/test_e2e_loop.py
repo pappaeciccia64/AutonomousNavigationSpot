@@ -3,7 +3,7 @@ One attempt of the real code (goal_attempt.GoalAttempt: the robot goes to a goal
 cruise) against the fake robot of fake_world.py, in the cases neither simulator makes: a
 person stepping in, falls, a rotation that cannot be done, a bug in the planning thread.
 
-    python3 tests/test_e2e_loop.py          (long: ~2-3 minutes, on request)
+    python3 tests/test_e2e_loop.py          (long: ~1.5 minutes, on request)
 
   S1  open field: the base check (arrived, no block, scans saved with their extra layers);
   S3  a person steps in front of the robot while it walks;

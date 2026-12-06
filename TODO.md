@@ -57,13 +57,14 @@ Order (decided with the user 05-12):
   leftovers (frontier-only mode, navigate_to, cells). test_e2e_loop: S1, S3, S6, S7, S11, S19 on
   GoalAttempt towards a goal point (~1.5 min); S18 in test_errors. test_mission: worlds A, B, C
   (forced failures, fall after GraphNav, return stuck), D (battery), E (start closed), G (return
-  corrected on the tag), F (emergencies), on goals and area seen (~15 min). test_any_goal and
-  test_cruise: done too (below).
+  corrected on the tag), F (emergencies), on goals and area seen (~10 min).
 - **test_cruise.py: done 06-12.** Its four rules without the robot (the change of goal while
   walking, forward or backward, the edge closed by the frontier, the bundle saver) with
   test_cruise_along in the fast `test_cruise_rules.py`; 6 scenarios on goal points in one cruise
   (fake_world.GoalList as the goal source), ~3 min. Out: the box appearing (test_e2e_loop S3), the
   cruise through three cells (test_mission), the fall (test_e2e_loop S6/S7).
+- Still to review: test_any_goal (only its imports point at fake_world), test_replay and
+  replay_reference.json (still on the cells), then the tools.
 - `tools/behaviour_snapshot.py`, part `missions`: still imports test_mission's old names (the
   perception part, the one used, does not): see it with the tools.
 

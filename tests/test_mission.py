@@ -2,7 +2,7 @@
 WHOLE MISSION test: the real run.main(), from start-up to the final sit, against the fake robot
 and the fake GraphNav of fake_world.py, in the cases neither simulator makes.
 
-    python3 tests/test_mission.py           (long: ~15 minutes, on request)
+    python3 tests/test_mission.py           (long: ~10 minutes, on request)
 
 The area is 9 x 9 m, the robot starts 1.5 m inside its back and right borders, the goals are the
 serpentine's (the default).
