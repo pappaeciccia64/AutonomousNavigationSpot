@@ -36,16 +36,6 @@ def check(cond, msg):
         FAILS.append(msg)
 
 
-def dist_to_polyline(p, poly):
-    best = np.inf
-    for a, b in zip(poly, poly[1:]):
-        a, b, q = np.asarray(a, float), np.asarray(b, float), np.asarray(p, float)
-        ab = b - a
-        t = np.clip(np.dot(q - a, ab) / max(np.dot(ab, ab), 1e-12), 0.0, 1.0)
-        best = min(best, float(np.linalg.norm(q - (a + t * ab))))
-    return best
-
-
 def follow(spot, pc, max_s, resend=None, path=None, backward=None):
     """Poll every DT until a final status; resend=(period, hold) sends the path again."""
     statuses, last_send = [], spot.now
@@ -66,7 +56,7 @@ def _seg_heading_ok(pts, a, b, h, zone):
     ok = True
     L = np.hypot(b[0] - a[0], b[1] - a[1])
     for x, y, hh, _t in pts:
-        d = dist_to_polyline((x, y), [a, b])
+        d = planar.distance_from_polyline(x, y, [a, b])
         s_ = np.hypot(x - a[0], y - a[1])
         if d < 1e-6 and zone + 1e-6 < s_ < L - zone - 1e-6:
             ok &= abs(np.arctan2(np.sin(hh - h), np.cos(hh - h))) < 1e-6
@@ -83,7 +73,7 @@ def test_trajectory_points():
     gaps = np.hypot(np.diff([p[0] for p in pts]), np.diff([p[1] for p in pts]))
     lim = max(motion.PATH_POINT_SPACING_M, motion.PATH_TURN_ZONE_M)
     check(gaps.max() <= lim + 1e-6, f"points at most {lim} m apart ({gaps.max():.3f}: spacing, or the turn zone)")
-    on_line = max(dist_to_polyline((p[0], p[1]), [(0.0, 0.0)] + path) for p in pts)
+    on_line = max(planar.distance_from_polyline(p[0], p[1], [(0.0, 0.0)] + path) for p in pts)
     check(on_line < 1e-9, "every point on the edges of the path")
     check(_seg_heading_ok(pts, (0.0, 0.0), (1.0, 0.0), 0.0, z)
           and _seg_heading_ok(pts, (1.0, 0.0), c1, np.radians(40), z)
@@ -181,7 +171,7 @@ def test_backward():
     pc.send(path, hold_s=1.0, backward=flags)
     r, statuses = follow(spot, pc, 40.0, resend=(0.5, 1.0), path=path, backward=flags)
     check(r['status'] == 'arrived', f"arrived ({r['status']})")
-    dev = max(dist_to_polyline(p, [(0, 0)] + path) for p in spot.track)
+    dev = max(planar.distance_from_polyline(p[0], p[1], [(0, 0)] + path) for p in spot.track)
     check(dev < 0.05, f"track on the edges ({100 * dev:.1f} cm at most)")
     check(abs(np.degrees(spot.yaw) - 90) < 5.0, f"first edge backwards, then nose along the second ({np.degrees(spot.yaw):.0f} deg)")
 
@@ -233,7 +223,7 @@ def test_corner_without_stopping():
     check(r['status'] == 'arrived', f"arrived ({r['status']})")
     check(np.hypot(spot.x - p3[0], spot.y - p3[1]) < 0.05, f"at the last point ({spot.x:.2f}, {spot.y:.2f})")
     check('expired' not in statuses, "the dead man never expires while it sends every 0.5 s")
-    dev = max(dist_to_polyline(p, [(0, 0)] + path) for p in spot.track)
+    dev = max(planar.distance_from_polyline(p[0], p[1], [(0, 0)] + path) for p in spot.track)
     check(dev < 0.05, f"track on the path, corners included ({100 * dev:.1f} cm at most)")
     tr = np.array(spot.track)
     speed = np.hypot(np.diff(tr[:, 0]), np.diff(tr[:, 1])) / 0.02
@@ -248,7 +238,7 @@ def test_sharp_corner():
     path = [(1.0, 0.0), (1.0, 1.0)]
     spot, pc, r, statuses, _ = _run_path(path)
     check(r['status'] == 'arrived', f"arrived ({r['status']})")
-    dev = max(dist_to_polyline(p, [(0, 0)] + path) for p in spot.track)
+    dev = max(planar.distance_from_polyline(p[0], p[1], [(0, 0)] + path) for p in spot.track)
     check(dev < 0.05, f"track on the edges, no corner cut ({100 * dev:.1f} cm at most)")
     check('expired' not in statuses and 'off_path' not in statuses, "no expiry, never off the path")
 
