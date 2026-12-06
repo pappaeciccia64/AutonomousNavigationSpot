@@ -167,7 +167,7 @@ def _along(polyline, x, y):
     motion.path_progress, the rule of the planner and of the command sent. The projection on
     the nearest segment took the way back of a path coming back over the edge being walked (a
     goal behind the robot): a false end of the confirmed stretch, or a goal within
-    CRUISE_HANDOFF_M (tests/test_cruise_along.py). Made for a robot
+    CRUISE_HANDOFF_M (tests/test_cruise_rules.py). Made for a robot
     near the start of the plan (a plan is at most a few tenths of a second old): from the first
     segment, in order, it does not jump ahead to a later segment passing near the robot."""
     ahead, _seg = motion.path_progress(polyline, x, y)

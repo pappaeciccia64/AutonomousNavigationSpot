@@ -46,10 +46,11 @@ from bosdyn.client.recording import NotRecordingError                        # n
 from fake_spot import FakeSpot                                               # noqa: E402
 from spot_explorer import records                                            # noqa: E402
 from spot_explorer.graphnav import map_recording                             # noqa: E402
-from spot_explorer.mission import attempt_common, attempt_cruise, attempt_scan, planning_cycle  # noqa: E402
+from spot_explorer import config as P                                        # noqa: E402
+from spot_explorer.mission import area, attempt_common, attempt_cruise, attempt_scan, planning_cycle, travel  # noqa: E402
 from spot_explorer.mission import run as mission_run                         # noqa: E402
 from spot_explorer.perception import low_obstacles, spot_grid                # noqa: E402
-from spot_explorer.planning import safe_frontier                             # noqa: E402
+from spot_explorer.planning import mission_graph, roadmap, safe_frontier     # noqa: E402
 from spot_explorer.robot import connection, motion                           # noqa: E402
 
 CS, N, W = 0.03, 128, 400          # cell, grid window (cells), world side (cells): 12 x 12 m
@@ -262,7 +263,7 @@ class PlanTracker:
 class RTSpot(FakeSpot):
     """Real-time clock; pose shared with ROBOT (the retreat after a fall moves ROBOT through
     fake_move_no_turn). on_step(x, y) is called at every step while a trajectory runs (an
-    obstacle appearing, a fall)."""
+    obstacle appearing, a fall); track gets (x, y, time, yaw) of every step."""
 
     def __init__(self, on_step=None, track=None):
         super().__init__(ROBOT.x, ROBOT.y, ROBOT.yaw, blocked=lambda x, y: WORLD.od_at(x, y) < 0.10)
@@ -283,7 +284,7 @@ class RTSpot(FakeSpot):
                 ROBOT.track.append((self.x, self.y))
                 ROBOT.min_clear = min(ROBOT.min_clear, WORLD.od_at(self.x, self.y))
                 if self.rt_track is not None:
-                    self.rt_track.append((self.x, self.y, now))
+                    self.rt_track.append((self.x, self.y, now, self.yaw))
                 if self.on_step is not None:
                     self.on_step(self.x, self.y)
             else:
@@ -302,6 +303,60 @@ class RTSpot(FakeSpot):
     def get_robot_state(self):
         self._sync()
         return super().get_robot_state()
+
+
+# ---------------------------------------------------------------------------------------
+# The graph and the goals of the attempts without the mission (test_e2e_loop, test_cruise)
+# ---------------------------------------------------------------------------------------
+def world_graph(density=5.0, seed=1):
+    """The mission graph over the whole world (area frame = world frame), random nodes as in
+    the mission, and its PRM without edges: (env, prm)."""
+    env = area.MissionArea(0.3, W * CS - 0.3, 0.3, W * CS - 0.3)
+    env.set_origin(0.0, 0.0, 0.0)
+    mg = mission_graph.build_mission_graph(env, verbose=False, distribution='poisson',
+                                           density_per_m2=density, seed=seed)
+    prm = roadmap.PRM(min_edge_length=P.PRM_MIN_EDGE_M, max_edge_length=mg.reach_m,
+                      connection_radius=P.PRM_CONNECTION_RADIUS_M)
+    prm.mission_graph = mg
+    mg.into_prm(prm)
+    return env, prm
+
+
+class GoalList:
+    """A goal source (as the serpentine's, env.state.goal_rules) on a list of points, in order:
+    choose gives the first one not done nor refused; done/refuse mark the point nearest to
+    (x, y). An empty list: no next goal (a single attempt). goal_area: a disc of 1 m around
+    the point, as the serpentine points."""
+    NEAR_M = 0.7
+
+    def __init__(self, points):
+        self.points = [tuple(map(float, p)) for p in points]
+        self.done_pts, self.refused_pts = [], []
+
+    def _mark(self, x, y, into):
+        left = [p for p in self.points if p not in self.done_pts and p not in self.refused_pts]
+        if left:
+            p = min(left, key=lambda q: np.hypot(q[0] - x, q[1] - y))
+            if np.hypot(p[0] - x, p[1] - y) <= self.NEAR_M:
+                into.append(p)
+
+    def done(self, x, y):
+        self._mark(x, y, self.done_pts)
+
+    def refuse(self, x, y):
+        self._mark(x, y, self.refused_pts)
+
+    def choose(self, robot_xy, global_map=None, exclude=(), start_node=None):
+        for p in self.points:
+            if p in self.done_pts or p in self.refused_pts:
+                continue
+            if any(np.hypot(p[0] - e[0], p[1] - e[1]) <= self.NEAR_M for e in exclude):
+                continue
+            return travel.Choice(np.hypot(p[0] - robot_xy[0], p[1] - robot_xy[1]), None, p)
+        return None
+
+    def goal_area(self, x, y):
+        return x, y, 1.0
 
 
 # ---------------------------------------------------------------------------------------

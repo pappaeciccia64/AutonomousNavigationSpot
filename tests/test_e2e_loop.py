@@ -33,9 +33,9 @@ sys.path[:0] = [os.path.dirname(HERE), HERE]
 import fake_world as F                                                        # noqa: E402
 from spot_explorer import config as P                                        # noqa: E402
 from spot_explorer import records                                            # noqa: E402
-from spot_explorer.mission import area, attempt_cruise, goal_attempt, planning_cycle  # noqa: E402
+from spot_explorer.mission import attempt_cruise, goal_attempt, planning_cycle   # noqa: E402
 from spot_explorer.perception import low_obstacles                           # noqa: E402
-from spot_explorer.planning import mission_graph, roadmap, safe_frontier     # noqa: E402
+from spot_explorer.planning import safe_frontier                             # noqa: E402
 from spot_explorer.robot import motion                                       # noqa: E402
 
 FAILS = []
@@ -45,27 +45,6 @@ def check(cond, msg):
     print(f"  [{'OK ' if cond else 'FAIL'}] {msg}")
     if not cond:
         FAILS.append(msg)
-
-
-def graph(density, seed):
-    """The mission graph over the world (area frame = world frame) and its PRM, no edges yet."""
-    env = area.MissionArea(0.3, F.W * F.CS - 0.3, 0.3, F.W * F.CS - 0.3)
-    env.set_origin(0.0, 0.0, 0.0)
-    mg = mission_graph.build_mission_graph(env, verbose=False, distribution='poisson',
-                                           density_per_m2=density, seed=seed)
-    prm = roadmap.PRM(min_edge_length=P.PRM_MIN_EDGE_M, max_edge_length=mg.reach_m,
-                      connection_radius=P.PRM_CONNECTION_RADIUS_M)
-    prm.mission_graph = mg
-    mg.into_prm(prm)
-    return env, prm
-
-
-class OneGoal:
-    """The goal source of a single attempt: no next goal (the mission always has one, serpentine
-    or frontier: here the attempt ends at its goal, or fails)."""
-    def done(self, x, y): pass
-    def refuse(self, x, y): pass
-    def choose(self, robot_xy, global_map, exclude=(), start_node=None): return None
 
 
 def person_steps_in(start):
@@ -114,8 +93,8 @@ def run(name, rects, start, goal, person=False, fall=None, second_attempt=False,
         records.MISSION_STATS['time_s'][k] = 0.0
     steps = [f for f in (person_steps_in(start) if person else None,
                          falls_halfway(start, goal) if fall else None) if f is not None]
-    env, prm = graph(density, seed)
-    env.state.goal_rules = OneGoal()
+    env, prm = F.world_graph(density, seed)
+    env.state.goal_rules = F.GoalList([])          # a single attempt: no next goal
     folder = tempfile.mkdtemp(prefix="mission_e2e_")
     gg = NS(global_occupancy_map=None, global_terrain_map=None)
     spot = F.RTSpot((lambda x, y: [f(x, y) for f in steps]) if steps else None)

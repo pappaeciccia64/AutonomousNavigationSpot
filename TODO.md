@@ -51,14 +51,19 @@ Order (decided with the user 05-12):
 ## Tests and tools: the review of 06-12 (one by one with the user)
 
 - Fast tests reviewed, kept: test_coverage, test_frontier (split: test_travel.py), test_serpentine,
-  test_cruise_along, test_path_command, test_errors, test_log, test_sim_core.
+  test_cruise_along (now test_cruise_rules), test_path_command, test_errors, test_log, test_sim_core.
 - **test_e2e_loop.py and test_mission.py: done 06-12.** The fakes of both in
   `tests/fake_world.py` (fake robot, world, local grid, GraphNav, `run_mission`), without the
   leftovers (frontier-only mode, navigate_to, cells). test_e2e_loop: S1, S3, S6, S7, S11, S19 on
   GoalAttempt towards a goal point (~1.5 min); S18 in test_errors. test_mission: worlds A, B, C
   (forced failures, fall after GraphNav, return stuck), D (battery), E (start closed), G (return
   corrected on the tag), F (emergencies), on goals and area seen (~15 min). test_any_goal and
-  test_cruise only point at fake_world for now: their content is the next review.
+  test_cruise: done too (below).
+- **test_cruise.py: done 06-12.** Its four rules without the robot (the change of goal while
+  walking, forward or backward, the edge closed by the frontier, the bundle saver) with
+  test_cruise_along in the fast `test_cruise_rules.py`; 6 scenarios on goal points in one cruise
+  (fake_world.GoalList as the goal source), ~3 min. Out: the box appearing (test_e2e_loop S3), the
+  cruise through three cells (test_mission), the fall (test_e2e_loop S6/S7).
 - `tools/behaviour_snapshot.py`, part `missions`: still imports test_mission's old names (the
   perception part, the one used, does not): see it with the tools.
 
@@ -180,7 +185,7 @@ What was discussed and decided with Andrea up to 30-11, for whoever goes on from
 - One branch, `continuous-motion`: `git pull` before working, push when a step is verified. No
   `Co-Authored-By` lines in commits.
 - Tests: only the fast ones after a change (`test_errors`, `test_log`,
-  `test_path_command`, `test_coverage`, `test_frontier`, `test_serpentine`, `test_travel`, `test_cruise_along`, `test_sim_core`, plus
+  `test_path_command`, `test_coverage`, `test_frontier`, `test_serpentine`, `test_travel`, `test_cruise_rules`, `test_sim_core`, plus
   `tools/behaviour_snapshot.py check ... --parts perception replay`). The long fake-robot tests
   (`test_mission`, `test_e2e_loop`, `test_cruise`, `test_any_goal`, cruise reference, snapshot
   missions) only when Andrea asks. Validation = real missions in the simulator: here

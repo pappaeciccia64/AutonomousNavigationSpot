@@ -31,6 +31,11 @@ Until 29-10-2026 the code was a flat set of Italian-named modules (`easy_walk.py
   `None.done()` when a goal was done while walking without a goal source: the mission always
   has one, so the test gives it one with no next goal. World B ends at 86% of the area: the part
   beyond the long wall is reached only through 0.6 m, too narrow for the 0.30 m margin.
+- **test_cruise on goal points** (~3 min): open field, a gap in a wall, a goal inside a box left
+  while walking, an obstacle right beyond the goal, three goals in one cruise, goals done because
+  their surroundings are seen. "Still" now means neither walking nor turning: between the goals
+  the robot turns on the spot inside the command (3.2-3.4 s for 135-180 deg), never waits. Its
+  rules without the robot, with test_cruise_along, in the fast `test_cruise_rules.py`.
 
 ## 2026-12-05 (cleanup of mission/, blocks E, F19 and F20)
 
