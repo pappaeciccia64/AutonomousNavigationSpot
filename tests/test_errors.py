@@ -87,7 +87,7 @@ def main():
 
     print("== planning thread: a robot error is retried, a bug goes up to the main thread ==")
     from spot_explorer.planning import safe_frontier
-    tr = safe_frontier.ArcVerificationTracker(None)      # the real thread, started as the mission does
+    tr = safe_frontier.ArcVerificationTracker()      # the real thread, started as the mission does
     calls = {'n': 0}
 
     def robot_fails():

@@ -448,8 +448,7 @@ class ArcVerificationTracker:
     mission/run.py (user, 25-11: bugs in the decisions are not hidden).
     """
 
-    def __init__(self, robot):
-        self.robot = robot
+    def __init__(self):
         self._lock = threading.Lock()
         self._running = False
         self._thread = None

@@ -415,7 +415,7 @@ def run(walls=None, name='MISSION', fiducial=None, stuck_wp0_m=None, wp0_offset_
 
         def stop(self):
             self._running = False
-    tracker_factory = lambda r: _CruiseTracker()
+    tracker_factory = _CruiseTracker
     connection.setLogInfo = lambda o: (robot, NS(), robot.state, None)
     connection.SimpleEstop = lambda r, n: NS(stop=lambda: None, allow=lambda: None, release=lambda: None)
     bosdyn.client.lease.LeaseKeepAlive = lambda *a, **k: contextlib.nullcontext()

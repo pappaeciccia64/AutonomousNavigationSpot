@@ -255,7 +255,7 @@ def easy_walk(options):
             prm = mission_prm.build_mission_prm(env)
             MISSION_CTX['prm'] = prm  # for the end-of-mission summary (even if interrupted)
 
-            verification_tracker = safe_frontier.ArcVerificationTracker(robot)
+            verification_tracker = safe_frontier.ArcVerificationTracker()
             MISSION_CTX['tracker'] = verification_tracker
             verification_tracker.start()
 
