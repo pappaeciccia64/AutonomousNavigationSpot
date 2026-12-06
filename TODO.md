@@ -48,6 +48,20 @@ Order (decided with the user 05-12):
    one segment sampling for the gait roughness (`occupancy_samples`); the retreat after a fall
    (check each leg with the safe frontier); later, the cruise as an object of its own.
 
+## Tests and tools: the review of 06-12 (one by one with the user)
+
+- Fast tests reviewed, kept: test_coverage, test_frontier (split: test_travel.py), test_serpentine,
+  test_cruise_along, test_path_command, test_errors, test_log, test_sim_core.
+- **test_e2e_loop.py** (decided 06-12, to do after the review of the other long tests, since
+  test_mission / test_cruise / test_any_goal use the same fakes): the fakes (World, RTSpot,
+  FakeLocalGrid, PlanTracker, falls...) into `tests/fake_world.py`; the scenarios rewritten for
+  today's attempt (GoalAttempt towards a goal point, random nodes), only what neither simulator
+  does: S1 open field (base check), S3 a person steps in, S6 fall and get up + second attempt,
+  S7 fall without getting up, S11 0.80 m corridor with the goal behind (08-10 16:35), S19 a bug
+  in the planning thread. S18 (Spot not answering the scan request) into test_errors. Out: S2,
+  S4, S5, S8, S10, S13, S14, S15, S16 (the kinematic simulator, also at home, and test_any_goal
+  cover them; S14 was a cell rule). It stays a long test, run on request (~2-3 min).
+
 ## Hand-off 03-12 (office PC, afternoon): where the cleanup stands
 
 Decided 03-12 with the user: **clean the code first, then new work.** Done today (CHANGELOG
