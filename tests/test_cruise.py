@@ -24,8 +24,6 @@ import shutil
 import sys
 import tempfile
 import time
-import traceback
-from types import SimpleNamespace as NS
 
 import numpy as np
 
@@ -34,9 +32,8 @@ sys.path[:0] = [os.path.dirname(HERE), HERE]
 
 import fake_world as F                                                        # noqa: E402
 from spot_explorer import records                                            # noqa: E402
-from spot_explorer.mission import attempt_common, attempt_cruise, goal_attempt, planning_cycle  # noqa: E402
-from spot_explorer.perception import geometry, low_obstacles                 # noqa: E402
-from spot_explorer.planning import safe_frontier                             # noqa: E402
+from spot_explorer.mission import attempt_common, attempt_cruise             # noqa: E402
+from spot_explorer.perception import geometry                                # noqa: E402
 
 FAILS = []
 TRACK = []          # (x, y, t, yaw) of the fake Spot while it walks
@@ -52,39 +49,15 @@ def check(cond, msg):
 
 
 def run(name, rects, goals):
-    """Attempts towards the goals in order, as the mission makes them: the goal source gives the
-    next one, also while walking (the cruise goes on through the goals)."""
+    """The goals in order in the world of rects (fake_world.goal_scenario), and what the
+    checks read: log, attempts, goal source, closest approach, stats, the track."""
     print(f"\n== {name} ==")
-    F.WORLD, F.ROBOT = F.World(rects), F.Robot(*START)
-    TRACK.clear()
-    safe_frontier.OBSTACLE_HISTORY.reset()
-    low_obstacles.HISTORY.reset()
-    for k in list(records.MISSION_STATS):
-        if k.startswith('cruise'):
-            del records.MISSION_STATS[k]
-    env, prm = F.world_graph()
-    rules = env.state.goal_rules = F.GoalList(goals)
-    spot, tracker = F.RTSpot(track=TRACK), F.PlanTracker()
-    gg = NS(global_occupancy_map=None, global_terrain_map=None)
+    rules = F.GoalList(goals)
     folder = tempfile.mkdtemp(prefix="cruise_", dir=RUN_DIR)
-    out, oks, err, t0 = io.StringIO(), [], None, time.time()
+    out, t0 = io.StringIO(), time.time()
+    TRACK.clear()
     with contextlib.redirect_stdout(out):
-        try:
-            for k in range(2 * len(goals)):
-                choice = rules.choose((F.ROBOT.x, F.ROBOT.y))
-                if choice is None:
-                    break
-                a = goal_attempt.GoalAttempt(F.FakeLocalGrid(), gg, spot, spot, env, choice.node_xy, prm,
-                                             mission_folder=folder, iteration=k, verification_tracker=tracker)
-                ok = bool(a.run())
-                oks.append(ok)
-                (rules.done if ok else rules.refuse)(a.target_x, a.target_y)
-            attempt_cruise.stop_if_moving(env, "end of the scenario")
-        except Exception:
-            err = traceback.format_exc()
-    tracker.stop()
-    planning_cycle.BUNDLE_SAVER.drain()
-    records.VIS_EXECUTOR.submit(lambda: None).result()
+        oks, err = F.goal_scenario(rects, START, rules, folder, TRACK)
     log = out.getvalue()
     tr = np.array(TRACK) if TRACK else np.zeros((0, 4))
     dt = np.maximum(np.diff(tr[:, 2]), 1e-3) if len(tr) > 1 else np.zeros(0)

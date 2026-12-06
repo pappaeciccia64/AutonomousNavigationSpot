@@ -63,8 +63,12 @@ Order (decided with the user 05-12):
   test_cruise_along in the fast `test_cruise_rules.py`; 6 scenarios on goal points in one cruise
   (fake_world.GoalList as the goal source), ~3 min. Out: the box appearing (test_e2e_loop S3), the
   cruise through three cells (test_mission), the fall (test_e2e_loop S6/S7).
-- Still to review: test_any_goal (only its imports point at fake_world), test_replay and
-  replay_reference.json (still on the cells), then the tools.
+- **test_any_goal.py: done 06-12.** On goal points: random nodes of the graph given in order by
+  fake_world.GoalList, the attempts and the cruise of fake_world.goal_scenario (shared with
+  test_cruise), the truth of the fake world ("at least 0.30 m", as the robot's rule); the random
+  worlds (fake_world.random_world) in metres, out of behaviour_snapshot; ~8 min. A hang is now a
+  stretch of more than 180 s without a goal done or refused (the cruise goes through the goals).
+- Still to review: test_replay and replay_reference.json (still on the cells), then the tools.
 - `tools/behaviour_snapshot.py`, part `missions`: still imports test_mission's old names (the
   perception part, the one used, does not): see it with the tools.
 

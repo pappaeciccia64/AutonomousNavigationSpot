@@ -24,6 +24,7 @@ import sys
 import tempfile
 import threading
 import time
+import traceback
 from types import SimpleNamespace as NS
 
 import numpy as np
@@ -47,7 +48,7 @@ from fake_spot import FakeSpot                                               # n
 from spot_explorer import records                                            # noqa: E402
 from spot_explorer.graphnav import map_recording                             # noqa: E402
 from spot_explorer import config as P                                        # noqa: E402
-from spot_explorer.mission import area, attempt_common, attempt_cruise, attempt_scan, planning_cycle, travel  # noqa: E402
+from spot_explorer.mission import area, attempt_common, attempt_cruise, attempt_scan, goal_attempt, planning_cycle, travel  # noqa: E402
 from spot_explorer.mission import run as mission_run                         # noqa: E402
 from spot_explorer.perception import low_obstacles, spot_grid                # noqa: E402
 from spot_explorer.planning import mission_graph, roadmap, safe_frontier     # noqa: E402
@@ -306,7 +307,8 @@ class RTSpot(FakeSpot):
 
 
 # ---------------------------------------------------------------------------------------
-# The graph and the goals of the attempts without the mission (test_e2e_loop, test_cruise)
+# The graph and the goals of the attempts without the mission (test_e2e_loop, test_cruise,
+# test_any_goal)
 # ---------------------------------------------------------------------------------------
 def world_graph(density=5.0, seed=1):
     """The mission graph over the whole world (area frame = world frame), random nodes as in
@@ -357,6 +359,56 @@ class GoalList:
 
     def goal_area(self, x, y):
         return x, y, 1.0
+
+
+def goal_scenario(rects, start, rules, folder, track, graph=None):
+    """The attempts towards the goals of rules (GoalList) in the world of rects, the robot at
+    start (x, y, yaw), as the mission makes them: the goal source gives the next one, also while
+    walking (the cruise goes on through the goals). The real planning thread, the fake Spot in
+    real time (its steps (x, y, time, yaw) into track). graph: (env, prm) of world_graph, made
+    here if None. Returns (results of the attempts, the traceback of an exception or None)."""
+    global WORLD, ROBOT
+    WORLD, ROBOT = World(rects), Robot(*start)
+    safe_frontier.OBSTACLE_HISTORY.reset()
+    low_obstacles.HISTORY.reset()
+    for k in list(records.MISSION_STATS):
+        if k.startswith('cruise'):
+            del records.MISSION_STATS[k]
+    env, prm = graph or world_graph()
+    env.state.goal_rules = rules
+    spot, tracker = RTSpot(track=track), PlanTracker()
+    gg = NS(global_occupancy_map=None, global_terrain_map=None)
+    oks, err = [], None
+    try:
+        for k in range(2 * len(rules.points)):
+            choice = rules.choose((ROBOT.x, ROBOT.y))
+            if choice is None:
+                break
+            a = goal_attempt.GoalAttempt(FakeLocalGrid(), gg, spot, spot, env, choice.node_xy, prm,
+                                         mission_folder=folder, iteration=k, verification_tracker=tracker)
+            ok = bool(a.run())
+            oks.append(ok)
+            (rules.done if ok else rules.refuse)(a.target_x, a.target_y)
+        attempt_cruise.stop_if_moving(env, "end of the scenario")
+    except Exception:
+        err = traceback.format_exc()
+    tracker.stop()
+    planning_cycle.BUNDLE_SAVER.drain()
+    records.VIS_EXECUTOR.submit(lambda: None).result()
+    return oks, err
+
+
+def random_world(seed, width, height):
+    """Random boxes in a width x height (m) area, the start corner (2.2 m) kept free."""
+    rng = np.random.default_rng(seed)
+    boxes = []
+    while len(boxes) < rng.integers(6, 10):
+        sx, sy = rng.uniform(0.4, 1.2, 2)
+        x0, y0 = rng.uniform(0, width - sx), rng.uniform(0, height - sy)
+        if x0 < 2.2 and y0 < 2.2:
+            continue
+        boxes.append((float(x0), float(x0 + sx), float(y0), float(y0 + sy)))
+    return boxes
 
 
 # ---------------------------------------------------------------------------------------

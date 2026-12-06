@@ -160,27 +160,12 @@ def normalise(log):
     return lines
 
 
-def random_world(seed, rows, cols, cell):
-    """Random boxes, the start corner kept free (the worlds of compare_route_line, now in
-    varianti/tools: the same seeds give the same worlds)."""
-    import numpy as np
-    rng = np.random.default_rng(seed)
-    w, h = cols * cell, rows * cell
-    boxes = []
-    while len(boxes) < rng.integers(6, 10):
-        sx, sy = rng.uniform(0.4, 1.2, 2)
-        x0, y0 = rng.uniform(0, w - sx), rng.uniform(0, h - sy)
-        if x0 < 2.2 and y0 < 2.2:
-            continue
-        boxes.append((float(x0), float(x0 + sx), float(y0), float(y0 + sy)))
-    return boxes
-
-
 def work_missions(world, data):
     import test_mission as M
+    from fake_world import random_world
     if world.startswith('rand'):
         M.ROWS, M.COLS, M.CELL, M.START = 4, 5, 2.0, (1.0, 1.0, 0.0)
-        walls = random_world(int(world[4:]), 4, 5, 2.0)
+        walls = random_world(int(world[4:]), 10.0, 8.0)
     else:
         walls = M.WORLDS[world]
     r = M.run(walls=walls, name='snapshot')
@@ -207,10 +192,11 @@ def work_cruise(item, data):
     import numpy as np
     import test_e2e_loop as T
     import test_mission as M
+    from fake_world import random_world
     world = item.split('#')[0]
     if world.startswith('rand'):
         M.ROWS, M.COLS, M.CELL, M.START = 4, 5, 2.0, (1.0, 1.0, 0.0)
-        walls = random_world(int(world[4:]), 4, 5, 2.0)
+        walls = random_world(int(world[4:]), 10.0, 8.0)
     else:
         walls = M.WORLDS[world]
     variants = [v for v in os.environ.get('SNAPSHOT_VARIANTS', '').split(',') if v]

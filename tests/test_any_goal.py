@@ -1,53 +1,58 @@
 #!/usr/bin/env python3
 """
 Any node of the graph as the goal: the navigation gets there, or says it cannot, and never
-hangs. Independent of how the goals are chosen (cells, serpentine, frontier).
+hangs. Independent of how the goals are chosen (serpentine, frontier).
 
     python3 tests/test_any_goal.py [--goals 6] [--worlds A B rand1 rand2 rand3] [--seed 1]
+    (long: a few minutes, on request)
 
-For each world a fake mission in cruise (fake_world.run_mission), where the exploration is
-replaced by a sequence of goals drawn at random among ALL the nodes of the mission graph:
-seen or never seen, in the open, next to boxes, inside boxes, behind walls. Each goal is one
-attempt of the real code (goal_attempt -> cruise), with the goal forced on the node, and no
-next cell chained (env.state.goal_rules = None): the robot goes to that node and stops.
+For each world, goals drawn at random among ALL the nodes of the graph in the world's area: in
+the open, next to boxes, inside boxes, behind walls. They are given in order by a goal source
+(fake_world.GoalList), as in test_cruise: the real attempts and cruise, the fake Spot in real
+time (fake_world.goal_scenario). A goal reached is marked done by the attempt, one it cannot
+reach refused.
 
-The truth comes from the fake world: a node is reachable if a disk of radius
-TRUTH_RADIUS_M (the 0.30 m clearance rule) can slide from the start to it through free
-space. For every goal:
-  - reachable and arrived (within GOAL_REACHED_TOLERANCE_M)        -> OK
-  - unreachable and not arrived, with a reason                     -> OK (it noticed)
-  - unreachable and arrived                                         -> FAIL (it went where it
-    could not go: through an obstacle or closer than the rule)
-  - reachable and not arrived                                       -> listed (a miss: e.g. a
-    goal beside a box where the body cannot turn, accepted by the user, 25-11)
-  - an attempt longer than GOAL_TIME_LIMIT_S                        -> FAIL (a hang)
-and over the whole mission: the closest approach of the robot centre to an obstacle must
-stay at or above CLEARANCE_MIN_M.
+The truth comes from the fake world: a node is reachable if a disk of radius TRUTH_RADIUS_M
+(the 0.30 m clearance rule) can slide from the start to it through free space. For every goal:
+  - reachable and done                                   -> OK
+  - unreachable and not reached (refused, or left)       -> OK (it noticed)
+  - unreachable and reached (done, or the robot centre within GOAL_REACHED_TOLERANCE_M of it)
+                                                         -> FAIL (it went where it could not
+                                                            go: through an obstacle or closer
+                                                            than the rule)
+  - reachable and not done                               -> listed (a miss: e.g. a goal beside a
+                                                            box where the body cannot turn,
+                                                            accepted by the user, 25-11)
+and over the whole world: no stretch longer than GOAL_TIME_LIMIT_S without a goal done or
+refused (a hang), and the closest approach of the robot centre to an obstacle at or above
+CLEARANCE_MIN_M.
 """
 import argparse
 import contextlib
 import io
 import os
+import shutil
 import sys
+import tempfile
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [os.path.dirname(HERE), HERE, os.path.join(os.path.dirname(HERE), 'tools')]
+sys.path[:0] = [os.path.dirname(HERE), HERE]
 
 import numpy as np                                                   # noqa: E402
 from scipy.ndimage import distance_transform_edt, label             # noqa: E402
 
 import fake_world as F                                               # noqa: E402
-from behaviour_snapshot import random_world                          # noqa: E402
 from spot_explorer import config as P                                # noqa: E402
-from spot_explorer.mission import exploration, frontier, mission_prm, run  # noqa: E402
-from spot_explorer.planning import goal                              # noqa: E402
-from spot_explorer.robot import connection                           # noqa: E402
 
 TRUTH_RADIUS_M = 0.30
 CLEARANCE_MIN_M = 0.25        # half the body width: never closer (the 0.30 rule is a margin above it)
 GOAL_TIME_LIMIT_S = 180.0
-MIN_GOAL_DIST_M = 0.75        # goals nearer than this to the robot are skipped (nothing to plan)
+GOAL_SPACING_M = 1.5          # the goals this far from each other and from the start (the goal
+                              # source marks the goal nearest to the robot within GoalList.NEAR_M)
+START = F.START
+RANDOM_AREA = (10.0, 8.0)     # width, height (m) of the random worlds
+RUN_DIR = tempfile.mkdtemp(prefix="test_any_goal_")
 FAILS = []
 
 
@@ -57,113 +62,78 @@ def check(cond, msg):
         FAILS.append(msg)
 
 
+class TimedGoals(F.GoalList):
+    """GoalList that also keeps when each goal was done or refused."""
+
+    def __init__(self, points):
+        super().__init__(points)
+        self.when = []
+
+    def _mark(self, x, y, into):
+        n = len(into)
+        super()._mark(x, y, into)
+        if len(into) > n:
+            self.when.append(time.time())
+
+
 def truth_reachable(world, start_xy):
-    """Boolean (W, W) map: cells a disk of TRUTH_RADIUS_M reaches from the start."""
-    free = distance_transform_edt(~world.occ) * F.CS > TRUTH_RADIUS_M
+    """Boolean (W, W) map: cells a disk of TRUTH_RADIUS_M reaches from the start. At least the
+    radius, as the robot's rule: a goal exactly 0.30 m from a box is reachable (rand1)."""
+    free = distance_transform_edt(~world.occ) * F.CS >= TRUTH_RADIUS_M - 1e-6
     lab, _n = label(free, structure=np.ones((3, 3)))
     r, c = int(start_xy[1] / F.CS), int(start_xy[0] / F.CS)
     k = lab[r, c]
     return (lab == k) if k else np.zeros_like(free)
 
 
-class AnyGoalMission(exploration.Mission):
-    """The exploration replaced by N goals drawn among all the graph nodes."""
-    N_GOALS = 6
-    SEED = 1
-    results = []
-
-    def explore(self):
-        env, prm = self.env, self.prm
-        env.state.goal_rules = None                     # no next cell chained: one goal, one attempt
-        everywhere = mission_prm.planning_cells
-        mission_prm.planning_cells = lambda *a, **k: None     # paths may cross any cell
-        try:
-            self._first_scan()
-            rng = np.random.default_rng(self.SEED)
-            reach = truth_reachable(F.WORLD, F.START_XY)
-            inside = [i for i, (x, y) in prm.nodes.items()
-                      if 0 <= env.get_cell_from_world(x, y)[0] < env.rows and 0 <= env.get_cell_from_world(x, y)[1] < env.cols]
-            for k in range(self.N_GOALS):
-                x, y, _, _ = connection.getPosition(self.robot_state_client)
-                cand = [i for i in inside if np.hypot(prm.nodes[i][0] - x, prm.nodes[i][1] - y) >= MIN_GOAL_DIST_M]
-                node = int(rng.choice(cand))
-                gx, gy = (float(v) for v in prm.nodes[node])
-                row, col = (int(v) for v in env.get_cell_from_world(gx, gy))
-                r, c = int(gy / F.CS), int(gx / F.CS)
-                truth = bool(0 <= r < F.W and 0 <= c < F.W and reach[r, c])
-                seen = bool(self.global_grid.global_occupancy_map is not None
-                            and self.global_grid.global_occupancy_map.is_known(gx, gy))
-                env._forced_goal = (row, col, gx, gy)
-                # As the frontier variant before every goal: the marks a failed attempt leaves on
-                # the cell (left for later, chained choice) would end the next one at once.
-                env.state.chain_choice = None
-                env._attempt_left_unreachable = False
-                env.state.attempt_fail_why = None
-                print(f"[ANY-GOAL] Goal {k + 1}/{self.N_GOALS}: node {node} at ({gx:.2f}, {gy:.2f}) in cell "
-                      f"({row},{col}); {'seen' if seen else 'never seen'}; truth: {'reachable' if truth else 'UNREACHABLE'}.")
-                t0 = time.time()
-                self._attempt(row, col)
-                dt = time.time() - t0
-                x, y, _, _ = connection.getPosition(self.robot_state_client)
-                arrived = float(np.hypot(x - gx, y - gy)) <= P.GOAL_REACHED_TOLERANCE_M
-                why = env.state.attempt_fail_why
-                self.results.append(dict(node=node, xy=(gx, gy), seen=seen, truth=truth, arrived=arrived,
-                                         why=why, seconds=dt, end_dist=float(np.hypot(x - gx, y - gy))))
-                print(f"[ANY-GOAL] -> {'arrived' if arrived else 'not arrived'} in {dt:.0f} s"
-                      + ("" if arrived else f" ({why or 'no reason given'})") + ".")
-                env._forced_goal = None
-        finally:
-            mission_prm.planning_cells = everywhere
-            env._forced_goal = None
-
-    def _first_scan(self):
-        """The first scan and the first graph: an attempt on the robot's own cell, goal on the robot."""
-        x, y, _, _ = connection.getPosition(self.robot_state_client)
-        row, col = (int(v) for v in self.env.get_cell_from_world(x, y))
-        self.env._forced_goal = (row, col, float(x), float(y))
-        self._attempt(row, col)
-        self.env._forced_goal = None
+def world(name):
+    """The boxes and the area (width, height) of the world name: A, B or rand<seed>."""
+    if name.startswith('rand'):
+        return F.random_world(int(name[4:]), *RANDOM_AREA), RANDOM_AREA
+    return F.WORLDS[name], (F.LENGTH, F.WIDTH)
 
 
-def forced_goal_choice():
-    """goal.find_best_point_in_cell with the goal forced on env._forced_goal (as the frontier
-    variant): the forced point once; if already tried in the attempt, no goal (the attempt ends)."""
-    best = goal.find_best_point_in_cell
-
-    def choose(robot_x, robot_y, env, cell_row, cell_col, *a, exclude=None, **k):
-        forced = getattr(env, '_forced_goal', None)
-        if forced is not None and (int(forced[0]), int(forced[1])) == (int(cell_row), int(cell_col)):
-            fp = (float(forced[2]), float(forced[3]))
-            if any(np.hypot(fp[0] - ex, fp[1] - ey) < P.RECOVERY_SAME_GOAL_M for ex, ey in (exclude or [])):
-                return None, None, [], [fp]
-            return fp[0], fp[1], [fp], []
-        return best(robot_x, robot_y, env, cell_row, cell_col, *a, exclude=exclude, **k)
-    return choose, best
+def draw_goals(prm, size, n, seed):
+    """n graph nodes inside the area, at random, GOAL_SPACING_M from each other and from the start."""
+    rng = np.random.default_rng(seed)
+    nodes = [tuple(map(float, xy)) for xy in prm.nodes.values()
+             if 0.3 <= xy[0] <= size[0] - 0.3 and 0.3 <= xy[1] <= size[1] - 0.3]
+    goals = []
+    for k in rng.permutation(len(nodes)):
+        p = nodes[k]
+        if all(np.hypot(p[0] - q[0], p[1] - q[1]) >= GOAL_SPACING_M for q in goals + [START[:2]]):
+            goals.append(p)
+            if len(goals) == n:
+                break
+    return goals
 
 
 def one_world(name, n_goals, seed):
-    if name.startswith('rand'):
-        F.ROWS, F.COLS, F.CELL, F.START = 4, 5, 2.0, (1.0, 1.0, 0.0)
-        walls = random_world(int(name[4:]), 4, 5, 2.0)
-    else:
-        F.ROWS, F.COLS, F.CELL, F.START = 3, 3, 3.0, (1.5, 1.5, 0.0)
-        walls = F.WORLDS[name]
-    F.START_XY = F.START[:2]
-    AnyGoalMission.N_GOALS, AnyGoalMission.SEED, AnyGoalMission.results = n_goals, seed, []
-    choose, best = forced_goal_choice()
-    # run.py takes the mission class from run.GOAL_MODES (--goals): replaced there.
-    real_mission = run.GOAL_MODES['cells']
-    run.GOAL_MODES['cells'], goal.find_best_point_in_cell = AnyGoalMission, choose
-    try:
-        with contextlib.redirect_stdout(io.StringIO()):
-            r = F.run_mission(walls=walls, name=f'any_goal_{name}')
-    finally:
-        run.GOAL_MODES['cells'], goal.find_best_point_in_cell = real_mission, best
-    # Closest approach measured on the track, on the world's own distance map (the robot's
-    # min_clear is updated only by some of the fake movers).
-    track = np.array(F.ROBOT.track, dtype=float).reshape(-1, 2)
-    clear = min((float(F.WORLD.od_at(x, y)) for x, y in track), default=float('inf'))
-    return r, list(AnyGoalMission.results), clear
+    rects, size = world(name)
+    env, prm = F.world_graph()
+    goals = draw_goals(prm, size, n_goals, seed)
+    rules, track = TimedGoals(goals), []
+    folder = tempfile.mkdtemp(prefix=f"{name}_", dir=RUN_DIR)
+    t0 = time.time()
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        oks, err = F.goal_scenario(rects, START, rules, folder, track, graph=(env, prm))
+    t1 = time.time()
+    reach = truth_reachable(F.WORLD, START[:2])
+    tr = np.array(track, dtype=float).reshape(-1, 4)[:, :2]
+    res = []
+    for gx, gy in goals:
+        r, c = int(gy / F.CS), int(gx / F.CS)
+        closest = float(np.min(np.hypot(tr[:, 0] - gx, tr[:, 1] - gy))) if len(tr) else float('inf')
+        res.append(dict(xy=(gx, gy), truth=bool(0 <= r < F.W and 0 <= c < F.W and reach[r, c]),
+                        done=(gx, gy) in rules.done_pts, refused=(gx, gy) in rules.refused_pts,
+                        closest=closest))
+    clear = min((float(F.WORLD.od_at(x, y)) for x, y in tr), default=float('inf'))
+    marks = [t0] + rules.when + [t1]
+    longest = max(b - a for a, b in zip(marks, marks[1:]))
+    print(f"  {t1 - t0:.0f} s, attempts {oks}, done {len(rules.done_pts)}, refused {len(rules.refused_pts)} "
+          f"of {len(goals)}")
+    return dict(log=out.getvalue(), err=err, goals=res, clear=clear, longest=longest)
 
 
 def main():
@@ -173,32 +143,40 @@ def main():
     ap.add_argument('--seed', type=int, default=1)
     a = ap.parse_args()
     totals = dict(ok_arrived=0, ok_noticed=0, misses=0, wrong=0)
+    t_all = time.time()
     for w in a.worlds:
-        print(f"== world {w}: {a.goals} random goals ==")
-        r, res, clear = one_world(w, a.goals, a.seed)
-        check('Traceback' not in r['log'], f"no traceback in the mission")
-        check(len(res) == a.goals, f"{len(res)} of {a.goals} goals tried (the goal mission was run)")
-        for g in res:
-            tag = f"node {g['node']} ({g['xy'][0]:.1f}, {g['xy'][1]:.1f}), {'seen' if g['seen'] else 'never seen'}"
-            if g['seconds'] > GOAL_TIME_LIMIT_S:
-                check(False, f"{tag}: attempt of {g['seconds']:.0f} s, a hang")
-            if g['truth'] and g['arrived']:
+        print(f"\n== world {w}: {a.goals} random goals ==")
+        r = one_world(w, a.goals, a.seed)
+        check(r['err'] is None, "no exception" + ("" if r['err'] is None else ":\n" + r['err']))
+        check('Traceback' not in r['log'], "no traceback in the log")
+        check(len(r['goals']) == a.goals, f"{len(r['goals'])} of {a.goals} goals drawn")
+        for g in r['goals']:
+            tag = f"({g['xy'][0]:.1f}, {g['xy'][1]:.1f})"
+            reached = g['done'] or g['closest'] <= P.GOAL_REACHED_TOLERANCE_M
+            if g['truth'] and g['done']:
                 totals['ok_arrived'] += 1
-            elif not g['truth'] and not g['arrived']:
+                print(f"  [OK ] {tag}: reachable, done")
+            elif not g['truth'] and not reached:
                 totals['ok_noticed'] += 1
-                print(f"  [OK ] {tag}: unreachable, noticed ({g['why'] or 'attempt failed'}, {g['seconds']:.0f} s)")
-            elif not g['truth'] and g['arrived']:
+                print(f"  [OK ] {tag}: unreachable, {'refused' if g['refused'] else 'left'} "
+                      f"(closest {g['closest']:.2f} m)")
+            elif not g['truth']:
                 totals['wrong'] += 1
-                check(False, f"{tag}: unreachable for the body but reached ({g['end_dist']:.2f} m from it)")
+                check(False, f"{tag}: unreachable for the body but reached (closest {g['closest']:.2f} m"
+                             f"{', done' if g['done'] else ''})")
             else:
                 totals['misses'] += 1
-                print(f"  [MISS] {tag}: reachable, not reached ({g['why'] or 'attempt failed'}, "
-                      f"{g['end_dist']:.2f} m from it, {g['seconds']:.0f} s)")
-        check(clear >= CLEARANCE_MIN_M, f"closest approach to an obstacle {clear:.3f} m (at least {CLEARANCE_MIN_M})")
+                print(f"  [MISS] {tag}: reachable, not done ({'refused' if g['refused'] else 'left'}, "
+                      f"closest {g['closest']:.2f} m)")
+        check(r['longest'] <= GOAL_TIME_LIMIT_S, f"longest stretch without a goal settled {r['longest']:.0f} s "
+                                                 f"(at most {GOAL_TIME_LIMIT_S:.0f})")
+        check(r['clear'] >= CLEARANCE_MIN_M, f"closest approach to an obstacle {r['clear']:.3f} m "
+                                             f"(at least {CLEARANCE_MIN_M})")
+    shutil.rmtree(RUN_DIR, ignore_errors=True)
     n = sum(totals.values())
-    print(f"\n{n} goals: {totals['ok_arrived']} reachable and reached, {totals['ok_noticed']} unreachable and "
+    print(f"\n{n} goals: {totals['ok_arrived']} reachable and done, {totals['ok_noticed']} unreachable and "
           f"noticed, {totals['misses']} reachable but missed, {totals['wrong']} unreachable but reached.")
-    print(f"\n{'ALL OK' if not FAILS else f'{len(FAILS)} FAILED: ' + '; '.join(FAILS)}")
+    print(f"\n{'ALL OK' if not FAILS else f'{len(FAILS)} FAILED: ' + '; '.join(FAILS)} ({time.time() - t_all:.0f} s)")
     return 1 if FAILS else 0
 
 
