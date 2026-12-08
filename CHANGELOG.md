@@ -35,6 +35,16 @@ Until 29-10-2026 the code was a flat set of Italian-named modules (`easy_walk.py
   the cruise (blocks in cruise, goals refused, goals left for the attempt, edges dropped while
   walking). Check: the report of all 125 missions in `MissionLogs/` and `--all` before and after:
   the cell missions differ only in the counters line.
+- **`tools/mission_report.py`, check 3 (slope with the body and gaits) for the cruise.** It read
+  the tilt of the stop-and-go legs (`segments.csv`): with the cruise only it always said NOT
+  TRIGGERED, also on a ramp. Without legs it now reads the cruise samples of `trajectory.csv`
+  (`pitch_deg`) with the gait level in force from the `[GAIT] Terrain level` lines of the log:
+  nose above 18 degrees and not HARD -> CHECK, with where; otherwise the maximum pitch and the
+  time per gait (forest_hills 30-11: 11.7 degrees, PLAIN 77 s, MODERATE 18 s). For the ramps in
+  Isaac. The log has the time of day, the CSV seconds since 1970: aligned by the whole quarter
+  hours between the two starts (the CORE's clock may be in another time zone). Check: the legs
+  missions unchanged, the 19 missions without legs with the new line, no sample without a
+  level; a steep sample put in by hand in PLAIN and MODERATE comes out CHECK.
 
 ## 2026-12-07 (a block leaves the goal for the attempt, it does not refuse it)
 
