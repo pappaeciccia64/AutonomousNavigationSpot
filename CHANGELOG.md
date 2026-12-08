@@ -44,6 +44,13 @@ Until 29-10-2026 the code was a flat set of Italian-named modules (`easy_walk.py
   imports them from bench_cruise (one copy, not two). Check: bench_cruise at 5 and 9 nodes/m2
   on the three scenarios, all goals done (686 and 1206 nodes, cycle 0.126 / 0.182 s median,
   0.209 / 0.471 s p90); profile_cycle on the open field.
+- **`varianti/cruise_state_cache.py` reconnected** (a timing variant for Isaac): it hooked
+  `CruiseSteps._cruise_state_client()`, taken out of the main code on 05-12 (it only returned
+  `robot_state_client`). Now it wraps `GoalAttempt.__init__`: the attempt's
+  `robot_state_client` becomes the shared reader of `state_cache.py`, for the whole attempt
+  (before: the cruise only; never a state older than 0.12 s), main code untouched. Its summary
+  line at the end of the program. Check: its test; a kinematic mission (boxes, serpentine, 11
+  goals, 100%): 1245 requests, 1244 from the cache, state age p50 22 ms, p90 44 ms.
 - **Three ramp worlds for the HARD gait threshold** (`sim/worlds/ramp_8deg.json`, `ramp_11deg`,
   `ramp_14deg`: one ramp uphill ahead, 15, 20, 25%, no obstacles; new files in Gian's folder, his
   code untouched). The worlds had one ramp each, 12-20% and full of obstacles, none above the
