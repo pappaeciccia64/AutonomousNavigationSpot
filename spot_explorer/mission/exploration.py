@@ -8,7 +8,7 @@ import numpy as np
 from spot_explorer import config as P
 from spot_explorer import missionLog as ML
 from spot_explorer.graphnav import map_shortcuts, navigation
-from spot_explorer.mission import attempt_common, attempt_cruise, goal_attempt, travel
+from spot_explorer.mission import attempt_common, attempt_cruise, goal_attempt, planning_cycle, travel
 from spot_explorer.perception import global_maps
 from spot_explorer.records import HANDOFF, MISSION_STATS, append_csv, stat_add, save_visualization_bundle
 from spot_explorer.robot import connection, motion
@@ -83,7 +83,8 @@ class Mission:
 
     def _go(self, choice):
         """The attempt on choice, in cruise from here or after GraphNav to a waypoint: the one
-        decision of travel.graphnav_waypoint (the same as the next goal prepared in cruise)."""
+        decision of travel.graphnav_waypoint (the same as the next goal prepared in cruise).
+        True/False as the attempt, None if GraphNav did not get there, 'fall'."""
         x, y, _, _ = connection.getPosition(self.robot_state_client)
         wp, how = travel.graphnav_waypoint((x, y), choice, self.recordingInterface.manual_waypoints())
         ML.travel_decision(choice.node_xy[0], choice.node_xy[1], how)
@@ -91,11 +92,6 @@ class Mission:
             return self._attempt(choice)
         stat_add('graphnav_trips')
         attempt_cruise.stop_if_moving(self.env, "far goal: GraphNav")
-        return self._travel_to_choice(choice, wp)
-
-    def _travel_to_choice(self, choice, wp):
-        """GraphNav to the waypoint wp (travel.graphnav_waypoint), then the attempt. True/False
-        as the attempt, None if GraphNav did not get there, 'fall'."""
         res = self._graphnav_to(wp, f"to {wp['name']} for the goal ({choice.node_xy[0]:.2f}, {choice.node_xy[1]:.2f})",
                                 tuple(float(v) for v in choice.node_xy))
         if res != 'ok':
@@ -107,14 +103,12 @@ class Mission:
     def _graphnav_to(self, wp, label, face_xy):
         """GraphNav trip to the waypoint wp (data of map_recording), with our shortcuts first:
         'ok', 'fail' (it did not get there) or 'fall' (it fell and got up)."""
-        recordingInterface = self.recordingInterface
-        x_current, y_current, _, _ = connection.getPosition(self.robot_state_client)
-        map_shortcuts.graphnav_add_shortcuts(recordingInterface, "before the GraphNav trip to a goal",
-                                             map_edges=True, target_wp_id=wp['id'],
-                                             robot_xy=(x_current, y_current))
+        x, y, _, _ = connection.getPosition(self.robot_state_client)
+        map_shortcuts.graphnav_add_shortcuts(self.recordingInterface, "before the GraphNav trip to a goal",
+                                             map_edges=True, target_wp_id=wp['id'], robot_xy=(x, y))
         HANDOFF.report("GraphNav trip")
-        recordingInterface.stop_recording()
-        ok = navigation.graphnav_navigate_to(recordingInterface, wp['id'], self.robot_state_client,
+        self.recordingInterface.stop_recording()
+        ok = navigation.graphnav_navigate_to(self.recordingInterface, wp['id'], self.robot_state_client,
                                              self.command_client, label, face_xy=face_xy)
         # GraphNav does not record the legs travelled: the old ones no longer describe the way
         # the robot came, the retreat must not use them.
@@ -122,7 +116,7 @@ class Mission:
         fell = motion.check_and_recover_fall(self.robot_state_client, self.command_client,
                                              self.global_grid.global_occupancy_map,
                                              "during the move with GraphNav") is not None
-        recordingInterface.start_recording()
+        self.recordingInterface.start_recording()
         if fell:
             ML.exploration_fall_got_up_after_move()
             return 'fall'
@@ -197,8 +191,8 @@ class Mission:
     def final_scan(self):
         """The area around the last position, before going back: it goes into the global maps."""
         ML.exploration_final_scan_last_scan_around_robot()
-        x_final, y_final, z_final, quat_final = connection.getPosition(self.robot_state_client)
-        final_yaw = connection.yaw_of(quat_final)
+        x, y, _, quat = connection.getPosition(self.robot_state_client)
+        yaw = connection.yaw_of(quat)
 
         scan = self.local_grid.fetch_scan(self.robot_state_client)
         if scan is None:
@@ -206,12 +200,10 @@ class Mission:
             return
         # A mission that ended before any attempt has no global maps yet.
         global_maps.ensure_global_maps(self.global_grid, scan.cell_size)
-        self.local_grid.process_scan(scan, x_final, y_final, final_yaw, ground_label="scan-final")
-        # The last scan goes into the global maps too, like all the others
-        global_maps.fold_scan_into_global_maps(
-            self.global_grid.global_occupancy_map, self.global_grid.global_terrain_map, scan.pts,
-            scan.terrain, scan.obstacle_mask, scan.is_valid, scan.od,
-            (scan.num_y, scan.num_x), (x_final, y_final, final_yaw))
+        # Into the maps as every other scan (the free-space map and the obstacle filter included).
+        planning_cycle.scan_into_maps(self.local_grid, self.prm, self.global_grid.global_occupancy_map,
+                                      self.global_grid.global_terrain_map, scan, (x, y, yaw),
+                                      ground_label="scan-final")
         global_maps.save_global_maps(self.global_grid, self.mission_folder, force=True)
 
         final_save_path = os.path.join(
@@ -220,7 +212,7 @@ class Mission:
 
         save_visualization_bundle(
             pts=scan.pts, terrain_real=scan.terrain, obstacle_mask=scan.obstacle_mask,
-            robot_x=x_final, robot_y=y_final,
+            robot_x=x, robot_y=y,
             candidates={'rejected': [], 'valid': []},
             chosen_point=None, iteration=self.visualization_counter, env=self.env,
             save_path=final_save_path, prm_graph=self.prm, chosen_path=None,
