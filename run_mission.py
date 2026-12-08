@@ -6,7 +6,9 @@ Run an exploration mission with Spot.
 
 The arguments are those of spot_explorer.mission.run (python3 run_mission.py --help).
 """
+import sys
+
 from spot_explorer.mission.run import main
 
 if __name__ == '__main__':
-    main()
+    sys.exit(0 if main() else 1)        # 1: the mission failed (tools/sim_missions.sh reads it)
