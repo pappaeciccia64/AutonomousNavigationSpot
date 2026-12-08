@@ -44,6 +44,12 @@ Until 29-10-2026 the code was a flat set of Italian-named modules (`easy_walk.py
   imports them from bench_cruise (one copy, not two). Check: bench_cruise at 5 and 9 nodes/m2
   on the three scenarios, all goals done (686 and 1206 nodes, cycle 0.126 / 0.182 s median,
   0.209 / 0.471 s p90); profile_cycle on the open field.
+- **`varianti/tools/try_path.py`**: `--stop-and-go` removed (it used `motion.navigate_to`, gone
+  with the stop-and-go; `varianti/tools/run_stop_and_go_mission.sh` runs that code); `--sim
+  HOST:PORT` added, the simulated robot as in `run_mission.py --sim` (no lease on the
+  simulator, as mission/run.py): the path command can be tried without the robot, in Isaac
+  also on the ramps. Check: L, soft and zigzag on the kinematic simulator, arrived, at most
+  8.5 cm from the line.
 - **`varianti/tools/run_at_tag.sh <tag> <script> [args]`**: a tool of an older version of the
   code run on that code (temporary worktree, the mission data folders of this checkout in place
   of the tag's). For bench_edges and bench_refresh, which compare switches removed on 20-11 and
