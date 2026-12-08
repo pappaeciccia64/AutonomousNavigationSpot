@@ -10,6 +10,19 @@ Until 29-10-2026 the code was a flat set of Italian-named modules (`easy_walk.py
 
 ## 2026-12-08 (the review of the tools, one by one with the user)
 
+- **`run_mission.py` and `mission/run.py`, reviewed with the user.** Two bugs: `run_mission.py`
+  exited 0 also when the mission failed (it ignored `main()`'s result; `tools/sim_missions.sh`
+  reads the exit code): now 1 (shown with `--sim 127.0.0.1:1`, no simulator: 0 before, 1 now).
+  The GraphNav map of an emergency during the start-up went to the current folder (the mission
+  folder was given to the recorder only after the graph): the `Graph_*` folders found in the
+  repository root on 08-12 came from the emergencies of test_mission; the folder is now set as
+  soon as it is created. Cleanup: all the argument checks in `_parse_args` (`p.error`, exit 2;
+  three were `sys.exit` in `main`); `easy_walk` -> `run_one_mission`, SDK client and E-Stop name
+  "spot_explorer" (was "easyWalk", from easy_walk.py); `options` read directly (it is always
+  built by `main`); local names without a leading underscore in `_close_mission`; a comment
+  about Velodyne out. Check: fast tests, test_mission (no `Graph_*` in the root), a kinematic
+  mission (map in its graph/ folder, E-Stop `spot_explorer_estop`).
+
 - **`tools/behaviour_snapshot.py`: only the perception and replay parts.** The parts `missions`
   (the log of fake stop-and-go missions on cells, line by line) and `cruise` (cells visited,
   area seen, metres in fake cruise missions, also with the variants on) no longer ran: they
