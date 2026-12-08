@@ -76,6 +76,23 @@ class TimedGoals(F.GoalList):
             self.when.append(time.time())
 
 
+class TimedLog(io.StringIO):
+    """The mission log with the seconds since the start at the head of every line: a stuck stretch
+    is found in it by its time."""
+
+    def __init__(self):
+        super().__init__()
+        self.t0, self._bol = time.time(), True
+
+    def write(self, text):
+        for part in text.splitlines(keepends=True):
+            if self._bol:
+                super().write(f"{time.time() - self.t0:8.1f} ")
+            super().write(part)
+            self._bol = part.endswith('\n')
+        return len(text)
+
+
 def truth_reachable(world, start_xy):
     """Boolean (W, W) map: cells a disk of TRUTH_RADIUS_M reaches from the start. At least the
     radius, as the robot's rule: a goal exactly 0.30 m from a box is reachable (rand1)."""
@@ -114,8 +131,8 @@ def one_world(name, n_goals, seed):
     goals = draw_goals(prm, size, n_goals, seed)
     rules, track = TimedGoals(goals), []
     folder = tempfile.mkdtemp(prefix=f"{name}_", dir=RUN_DIR)
-    t0 = time.time()
-    out = io.StringIO()
+    out = TimedLog()
+    t0 = out.t0
     with contextlib.redirect_stdout(out):
         oks, err = F.goal_scenario(rects, START, rules, folder, track, graph=(env, prm))
     t1 = time.time()
@@ -130,7 +147,17 @@ def one_world(name, n_goals, seed):
                         closest=closest))
     clear = min((float(F.WORLD.od_at(x, y)) for x, y in tr), default=float('inf'))
     marks = [t0] + rules.when + [t1]
-    longest = max(b - a for a, b in zip(marks, marks[1:]))
+    gaps = [b - a for a, b in zip(marks, marks[1:])]
+    k = int(np.argmax(gaps))
+    longest = gaps[k]
+    if longest > GOAL_TIME_LIMIT_S:
+        # The log of the world kept (RUN_DIR is removed at the end): the stretch by its times.
+        path = os.path.join(tempfile.gettempdir(), f"test_any_goal_stuck_{name}_{time.strftime('%Y%m%d-%H%M%S')}.log")
+        with open(path, 'w') as fh:
+            fh.write(out.getvalue())
+        print(f"  stuck from {marks[k] - t0:.0f} s to {marks[k + 1] - t0:.0f} s "
+              f"({'after the last goal settled' if k == len(gaps) - 1 else f'before the {k + 1}th goal settled, in time order'}): "
+              f"the log, times in seconds at the head of each line, in {path}")
     print(f"  {t1 - t0:.0f} s, attempts {oks}, done {len(rules.done_pts)}, refused {len(rules.refused_pts)} "
           f"of {len(goals)}")
     return dict(log=out.getvalue(), err=err, goals=res, clear=clear, longest=longest)

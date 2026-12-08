@@ -162,6 +162,7 @@ class GoalAttempt(ScanSteps, CruiseSteps):
         self.loop_iter = 0
         self.cruise_stalls = 0       # consecutive cruises that did not walk (MAX_CRUISE_STALLS)
         self.tried_goals = []        # goal points already tried and found unreachable
+        self.blocked_goals = []      # goals left after a block: left until the end of the attempt
 
     def _waypoints_from_ids(self, ids):
         """[(node_id, x, y), ...] without the first node (the robot position)."""

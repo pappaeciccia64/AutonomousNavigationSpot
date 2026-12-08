@@ -945,10 +945,10 @@ def cruise_plan(f, plan, note, ahead, r):
                  if plan.get('edges') else ""))
 
 
-def cruise_goal_left_rotation_not_clear(gx, gy):
+def cruise_goal_left_block(gx, gy, why):
     if enabled('TARGET'):
-        print(f"[TARGET] Goal ({gx:.2f}, {gy:.2f}) left for this attempt "
-              f"(not excluded for the mission: the rotation is not clear where the robot is).")
+        print(f"[TARGET] Goal ({gx:.2f}, {gy:.2f}) left for this attempt (not excluded for the mission: "
+              f"a block where the robot is, {why}).")
 
 
 def cruise_next_goal_prepared(what, sw):

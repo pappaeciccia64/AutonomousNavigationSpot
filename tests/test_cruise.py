@@ -14,7 +14,9 @@ without stopping, path changes while walking.
      walking;
   5. three goals around a wall: one cruise for the three, the goals done while walking, the
      robot never still (neither walking nor turning) between them;
-  6. goals done because their surroundings are seen (goal_area, GOAL_SEEN_FRACTION).
+  6. goals done because their surroundings are seen (goal_area, GOAL_SEEN_FRACTION);
+  7. a box appears in front of the robot (a block): the goals are left for this attempt, not
+     refused for the mission.
 The rules of the cruise without the robot: test_cruise_rules.py.
 """
 import contextlib
@@ -48,7 +50,7 @@ def check(cond, msg):
         FAILS.append(msg)
 
 
-def run(name, rects, goals):
+def run(name, rects, goals, on_step=None):
     """The goals in order in the world of rects (fake_world.goal_scenario), and what the
     checks read: log, attempts, goal source, closest approach, stats, the track."""
     print(f"\n== {name} ==")
@@ -57,7 +59,7 @@ def run(name, rects, goals):
     out, t0 = io.StringIO(), time.time()
     TRACK.clear()
     with contextlib.redirect_stdout(out):
-        oks, err = F.goal_scenario(rects, START, rules, folder, TRACK)
+        oks, err = F.goal_scenario(rects, START, rules, folder, TRACK, on_step=on_step)
     log = out.getvalue()
     tr = np.array(TRACK) if TRACK else np.zeros((0, 4))
     dt = np.maximum(np.diff(tr[:, 2]), 1e-3) if len(tr) > 1 else np.zeros(0)
@@ -91,6 +93,25 @@ def pauses(r):
         else:
             k += 1
     return [p for p in out[1:-1] if p >= 0.3] if len(out) > 2 else [p for p in out if p >= 0.3]
+
+
+def block_scenario():
+    """7. A box appears 0.85 m ahead of the robot after 1 m (test_e2e_loop S3): the confirmed
+    stretch ends at once (a block) towards A, and towards B too, the robot still facing the box.
+    A block says where the robot is, not the goal: both reachable, neither refused for the
+    mission by the block (user 06-12; before, both were). The fake robot has no body obstacle
+    avoidance and ends up against the box (from 1.4 m ahead it goes round with no block), so
+    from there no goal is reachable: the attempts fail, a matter of the attempt, not of this rule."""
+    from test_e2e_loop import person_steps_in
+    goals = [(6.0, 6.0), (8.5, 2.0)]
+    r = run("7. a box appears in front of the robot: a block leaves the goal, does not refuse it",
+            [], goals, on_step=person_steps_in(START[:2]))
+    check("Block:" in r['log'], "a block happened (the box in front of the robot)")
+    blocked = [l for l in r['log'].splitlines()
+               if "excluded for the rest of the mission: the confirmed stretch ends" in l]
+    check(not blocked, f"no goal excluded for the mission by a block ({len(blocked)})")
+    check("left for this attempt (not excluded for the mission: a block" in r['log'],
+          "the goal left for this attempt only")
 
 
 def main():
@@ -148,6 +169,8 @@ def main():
     check(len(r['rules'].done_pts) == 2, f"two goals done ({r['rules'].done_pts})")
     check(r['stats'].get('cruise_goals_done_seen', 0) >= 1 and attempt_cruise.SEEN_WHY in r['log'],
           f"a goal done because its surroundings are seen ({r['stats'].get('cruise_goals_done_seen', 0)})")
+
+    block_scenario()
 
     shutil.rmtree(RUN_DIR, ignore_errors=True)
     print(f"\n{'ALL OK' if not FAILS else f'{len(FAILS)} FAILED: ' + '; '.join(FAILS)} ({time.time() - t_all:.0f} s)")

@@ -361,12 +361,12 @@ class GoalList:
         return x, y, 1.0
 
 
-def goal_scenario(rects, start, rules, folder, track, graph=None):
+def goal_scenario(rects, start, rules, folder, track, graph=None, on_step=None):
     """The attempts towards the goals of rules (GoalList) in the world of rects, the robot at
     start (x, y, yaw), as the mission makes them: the goal source gives the next one, also while
     walking (the cruise goes on through the goals). The real planning thread, the fake Spot in
-    real time (its steps (x, y, time, yaw) into track). graph: (env, prm) of world_graph, made
-    here if None. Returns (results of the attempts, the traceback of an exception or None)."""
+    real time (its steps (x, y, time, yaw) into track; on_step(x, y) at every step, see RTSpot).
+    graph: (env, prm) of world_graph, made here if None. Returns (results of the attempts, the traceback of an exception or None)."""
     global WORLD, ROBOT
     WORLD, ROBOT = World(rects), Robot(*start)
     safe_frontier.OBSTACLE_HISTORY.reset()
@@ -376,7 +376,7 @@ def goal_scenario(rects, start, rules, folder, track, graph=None):
             del records.MISSION_STATS[k]
     env, prm = graph or world_graph()
     env.state.goal_rules = rules
-    spot, tracker = RTSpot(track=track), PlanTracker()
+    spot, tracker = RTSpot(on_step=on_step, track=track), PlanTracker()
     gg = NS(global_occupancy_map=None, global_terrain_map=None)
     oks, err = [], None
     try:

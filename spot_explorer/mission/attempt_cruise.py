@@ -25,8 +25,9 @@ reads plans and the robot state. It takes them back after stop_planning().
 Without stopping, while the robot walks on the last stretch confirmed (the command lasts
 PATH_HOLD_S, so the main thread has that long):
   - no way on (goal isolated, plan 'no_path'; or the confirmed stretch ends ahead of the
-    robot: a block at once, _block_goal): the planning thread itself refuses the goal and
-    prepares the next one (_on_no_path); with none the cruise ends;
+    robot: a block at once, _block_goal): the planning thread itself refuses the goal (no
+    path) or leaves it for this attempt (a block), and prepares the next one (_on_no_path);
+    with none the cruise ends;
   - the goal done (seen GOAL_SEEN_FRACTION, or within CRUISE_HANDOFF_M): the planning
     thread prepares the next goal and the same cruise goes on (_prepare_next_goal);
   - the next goal not prepared in cruise (far: GraphNav; none): the hand-off. Within
@@ -932,7 +933,8 @@ class CruiseSteps:
         In the planning thread (CruisePlanner.switch_job, or _on_no_path), on the fresh scan of
         the cycle: after the goal done (done: its point; None: the goal is left because
         unreachable now), the next goal chosen by the goal source (not near the points in
-        exclude; only if travel.graphnav_waypoint says cruise) and the path to it; the planner
+        exclude, nor near the goals left after a block in this attempt, blocked_goals; only if
+        travel.graphnav_waypoint says cruise) and the path to it; the planner
         goes on towards it, keeping the edge being walked. Returns the 'switch' of the plan:
         goal and the path ids, or goal None and the reason.
         """
@@ -955,6 +957,7 @@ class CruiseSteps:
         # goal, done at once, again and again (fake mission with config.SEEN_RANGE_M 1.5).
         if done is not None:
             rules.done(*done)
+        exclude = list(exclude) + list(self.blocked_goals)
         choice = rules.choose((robot[0], robot[1]), gm, exclude=exclude, **kw)
         if choice is None:
             info['reason'] = "no other goal"
@@ -978,10 +981,11 @@ class CruiseSteps:
         """
         In the planning thread (CruisePlanner.no_path_job): no path from the node the robot
         walks to towards the goal, or (why) no way on for the main thread (block_request). If
-        from there the graph goes on (the goal is the problem, not the robot): the goal is
-        refused for the rest of the mission (the goal source's refuse) and the next goal chosen
-        (_prepare_next_goal). Returns the 'switch' of the plan: kind 'goal' with the new path
-        ids, or kind 'end' with the reason (the cruise ends).
+        from there the graph goes on: without a path the goal is refused for the rest of the
+        mission (the goal source's refuse), after a block it is left for the rest of this attempt
+        (blocked_goals); then the next goal is chosen (_prepare_next_goal). Returns the 'switch'
+        of the plan: kind 'goal' with the new path ids, or kind 'end' with the reason (the cruise
+        ends).
         """
         env, prm = self.env, self.prm_graph
         prm.set_robot_node(next_id, 0.0)
@@ -991,10 +995,15 @@ class CruiseSteps:
             return dict(kind='end', reason=(f"no path from node {next_id}, and from there the graph reaches only "
                                             f"{n_free} nodes: the robot is shut in, not the goal"))
         gx, gy = (float(v) for v in prm.nodes[planner.goal_id])
-        if why is not None and "rotation not clear" in why:
-            # The robot cannot turn where it is: a fact of this place, not of the goal. The goal is
-            # left for this attempt only (tried_goals), not refused for the mission.
-            ML.cruise_goal_left_rotation_not_clear(gx, gy)
+        if why is not None:
+            # A block (the confirmed stretch ends ahead of the robot, or it cannot turn there): a
+            # fact of the place where the robot is, not of the goal. The goal is left for this
+            # attempt only (tried_goals), not refused for the mission (user 06-12: a box in front
+            # of the robot refused two reachable goals, test_cruise scenario 7).
+            # Left until the end of the attempt (blocked_goals, excluded by every next-goal choice
+            # in _prepare_next_goal): tried_goals is emptied at every switch of goal.
+            ML.cruise_goal_left_block(gx, gy, why)
+            self.blocked_goals.append((gx, gy))
         else:
             env.state.goal_rules.refuse(gx, gy)
             stat_add('goals_refused')

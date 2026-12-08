@@ -8,6 +8,26 @@ Until 29-10-2026 the code was a flat set of Italian-named modules (`easy_walk.py
 
 ---
 
+## 2026-12-07 (a block leaves the goal for the attempt, it does not refuse it)
+
+- **A block is a fact of the place, not of the goal** (user): when the confirmed stretch ends
+  right ahead of the robot (a block, `attempt_cruise._cruise_stretch_ends`), the planning thread
+  leaves the goal for this attempt (`tried_goals`) instead of refusing it for the mission
+  (`_on_no_path`), as it already did for "rotation not clear". Refused for the mission: no path
+  in the graph, and the failed attempts. Why: since the cells went (03-12) the block went to the
+  goal source's `refuse`, "never again" with one failure per point; in the cells it only took
+  another point of the cell. In test_any_goal, world rand1, the 3 goals missed were all refused
+  by a block (one 2 m from the robot, reachable from another side); in test_cruise a box appearing in front
+  of the robot refused two reachable goals, the second in open field (scenario 7, which shows it).
+  Left until the end of the attempt (`blocked_goals`, excluded by every next-goal choice of the
+  cruise, `_prepare_next_goal`): `tried_goals` is emptied at every switch of goal, and in
+  test_any_goal the same goal came back and was blocked 5 times in one cruise.
+- `fake_world.goal_scenario` takes `on_step` (an obstacle appearing while walking).
+- test_any_goal: the log with the seconds at the head of each line; a stretch over 180 s without
+  a goal settled keeps the log of that world in the temporary folder. The three "hangs" seen
+  (2 h 46 min, 14 min, 11 h) were the PC suspended (journalctl: suspend and resume at the same
+  times), not the code: both threads stopped at once.
+
 ## 2026-12-06 (the review of the tests, one by one with the user; varianti/ into the repository)
 
 - **varianti/ in the repository** (user): a plain folder (its own 5.4 GB history kept on disk);
@@ -36,6 +56,18 @@ Until 29-10-2026 the code was a flat set of Italian-named modules (`easy_walk.py
   their surroundings are seen. "Still" now means neither walking nor turning: between the goals
   the robot turns on the spot inside the command (3.2-3.4 s for 135-180 deg), never waits. Its
   rules without the robot, with test_cruise_along, in the fast `test_cruise_rules.py`.
+- **test_any_goal on goal points** (~8 min): random graph nodes given in order by a goal source,
+  the attempts loop shared with test_cruise (`fake_world.goal_scenario`), the random worlds in
+  metres in fake_world. Its truth now "at least 0.30 m" from the obstacles, as the robot's rule:
+  two goals exactly at 0.30 m counted unreachable and reached. 30 goals: 24 reached, 3
+  unreachable noticed, 3 missed (in world rand1 the misses were refused by a block, see 07-12).
+- **test_replay on today's graph** (~1.5 min with `--all`): the October missions had the
+  lattice, gone; the replay builds today's graph (poisson, 9 nodes/m2, seed 1) on the mission
+  area, robot and goal attached as in the mission (`anchor_robot`, `anchor_node`), the graph
+  update at every attempt start. The gait check now through the mission's own function: until
+  12-11 it read the old slope estimate while the mission used the plane since 06-11, and with
+  the plane 2 legs of 13-10 12:40 pitched 20-23 degrees come out MODERATE (0.191, 0.194; HARD
+  from 0.20): to check in Isaac on Wednesday (TODO), the reference regenerated after it.
 
 ## 2026-12-05 (cleanup of mission/, blocks E, F19 and F20)
 
