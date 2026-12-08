@@ -48,8 +48,8 @@ area seen and its growth (`coverage.csv`), metres, minutes, cruise speed and sto
 99% seen in ~7.3 min, cruise 0.3-0.35 m/s.
 
 **3. Timing variants** (FIELD_TEST.md, "Timing of the cruise"), one at a time on the open
-scene: `cruise_state_cache`, `event_driven_planning`, `ground_from_grid` (only if the simulator
-puts `gpe` in the grid snapshot; `spot_explorer/sim/` does not today), and `sleep_between_turns` (the old fixed sleep: the waking
+scene: `cruise_state_cache`, `event_driven_planning`, `ground_from_grid` (the simulated grids carry
+`gpe`: kinematic simulator 08-12, 158 ground heights from the grid, no robot state request), and `sleep_between_turns` (the old fixed sleep: the waking
 on a new plan is in the main code since 24-11). Look at: plan read delay, plans read of those
 published, main thread turn. The network
 latency of a simulator is not the robot's: the order of the gains counts, not the absolute
