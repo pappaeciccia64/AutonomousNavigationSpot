@@ -84,7 +84,9 @@ class Viewer:
 
         self.fig = plt.figure(figsize=(15.5, 9.5))
         self.fig.canvas.manager.set_window_title('Simulated sensors') if not to_file else None
-        n = max(len(self.cameras), 1)
+        # Columns for at least Spot's five cameras: without cameras (the kinematic simulator) the
+        # panels below would get no space.
+        n = max(len(self.cameras), len(CAMERA_ORDER))
         gs = GridSpec(4, n * 2, figure=self.fig, height_ratios=[1.0, 1.0, 1.15, 1.15],
                       left=0.035, right=0.99, top=0.955, bottom=0.05, hspace=0.32, wspace=0.25)
         self.ax_rgb, self.ax_depth, self.im_rgb, self.im_depth = [], [], [], []
