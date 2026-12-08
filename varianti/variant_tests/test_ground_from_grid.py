@@ -5,9 +5,10 @@ SDK (obstacle_distance, 16 x 16 cells) whose snapshot carries, or not, the groun
 
     python3 varianti/variant_tests/test_ground_from_grid.py
 
-Checks: switch off, the ground height comes from the robot state request as before; on, from
-the grid when it carries 'gpe' (no request), from the request when it does not; the points
-of the layer are the same either way when the two heights agree.
+Through the real LocalGrid.return_local_grid (its download replaced by the proto). Checks:
+variant off, the ground height comes from the robot state request; on, from the grid when it
+carries 'gpe' (no request), from the request when it does not; the points of the layer are the
+same either way when the two heights agree.
 """
 import os
 import sys
@@ -71,11 +72,15 @@ class StateClient:
 
 def run(switch, with_gpe):
     off = ground_from_grid.apply() if switch else (lambda: None)
+    ground_from_grid.COUNTS.update(grid=0, robot_state=0)
     lg = spot_grid.LocalGrid.__new__(spot_grid.LocalGrid)
+    lg._warned_grid_yaw, lg.rejected_scans = False, 0
+    lg._fetch_layers = lambda types, timeout=None: [grid_proto(with_gpe)]
     client = StateClient()
-    pts, vals, _ = lg.create_vtk_obstacle_grid([grid_proto(with_gpe)], client, timeout=1.0)
+    grids, _proto, _ = lg.return_local_grid(['obstacle_distance'], client, max_attempts=1, timeout=1.0)
     off()
-    return pts, vals, client.calls, getattr(lg, 'ground_from_grid', None)
+    od = grids['obstacle_distance']
+    return od['pts'], od['values'], client.calls, dict(ground_from_grid.COUNTS) if switch else None
 
 
 def main():
