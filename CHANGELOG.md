@@ -8,6 +8,22 @@ Until 29-10-2026 the code was a flat set of Italian-named modules (`easy_walk.py
 
 ---
 
+## 2026-12-08 (the review of the tools, one by one with the user)
+
+- **`tools/behaviour_snapshot.py`: only the perception and replay parts.** The parts `missions`
+  (the log of fake stop-and-go missions on cells, line by line) and `cruise` (cells visited,
+  area seen, metres in fake cruise missions, also with the variants on) no longer ran: they
+  used `test_mission.run` and `WORLDS`, gone with the cells and the stop-and-go, and what they
+  measured is gone too (no deterministic whole mission exists: the cruise runs in real time on
+  two threads). Removed with their options (`--worlds`, `--repeat`, `--with`, `--variants-dir`,
+  `--goals`); 472 -> 281 lines. A snapshot recorded before still checks: its old parts are
+  skipped. Whole missions are checked by `tests/test_cruise.py`, `tests/test_any_goal.py` and
+  `tools/sim_missions.sh`. Check: perception and replay of the 4 missions, snapshot of the old
+  tool against the new one, same behaviour.
+- **`tools/sim_missions.sh`: `VARIANTS=a,b`** runs the missions through `varianti/run.py --with a,b`
+  instead of `run_mission.py` (same arguments): the comparison of the variants, before in the
+  `cruise` part of the snapshot, now on real missions in the kinematic simulator.
+
 ## 2026-12-07 (a block leaves the goal for the attempt, it does not refuse it)
 
 - **A block is a fact of the place, not of the goal** (user): when the confirmed stretch ends
