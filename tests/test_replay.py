@@ -536,7 +536,7 @@ def main():
     ap.add_argument('--missions', nargs='+', default=DEFAULT_MISSIONS,
                     help="names like 13-10-2026_12-40-38 (default: the reference missions)")
     ap.add_argument('--all', action='store_true',
-                    help=f"all {len(ALL_MISSIONS)} replayable missions (about 5 minutes)")
+                    help=f"all {len(ALL_MISSIONS)} replayable missions (about 1.5 minutes)")
     ap.add_argument('--fast', action='store_true',
                     help=f"comparison with the full graph only on {FAST_FULL_CHECKS} scattered attempt starts")
     ap.add_argument('--update-reference', action='store_true',
