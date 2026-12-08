@@ -22,6 +22,13 @@ Until 29-10-2026 the code was a flat set of Italian-named modules (`easy_walk.py
   built by `main`); local names without a leading underscore in `_close_mission`; a comment
   about Velodyne out. Check: fast tests, test_mission (no `Graph_*` in the root), a kinematic
   mission (map in its graph/ folder, E-Stop `spot_explorer_estop`).
+  Second pass: the sit-and-power-off sequence (in the emergency and at the closure) in one
+  function, `_sit_and_power_off`; the arguments that replace a value of the code in one table
+  (`ARGUMENT_VALUES`, one loop instead of nine `if`s); the exception at the end written once
+  (the SDK logger line out: the mission log has it, with the traceback); `time.sleep` only;
+  `GOAL_MODES` with the other constants. 423 -> 415 lines. Check: fast tests, test_mission, a
+  kinematic mission with `--goals frontier --density 3 --seed 7 --plan-period 0.5` (all four
+  in its log).
 
 - **`tools/behaviour_snapshot.py`: only the perception and replay parts.** The parts `missions`
   (the log of fake stop-and-go missions on cells, line by line) and `cruise` (cells visited,
