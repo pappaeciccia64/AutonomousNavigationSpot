@@ -35,6 +35,12 @@ Until 29-10-2026 the code was a flat set of Italian-named modules (`easy_walk.py
   the cruise (blocks in cruise, goals refused, goals left for the attempt, edges dropped while
   walking). Check: the report of all 125 missions in `MissionLogs/` and `--all` before and after:
   the cell missions differ only in the counters line.
+- **`tools/sim_sensor_viewer.py` opens on the kinematic simulator too.** The figure had two
+  columns per camera and the IMU and text panels below were placed from that number: with no
+  cameras (the kinematic simulator has none, nor lidar nor IMU) the IMU panel got no space and
+  matplotlib stopped (`GridSpec slice would result in no space`). The grid is now sized for at
+  least the five cameras of Spot: in Isaac the same figure; on the kinematic simulator the
+  world, the robot and "no cameras / no lidar / no IMU in this simulator".
 - **`tools/mission_report.py`, check 3 (slope with the body and gaits) for the cruise.** It read
   the tilt of the stop-and-go legs (`segments.csv`): with the cruise only it always said NOT
   TRIGGERED, also on a ramp. Without legs it now reads the cruise samples of `trajectory.csv`
