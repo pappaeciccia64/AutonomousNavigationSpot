@@ -24,6 +24,18 @@ Until 29-10-2026 the code was a flat set of Italian-named modules (`easy_walk.py
   instead of `run_mission.py` (same arguments): the comparison of the variants, before in the
   `cruise` part of the snapshot, now on real missions in the kinematic simulator.
 
+- **`tools/mission_report.py`: the missions without cells read right.** For a mission since 03-12:
+  the graph line says random nodes (the summary no longer writes `method`: it printed
+  `None (spacing None m)`); no `0 legs` (the legs were the stop-and-go); `next goal while walking`,
+  `goal changed while walking`, GraphNav moves `to far goals`; the four checks of the cell
+  missions (goal at the cell centre, goal choice and arrival, returns with memory, returns with
+  GraphNav) skipped in one line instead of always NOT TRIGGERED; `--all` lists them too (it
+  skipped every mission without cell attempts) with goals done and area seen. For every mission:
+  the counters line prints only the counters the mission recorded (no more `?`) and the ones of
+  the cruise (blocks in cruise, goals refused, goals left for the attempt, edges dropped while
+  walking). Check: the report of all 125 missions in `MissionLogs/` and `--all` before and after:
+  the cell missions differ only in the counters line.
+
 ## 2026-12-07 (a block leaves the goal for the attempt, it does not refuse it)
 
 - **A block is a fact of the place, not of the goal** (user): when the confirmed stretch ends
