@@ -90,8 +90,8 @@ Order (decided with the user 05-12):
     stop-and-go and cruise missions on cells, both gone); perception and replay stay. The
     comparison of the variants moved to `sim_missions.sh` (`VARIANTS=...`).
   - `mission_report.py`: done 08-12 (missions without cells, counters of the cruise).
-  - Next: `sim_sensor_viewer.py` (crash on the
-    kinematic simulator), `bench_cruise`, `profile_cycle`, `replay_cruise_ends`, `bench_graph`;
+  - `sim_sensor_viewer.py`: done 08-12 (it crashed without cameras).
+  - Next: `bench_cruise`, `profile_cycle`, `replay_cruise_ends`, `bench_graph`;
     `varianti/tools/` (`bench_edges`, `bench_refresh`, `try_path`); `percorso/step03_edges.py`
     (local, imports `cells`); a simulator mission run from a copy of the repository leaves its
     `graph/` folder in the real repository (DATA_ROOT).
