@@ -44,6 +44,10 @@ Until 29-10-2026 the code was a flat set of Italian-named modules (`easy_walk.py
   imports them from bench_cruise (one copy, not two). Check: bench_cruise at 5 and 9 nodes/m2
   on the three scenarios, all goals done (686 and 1206 nodes, cycle 0.126 / 0.182 s median,
   0.209 / 0.471 s p90); profile_cycle on the open field.
+- **`varianti/variant_tests/test_batch_adjacency.py`** runs again: it called `test_cruise.run`
+  with a start and cells; now scenarios 1, 2 and 5 through `bench_cruise.run_scenario`. 243
+  refreshes compared edge by edge against in batch, 0 different, all goals done. The other
+  variants: TODO, "Variants to reconnect".
 - **The simulated missions apart from the real ones.** `mission/run.py` takes the folder of
   MissionLogs/, MissionMap/ and graph/ from the variable `SPOT_DATA_ROOT` when it is set (the
   repository otherwise, as before: nothing changes on the robot); `tools/sim_missions.sh` sets
