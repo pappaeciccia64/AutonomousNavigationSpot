@@ -44,6 +44,14 @@ Until 29-10-2026 the code was a flat set of Italian-named modules (`easy_walk.py
   imports them from bench_cruise (one copy, not two). Check: bench_cruise at 5 and 9 nodes/m2
   on the three scenarios, all goals done (686 and 1206 nodes, cycle 0.126 / 0.182 s median,
   0.209 / 0.471 s p90); profile_cycle on the open field.
+- **`varianti/ground_from_grid.py` reconnected** (a timing variant for Isaac): its hook
+  `LocalGrid._ground_z_of_grid()` left the main code on 05-12. Now it keeps the layer
+  `return_local_grid` is decoding (`unpack_grid`, per thread) and answers
+  `compute_ground_height_in_vision_frame` from that layer's snapshot when it has 'gpe', the robot
+  state request otherwise; the counts at the end of the program. Its test now goes through the
+  real `return_local_grid` (it called `create_vtk_obstacle_grid`, gone). Check: its test; a
+  kinematic mission (boxes, 100%): 158 ground heights from the grid, 0 requests. The simulated
+  grids do carry 'gpe' (SIMULATOR.md said not: corrected).
 - **`varianti/event_driven_planning.py` reconnected** (a timing variant for Isaac): its hooks
   `planning_cycle.plan_period()` and `CruisePlanner._skip_grid()` left the main code on 05-12.
   Now it sets `PLAN_PERIOD_S` (0.03 s), takes the skip decision in `CruisePlanner._grid_time`
