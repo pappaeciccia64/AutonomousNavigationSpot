@@ -2,8 +2,8 @@
 """
 Bench test of the planning cycle of the CRUISE against the node density of the graph (no
 robot): the scenarios of tests/test_cruise.py (fake Spot in real time, 128 x 128 grid of 3 cm
-as Spot's, the real planning thread), with random Poisson nodes at several densities instead
-of the test lattice. For every density it prints, over the cycles of all the scenarios, the
+as Spot's, the real planning thread), with the random Poisson nodes of the mission at several
+densities (fake_world.world_graph). For every density it prints, over the cycles of all the scenarios, the
 median and the 90th percentile of the cycle and of each phase (planning_cycle.PHASES), the
 edges recomputed per cycle and the cycles per second.
 
@@ -20,22 +20,24 @@ import contextlib
 import io
 import os
 import sys
+import tempfile
 
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.dirname(HERE), os.path.join(os.path.dirname(HERE), 'tests')]
 
-import test_cruise as tc                                     # noqa: E402
+import fake_world as F                                       # noqa: E402
+from spot_explorer import records                            # noqa: E402
 from spot_explorer.mission import planning_cycle             # noqa: E402
-from spot_explorer.planning import mission_graph             # noqa: E402
 
+START = (2.0, 2.0, 0.785)           # as tests/test_cruise.py
+# Scenarios 1, 2 and 5 of tests/test_cruise.py: (name, boxes, goals in metres).
 SCENARIOS = {
-    'open': ("open field", [], (2.0, 2.0, 0.785), [(0, 1)]),
-    'wall': ("wall with a gap", [(5.0, 5.2, 0.0, 5.0), (5.0, 5.2, 6.2, 12.0)], (2.0, 2.0, 0.785), [(0, 1)]),
-    'three': ("three cells", [(1.0, 5.5, 5.9, 6.1)], (2.0, 2.0, 0.785), [(0, 1), (1, 0), (1, 1)]),
+    'open': ("open field", [], [(8.5, 3.5)]),
+    'wall': ("wall with a gap", [(5.0, 5.2, 0.0, 5.0), (5.0, 5.2, 6.2, 12.0)], [(8.5, 3.5)]),
+    'three': ("three goals around a wall", [(1.0, 5.5, 5.9, 6.1)], [(8.5, 3.5), (3.5, 8.5), (8.5, 8.5)]),
 }
-_build = mission_graph.build_mission_graph
 _call = planning_cycle.CruisePlanner.__call__
 CYCLES = []         # (cycle_s, phases, edges recomputed) of every planning cycle
 NODES = []          # nodes of the graph of every scenario
@@ -48,29 +50,32 @@ def _timed_call(self):
     return plan
 
 
-def _graph_at(density, seed):
-    def build(**kw):
-        kw.update(sampling='random', distribution='poisson', density_per_m2=density, seed=seed)
-        g = _build(**kw)
-        NODES.append(len(g.xy_local))
-        return g
-    return build
+def run_scenario(key, graph=None):
+    """One scenario of SCENARIOS through fake_world.goal_scenario, quiet; graph: (env, prm) of
+    fake_world.world_graph, the default one if None. Returns (goal source, traceback or None).
+    Also used by profile_cycle.py."""
+    _name, rects, goals = SCENARIOS[key]
+    rules = F.GoalList(goals)
+    with contextlib.redirect_stdout(io.StringIO()), tempfile.TemporaryDirectory(prefix='bench_cruise_') as folder:
+        _oks, err = F.goal_scenario(rects, START, rules, folder, [], graph=graph)
+    return rules, err
 
 
 def bench(density, names, seed):
-    mission_graph.build_mission_graph = _graph_at(density, seed)
     planning_cycle.CruisePlanner.__call__ = _timed_call
     CYCLES.clear()
     NODES.clear()
     secs, n_cycles = 0.0, 0
     for key in names:
-        name, rects, start, cells = SCENARIOS[key]
-        with contextlib.redirect_stdout(io.StringIO()):
-            r = tc.run(f"{name}, {density:g} nodes/m2", rects, start, cells)
-        secs += r['stats'].get('cruise_s', 0.0)
-        n_cycles += r['stats'].get('cruise_cycles', 0)
-        if r['err'] or r['oks'].count(True) != len(cells):
-            print(f"  {density:g} nodes/m2, {name}: cells {r['oks']}" + (" EXCEPTION" if r['err'] else ""))
+        name, _rects, goals = SCENARIOS[key]
+        graph = F.world_graph(density, seed)
+        NODES.append(len(graph[1].nodes))
+        rules, err = run_scenario(key, graph)
+        secs += records.MISSION_STATS.get('cruise_s', 0.0)
+        n_cycles += records.MISSION_STATS.get('cruise_cycles', 0)
+        if err or len(rules.done_pts) != len(goals):
+            print(f"  {density:g} nodes/m2, {name}: goals done {len(rules.done_pts)} of {len(goals)}"
+                  + (" EXCEPTION:\n" + err if err else ""))
     return dict(cyc=np.array([c[0] for c in CYCLES]),
                 ph={k: np.array([c[1][k] for c in CYCLES if k in c[1]]) for k in planning_cycle.PHASES},
                 rec=np.array([c[2] for c in CYCLES]), rate=n_cycles / max(secs, 1e-6),
