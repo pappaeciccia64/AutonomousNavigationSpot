@@ -2,8 +2,8 @@
 
 Alternatives and one-off tools kept out of the main code (see the main repository's
 CHANGELOG, 2026-11-20), to compare them with it. Since 05-12 a plain folder of the main
-repository; its own git history until then (with old mission maps, 5.4 GB) is kept on disk
-only, in ~/spotSDK/varianti_git_until_2026-12-05 and ~/spotSDK/varianti_2026-11-25.tar.gz.
+repository (d10f767); its own git history until then (with old mission maps, 5.4 GB) was
+deleted from disk on 08-12.
 
 - `tools/`: analyses and comparisons already used for a decision, and tools that compare
   switches no longer in the main code. Run them from the main repository folder, e.g.
@@ -12,7 +12,9 @@ only, in ~/spotSDK/varianti_git_until_2026-12-05 and ~/spotSDK/varianti_2026-11-
 - `tools/slope_baseline.py`: the old edge slope (height differences over a 0.48 m base), out of
   the main code on 05-12; slope_check.py and plane_thresholds.py compare it with the plane.
 - Tools that compared switches since removed (bench_edges, bench_refresh) only work on the code
-  of the tag `switches-before-cleanup-2026-11-20`.
+  of the tag `switches-before-cleanup-2026-11-20`: `tools/run_at_tag.sh` runs them there, in a
+  temporary worktree with this checkout's mission data, e.g.
+  `varianti/tools/run_at_tag.sh switches-before-cleanup-2026-11-20 tools/bench_edges.py --max-scans 150`.
 - The cells left the main code on 03-12; what only served them (side_rules, cell_on_the_way,
   route_line, compare_cell_rules, compare_route_line, run_legacy_mission) was removed on 06-12
   (user: not wanted any more); they are still in commit d10f767.
