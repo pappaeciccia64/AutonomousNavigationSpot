@@ -29,7 +29,7 @@ Isaac session".
 Each run: note scene, seed, goals and variants (the `[CONFIG] SWITCHES` line has them),
 keep the mission folder. Tools: `tools/mission_report.py` (outcome, `Coverage:`),
 `varianti/tools/cruise_timing.py` (timing of the cruise), `tools/mission_viewer.py` (maps,
-scans, path), `coverage.csv` (area seen over time). The alternatives live in the `varianti/` folder (GitHub branch `varianti`): a mission with
+scans, path), `coverage.csv` (area seen over time). The alternatives live in the `varianti/` folder of the repository: a mission with
 some of them on is `python3 varianti/run.py --with name,name -- --sim ...` (`--list` lists them).
 
 **1. Bring-up (an hour).** In order, each a short check:
@@ -63,7 +63,12 @@ code reads the size from the protos), run the frontier with it: there it should 
 
 **5. Terrain and gait** on the slope and on a step of 10-20 cm: gait levels chosen
 (`[GAIT]`), edge slopes against the ground under the feet (`varianti/tools/slope_check.py`), no stop
-in front of a step Spot can take.
+in front of a step Spot can take. For the HARD threshold (`gait.GAIT_MODERATE_SLOPE_MAX` 0.20 =
+11.3 deg): `sim/run_isaac.sh ramp_8deg`, `ramp_11deg`, `ramp_14deg` (one ramp uphill ahead,
+15, 20, 25%, nothing else), then `mission_report.py` check 3 (max pitch, time per gait). On the
+kinematic simulator (08-12, `--length 10 --width 4`, serpentine): 8.5 deg MODERATE; 11.3 deg
+estimate 0.199-0.200, MODERATE and HARD in turn (40 s and 27 s); 14 deg estimate 0.229 for a
+true 0.25, HARD. The locomotion policy of Isaac was trained on flat ground: 25% may be its limit.
 
 **6. Write down** a table per run (scene, variant, goals, % seen, metres, minutes, cruise
 speed, stops, failures) -- the comparison of 4 and 3 decides what to try next on the robot.
