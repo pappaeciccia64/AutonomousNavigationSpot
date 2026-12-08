@@ -65,7 +65,7 @@ MISSION_STATS = {
 
 
 # Context of the current mission, for the diagnostic logs that have no other way to receive
-# these objects. Filled in run.easy_walk(), read by summary._emit_mission_summary_once() and
+# these objects. Filled in run.run_one_mission(), read by summary._emit_mission_summary_once() and
 # the CSV writers. Diagnostics only: no robot decision reads it.
 MISSION_CTX = {
     'prm': None,
