@@ -2,8 +2,9 @@
 """
 Report of a mission, to read right after a test.
 
-Gathers on one text page the numbers needed to understand how it went: cells, timings,
-motion and gaits, frontier stops and their reason, blocks and replans, return to wp_0.
+Gathers on one text page the numbers needed to understand how it went: goals (cells until
+03-12), timings, motion and gaits, frontier stops and their reason, blocks and replans, return
+to wp_0.
 It only reads the files the mission saves; like mission_viewer.py it only needs numpy,
 NOT the Spot SDK (which, if present, is used for the return path in the GraphNav graph).
 
@@ -34,6 +35,18 @@ from spot_explorer.legacy import OLD_CLOSURE_PHASES, modern, modern_keys, modern
 LOGS = os.path.join(HERE, 'MissionLogs')
 MAPS = os.path.join(HERE, 'MissionMap')
 GRAPHS = os.path.join(HERE, 'graph')
+
+# The counters of mission_stats printed on one line, in this order, when the mission has them.
+COUNTERS = [('replan_count', 'replans'), ('early_replans', 'immediate replans'),
+            ('frontier_blocks', 'confirmed blocks'), ('goal_repicks', 'goals chosen again'),
+            ('graphnav_backtracks', 'returns with GraphNav'),
+            ('cruise_blocks', 'blocks in cruise'), ('goals_refused', 'goals refused'),
+            ('cruise_goals_left', 'goals left for the attempt'),
+            ('cruise_edge_drops', 'edges dropped while walking'), ('falls', 'falls'),
+            ('graphnav_trips_avoided', 'GraphNav moves avoided (the graph did not reach the cell)')]
+# The checks of the cell missions (until 03-12-2026): shown only for those.
+CELL_CHECKS = ("Goal at the cell centre", "Returns with memory and recovery", "Goal choice and arrival",
+               "Returns with GraphNav")
 
 # As in the perception package: copied here because the report does not import the mission code.
 INTRUSION_M = 0.25                 # half body width (geometry.ROBOT_HALF_WIDTH_M)
@@ -598,6 +611,7 @@ def report(name):
     c = section_cells(log)
     g = c['grid']
     a = c['area']
+    cells = a is None                 # a mission on cells (until 03-12-2026): its report as it was
     print((f"Area: {a[0]:g} x {a[1]:g} m" if a else
            f"Grid: {f'{g[0]} x {g[1]} cells of {g[2]:.1f} m' if g else 'not stated in the log'}")
           + (f" | duration {c['duration_s'] / 60:.1f} min" if c['duration_s'] else ""))
@@ -637,9 +651,11 @@ def report(name):
     # Mission graph (since 22-10): node method and, for random nodes, the seed.
     g = (summary or {}).get('graph')
     if g:
+        # Random nodes: 'method' until 03-12-2026, only 'distribution' since (the lattice is gone).
+        random_nodes = modern(g.get('method')) == 'random' or (g.get('method') is None and g.get('distribution'))
         extra = (f"{g.get('distribution')}, {g.get('node_density_m2'):g} nodes/m2, seed {g.get('seed')}"
-                 if modern(g.get('method')) == 'random' else f"spacing {g.get('spacing_m')} m")
-        print(f"Graph: {g.get('method')} ({extra}), {g.get('nodes')} nodes, edges "
+                 if random_nodes else f"spacing {g.get('spacing_m')} m")
+        print(f"Graph: {g.get('method') or 'random'} ({extra}), {g.get('nodes')} nodes, edges "
               f"{g.get('edge_min_m'):g}-{g.get('edge_max_m'):g} m, coverage {g.get('coverage_m')} m")
     else:
         m = re.search(r'\[CONFIG\] (?:Grafo|Graph): (.*)', log)
@@ -662,8 +678,12 @@ def report(name):
         print("Closure: " + ", ".join(f"{k} {v:.0f} s" for k, v in t['closure'].items()))
 
     mo = section_motion(read_csv(f['segments']), read_csv(f['trajectory']))
-    print(f"\nMotion: {mo['segments']} legs" + (f", {mo['ok']} successful" if 'ok' in mo else "")
-          + (f", {mo['distance_m']:.0f} m travelled in all (legs and GraphNav)" if 'distance_m' in mo else ""))
+    # Legs: the stop-and-go moves (segments.csv), none since the cruise only (28-11-2026).
+    if mo['segments'] or cells:
+        print(f"\nMotion: {mo['segments']} legs" + (f", {mo['ok']} successful" if 'ok' in mo else "")
+              + (f", {mo['distance_m']:.0f} m travelled in all (legs and GraphNav)" if 'distance_m' in mo else ""))
+    elif 'distance_m' in mo:
+        print(f"\nMotion: {mo['distance_m']:.0f} m travelled in all (cruise and GraphNav)")
     if 'move_s' in mo:
         line = (f"Legs: {mo['move_s']:.0f} s of commands, {mo['legs_m']:.0f} m, "
                 f"{mo['legs_m'] / mo['move_s']:.2f} m/s on average")
@@ -685,13 +705,13 @@ def report(name):
         for k, v in exits.items():
             k = re.sub(r"\d+(\.\d+)?", "#", k.split(':')[0])
             grouped[k] = grouped.get(k, 0) + v
-        print(f"  {stats['cruises']} cruises, next cell while walking {stats.get('cruise_handoffs', 0)}, "
-              f"new goal while walking {stats.get('cruise_goal_repicks', 0)}, path changes "
+        print(f"  {stats['cruises']} cruises, next {'cell' if cells else 'goal'} while walking {stats.get('cruise_handoffs', 0)}, "
+              f"{'new goal' if cells else 'goal changed'} while walking {stats.get('cruise_goal_repicks', 0)}, path changes "
               f"{stats.get('cruise_replans', 0)}, at most {stats.get('cruise_max_dev_cm', 0)} cm from the line, "
               f"{stats.get('cruise_cycles', 0)} planning cycles | ends: "
               + ", ".join(f"{k} {v}" for k, v in sorted(grouped.items(), key=lambda kv: -kv[1])))
     if mo.get('graphnav_s'):
-        print(f"GraphNav moves (between cells and return to wp_0): {len(mo['graphnav_s'])}, "
+        print(f"GraphNav moves ({'between cells' if cells else 'to far goals'} and return to wp_0): {len(mo['graphnav_s'])}, "
               f"{sum(mo['graphnav_s']):.0f} s ("
               + ", ".join(f"{v:.0f}" for v in mo['graphnav_s']) + " s)")
     if 'tiers' in mo:
@@ -714,12 +734,11 @@ def report(name):
         print("\nFrontier: scans missing or in the old format, section skipped")
 
     if stats:
-        print(f"\nReplans {stats.get('replan_count', '?')}, immediate replans "
-              f"{stats.get('early_replans', '?')}, confirmed blocks {stats.get('frontier_blocks', '?')}, "
-              f"goals chosen again {stats.get('goal_repicks', '?')}, returns with GraphNav "
-              f"{stats.get('graphnav_backtracks', '?')}, falls {stats.get('falls', 0)}"
-              + (f", GraphNav moves avoided (the graph did not reach the cell) "
-                 f"{stats['graphnav_trips_avoided']}" if 'graphnav_trips_avoided' in stats else ""))
+        # Only the counters this mission recorded: the older ones (immediate replans, returns with
+        # GraphNav, ...) are gone with the cells, the cruise ones came with it.
+        counters = [(k, n) for k, n in COUNTERS if k in stats or k == 'falls']
+        line = ", ".join(f"{n} {stats.get(k, 0)}" for k, n in counters)
+        print("\n" + line[0].upper() + line[1:])
 
     b = section_battery(stats, log)
     if b:
@@ -756,8 +775,12 @@ def report(name):
               f"(26-10 15:11, waypoint heading: 79 degrees, 38 s over 8 arrivals)")
 
     print("\nTest checks (features never tried on the robot, see FIELD_TEST.md):")
+    cells = c['area'] is None
     for check_name, outcome, det in section_checks(log, read_csv(f['segments'])):
-        print(f"  [{outcome:^12s}] {check_name}: {det}")
+        if cells or check_name not in CELL_CHECKS:
+            print(f"  [{outcome:^12s}] {check_name}: {det}")
+    if not cells:
+        print(f"  {len(CELL_CHECKS)} checks of the cell missions (until 03-12) skipped")
 
 
 def one_line(name):
@@ -766,14 +789,21 @@ def one_line(name):
         return None
     log = open(f['log'], errors='replace').read()
     c = section_cells(log)
-    if not c['attempts']:
+    pr = {}
+    if c['area']:                     # since 03-12-2026: goals and area seen instead of cells
+        summary = json.load(open(f['summary'])) if f['summary'] else {}
+        pr = (summary.get('mission_stats') or {}).get('progress') or {}
+        if 'goals_done' not in pr:
+            return None
+    elif not c['attempts']:
         return None
     seg = read_csv(f['segments'])
     r = section_return(log, [])
     dur = f"{c['duration_s'] / 60:5.1f} min" if c['duration_s'] else "    ? min"
     ret = f"{r['time_s']:4d} s" if r.get('time_s') is not None else "   - "
-    return (f"{name}  {dur}  cells {c['visited']:2d} visited {c['blocked']:2d} blocked  "
-            f"legs {len(seg):3d}  return {ret}  scans {len(f['scans']):3d}")
+    what = (f"goals {pr['goals_done']:2d} done, seen {pr.get('seen_area') or 0:3.0f}%" if c['area'] else
+            f"cells {c['visited']:2d} visited {c['blocked']:2d} blocked")
+    return f"{name}  {dur}  {what}  legs {len(seg):3d}  return {ret}  scans {len(f['scans']):3d}"
 
 
 def coverage_summary(points, log):
