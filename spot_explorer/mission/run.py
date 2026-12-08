@@ -27,8 +27,10 @@ from spot_explorer.records import (MISSION_CTX, MISSION_STATS, install_stdout_te
 from spot_explorer.robot import battery, connection, motion, photos
 from spot_explorer.robot.errors import ROBOT_ERRORS, optional
 
-# Where MissionMap/, MissionLogs/ and graph/ are created (the tests move it to a temporary folder).
-DATA_ROOT = REPO_ROOT
+# Where MissionMap/, MissionLogs/ and graph/ are created: the repository, or the folder in the
+# variable SPOT_DATA_ROOT (tools/sim_missions.sh: the simulated missions apart from the real
+# ones). The tests move it to a temporary folder.
+DATA_ROOT = os.environ.get('SPOT_DATA_ROOT') or REPO_ROOT
 
 
 def _emergency_shutdown(robot, command_client, recordingInterface, exc):
