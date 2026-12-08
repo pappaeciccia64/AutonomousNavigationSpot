@@ -44,6 +44,11 @@ Until 29-10-2026 the code was a flat set of Italian-named modules (`easy_walk.py
   imports them from bench_cruise (one copy, not two). Check: bench_cruise at 5 and 9 nodes/m2
   on the three scenarios, all goals done (686 and 1206 nodes, cycle 0.126 / 0.182 s median,
   0.209 / 0.471 s p90); profile_cycle on the open field.
+- **`tools/replay_cruise_ends.py`**: runs as it is (the 16 "out of the graph" ends of 04-11 and
+  09-11 planned again, a path from the robot in all; a mission of 06-12 with `--reason .`); only
+  the docstring named `--graph lattice`, an option of run_mission.py gone. Today's code no longer
+  ends a cruise "out of the graph" (it plans again from the robot): the default reason finds
+  the November missions, `--reason` the other ends.
 - **`tools/sim_sensor_viewer.py` opens on the kinematic simulator too.** The figure had two
   columns per camera and the IMU and text panels below were placed from that number: with no
   cameras (the kinematic simulator has none, nor lidar nor IMU) the IMU panel got no space and
