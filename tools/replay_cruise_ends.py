@@ -20,7 +20,7 @@ the edges taken out on the way.
 Limits: the cruise saves a scan every CRUISE_BUNDLE_STEP_M or so, so the scan used is up to a
 few seconds before the end and may not show what ended the cruise; the graph is rebuilt in
 full (in the mission it is updated incrementally). Since 03-12-2026 the graph has only random
-nodes: the missions with the lattice graph (before 22-10, or --graph lattice) are skipped.
+nodes: the missions with the lattice graph (before 22-10) are skipped.
 """
 import argparse
 import datetime
