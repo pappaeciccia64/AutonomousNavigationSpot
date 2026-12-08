@@ -44,6 +44,16 @@ Until 29-10-2026 the code was a flat set of Italian-named modules (`easy_walk.py
   imports them from bench_cruise (one copy, not two). Check: bench_cruise at 5 and 9 nodes/m2
   on the three scenarios, all goals done (686 and 1206 nodes, cycle 0.126 / 0.182 s median,
   0.209 / 0.471 s p90); profile_cycle on the open field.
+- **`varianti/event_driven_planning.py` reconnected** (a timing variant for Isaac): its hooks
+  `planning_cycle.plan_period()` and `CruisePlanner._skip_grid()` left the main code on 05-12.
+  Now it sets `PLAN_PERIOD_S` (0.03 s), takes the skip decision in `CruisePlanner._grid_time`
+  (right after the scan download: a grid already processed ends the cycle before the maps,
+  nothing published), counts the skips in `timing_summary`. The stop for no new plan stays at
+  3 x 0.4 s: it followed the variant's period (3 x 0.03 s, shorter than a cycle) and the cruise
+  stopped at almost every cycle (test_cruise scenario 5: 21 cruises for three goals; 1 with
+  1.2 s). Check: the skip rule in memory (new grid processed, the same skipped, the same after
+  1 s processed); a kinematic mission (99%, it never skips there: a new grid at every request);
+  its test (test_cruise with the variant on) ALL OK.
 - **`varianti/cruise_state_cache.py` reconnected** (a timing variant for Isaac): it hooked
   `CruiseSteps._cruise_state_client()`, taken out of the main code on 05-12 (it only returned
   `robot_state_client`). Now it wraps `GoalAttempt.__init__`: the attempt's
