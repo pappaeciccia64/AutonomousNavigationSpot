@@ -6,6 +6,7 @@
 #   tools/sim_missions.sh                                  # boxes and woods, serpentine and frontier, 6 x 8 m
 #   WORLDS="boxes forest_hills" GOALS=frontier tools/sim_missions.sh
 #   LENGTH=4 WIDTH=6 OUT=/some/dir tools/sim_missions.sh
+#   VARIANTS=a_star,ground_from_grid tools/sim_missions.sh # with variants of varianti/ (run.py --list)
 #
 # The mission logs go to $OUT (default: a new folder under /tmp). Exit status 1 if a mission
 # failed or printed a traceback.
@@ -16,6 +17,8 @@ LENGTH=${LENGTH:-6}
 WIDTH=${WIDTH:-8}
 PORT=${PORT:-8771}
 OUT=${OUT:-$(mktemp -d /tmp/sim_missions_XXXX)}
+# The mission program: run_mission.py, or varianti/run.py with the variants on (same arguments after --).
+if [ -n "$VARIANTS" ]; then RUN=(varianti/run.py --with "$VARIANTS" --); else RUN=(run_mission.py); fi
 mkdir -p "$OUT"
 bad=0
 for w in $WORLDS; do
@@ -24,7 +27,7 @@ for w in $WORLDS; do
     sp=$!
     sleep 3
     log="$OUT/mission_${g}_$w.log"
-    timeout 900 python3 run_mission.py --sim "127.0.0.1:$PORT" --length "$LENGTH" --width "$WIDTH" --goals "$g" > "$log" 2>&1
+    timeout 900 python3 "${RUN[@]}" --sim "127.0.0.1:$PORT" --length "$LENGTH" --width "$WIDTH" --goals "$g" > "$log" 2>&1
     rc=$?
     kill "$sp" 2>/dev/null; wait "$sp" 2>/dev/null
     tb=$(grep -ac Traceback "$log")
@@ -33,5 +36,5 @@ for w in $WORLDS; do
     [ "$rc" -ne 0 ] || [ "$tb" -ne 0 ] && bad=1
   done
 done
-echo "Logs in $OUT"
+echo "Logs in $OUT${VARIANTS:+ (variants: $VARIANTS)}"
 exit $bad
