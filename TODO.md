@@ -93,7 +93,8 @@ Order (decided with the user 05-12):
   - `sim_sensor_viewer.py`: done 08-12 (it crashed without cameras).
   - `bench_cruise.py`, `profile_cycle.py`: done 08-12 (scenarios on goals, one copy).
   - `replay_cruise_ends.py`: done 08-12 (it runs; docstring).
-  - Next: `bench_graph`;
+  - `bench_graph.py`: done 08-12 (it runs, nothing to change).
+  - Next:
     `varianti/tools/` (`bench_edges`, `bench_refresh`, `try_path`); `percorso/step03_edges.py`
     (local, imports `cells`); a simulator mission run from a copy of the repository leaves its
     `graph/` folder in the real repository (DATA_ROOT).
