@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-The batch_adjacency variant without the robot: in the scenarios of tests/test_cruise.py,
+The batch_adjacency variant without the robot: in scenarios 1, 2 and 5 of tests/test_cruise.py
+(open field, wall with a gap, three goals around a wall; tools/bench_cruise.run_scenario),
 at every edge refresh of the planning cycle the graph is copied and refreshed edge by edge
 (variant off) while the real one is refreshed in batch (variant on): neighbour lists (order
 included), validity, slopes and the counts of the refresh must be identical.
@@ -16,9 +17,9 @@ import time
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))    # varianti/
 ROOT = os.path.dirname(HERE)
-sys.path[:0] = [HERE, ROOT, os.path.join(ROOT, 'tests')]
+sys.path[:0] = [HERE, ROOT, os.path.join(ROOT, 'tests'), os.path.join(ROOT, 'tools')]
 
-import test_cruise as tc                                       # noqa: E402
+from bench_cruise import SCENARIOS, run_scenario               # noqa: E402
 from spot_explorer.planning import edge_evaluation as ee       # noqa: E402
 import batch_adjacency                                         # noqa: E402
 
@@ -48,12 +49,10 @@ def _both(self, *a, **k):
 
 def main():
     ee.EdgeEvaluation.refresh_local_edge_weights = _both
-    for name, args in (("open field", ([], (2.0, 2.0, 0.785), [(0, 1)])),
-                       ("wall with a gap", ([(5.0, 5.2, 0.0, 5.0), (5.0, 5.2, 6.2, 12.0)], (2.0, 2.0, 0.785), [(0, 1)])),
-                       ("three cells", ([(1.0, 5.5, 5.9, 6.1)], (2.0, 2.0, 0.785), [(0, 1), (1, 0), (1, 1)]))):
-        with contextlib.redirect_stdout(io.StringIO()):
-            tc.run(name, *args)
-        print(f"  {name}: {N['refreshes']} refreshes so far, {N['diffs']} different")
+    for key in SCENARIOS:
+        rules, err = run_scenario(key)
+        print(f"  {SCENARIOS[key][0]}: goals done {len(rules.done_pts)} of {len(rules.points)}, "
+              f"{N['refreshes']} refreshes so far, {N['diffs']} different" + (f"\n{err}" if err else ""))
     ok = N['refreshes'] > 20 and N['diffs'] == 0
     print(f"  [{'OK ' if ok else 'FAIL'}] {N['refreshes']} refreshes compared, {N['diffs']} with a difference")
     print(f"  refresh time: edge by edge {1000 * N['t_old'] / max(N['refreshes'], 1):.0f} ms, "
