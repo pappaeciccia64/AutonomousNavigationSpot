@@ -85,9 +85,15 @@ Order (decided with the user 05-12):
   ~1.5 min with --all. **Pending a decision**: 2 legs of 13-10 12:40 with the robot pitched
   20-23 degrees come out MODERATE (slope 0.191, 0.194; HARD from 0.20); replay_reference.json
   is regenerated once the invariants pass.
-- Then the tools.
-- `tools/behaviour_snapshot.py`, part `missions`: still imports test_mission's old names (the
-  perception part, the one used, does not): see it with the tools.
+- **The tools, one at a time (from 08-12).**
+  - `behaviour_snapshot.py`: done 08-12. Parts `missions` and `cruise` removed (fake
+    stop-and-go and cruise missions on cells, both gone); perception and replay stay. The
+    comparison of the variants moved to `sim_missions.sh` (`VARIANTS=...`).
+  - Next: `mission_report.py` (stale cell lines), `sim_sensor_viewer.py` (crash on the
+    kinematic simulator), `bench_cruise`, `profile_cycle`, `replay_cruise_ends`, `bench_graph`;
+    `varianti/tools/` (`bench_edges`, `bench_refresh`, `try_path`); `percorso/step03_edges.py`
+    (local, imports `cells`); a simulator mission run from a copy of the repository leaves its
+    `graph/` folder in the real repository (DATA_ROOT).
 
 ## Hand-off 03-12 (office PC, afternoon): where the cleanup stands
 
