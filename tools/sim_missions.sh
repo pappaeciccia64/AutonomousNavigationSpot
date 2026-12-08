@@ -8,8 +8,9 @@
 #   LENGTH=4 WIDTH=6 OUT=/some/dir tools/sim_missions.sh
 #   VARIANTS=a_star,ground_from_grid tools/sim_missions.sh # with variants of varianti/ (run.py --list)
 #
-# The mission logs go to $OUT (default: a new folder under /tmp). Exit status 1 if a mission
-# failed or printed a traceback.
+# The mission logs go to $OUT (default: a new folder under /tmp), and so do the mission data
+# (MissionLogs/, MissionMap/, graph/: SPOT_DATA_ROOT), not into the repository with the real
+# missions. Exit status 1 if a mission failed or printed a traceback.
 cd "$(dirname "$0")/.." || exit 1
 WORLDS=${WORLDS:-"boxes woods"}
 GOALS=${GOALS:-"serpentine frontier"}
@@ -20,6 +21,7 @@ OUT=${OUT:-$(mktemp -d /tmp/sim_missions_XXXX)}
 # The mission program: run_mission.py, or varianti/run.py with the variants on (same arguments after --).
 if [ -n "$VARIANTS" ]; then RUN=(varianti/run.py --with "$VARIANTS" --); else RUN=(run_mission.py); fi
 mkdir -p "$OUT"
+export SPOT_DATA_ROOT="${SPOT_DATA_ROOT:-$OUT}"
 bad=0
 for w in $WORLDS; do
   for g in $GOALS; do
