@@ -35,6 +35,15 @@ Until 29-10-2026 the code was a flat set of Italian-named modules (`easy_walk.py
   the cruise (blocks in cruise, goals refused, goals left for the attempt, edges dropped while
   walking). Check: the report of all 125 missions in `MissionLogs/` and `--all` before and after:
   the cell missions differ only in the counters line.
+- **`tools/bench_cruise.py` and `tools/profile_cycle.py` run again.** Both called
+  `test_cruise.run` with a start and cells (today: goals in metres) and bench_cruise changed the
+  density by replacing `build_mission_graph` with a `sampling='random'` argument gone with the
+  lattice. The scenarios are now those of `test_cruise.py` (1 open field, 2 wall with a gap, 5
+  three goals around a wall) with goals in metres, run by `bench_cruise.run_scenario` through
+  `fake_world.goal_scenario`, the density through `fake_world.world_graph`; profile_cycle
+  imports them from bench_cruise (one copy, not two). Check: bench_cruise at 5 and 9 nodes/m2
+  on the three scenarios, all goals done (686 and 1206 nodes, cycle 0.126 / 0.182 s median,
+  0.209 / 0.471 s p90); profile_cycle on the open field.
 - **`tools/sim_sensor_viewer.py` opens on the kinematic simulator too.** The figure had two
   columns per camera and the IMU and text panels below were placed from that number: with no
   cameras (the kinematic simulator has none, nor lidar nor IMU) the IMU panel got no space and
