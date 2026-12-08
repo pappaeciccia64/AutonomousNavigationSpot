@@ -163,13 +163,11 @@ on the real robot the gain (Isaac's sensor is valid at any distance). Then decid
 
 ## Variants to reconnect (varianti/, after Isaac, when one is wanted)
 
-`python3 varianti/check.py` (08-12): only `sleep_between_turns` passes.
+`python3 varianti/check.py` (08-12): `sleep_between_turns` and `batch_adjacency` pass.
 - `a_star`, `cruise_state_cache`, `event_driven_planning`, `ground_from_grid`: their hooks point
   to functions gone in the cleanup (`PRM._path_heuristic`, `CruiseSteps._cruise_state_client`,
   `planning_cycle.plan_period`, `LocalGrid._ground_z_of_grid`); the timing ones are wanted for
   Isaac (SIMULATOR.md, point 3). A* waits anyway (idea 4 below).
-- `batch_adjacency`: the variant runs (`VARIANTS=batch_adjacency tools/sim_missions.sh`), its
-  test still calls `test_cruise.run` with a start and cells (as bench_cruise did before 08-12).
 - `edge_by_edge_slopes`: its test is `test_replay` with the variant on, so it fails with the
   HARD gait invariant (Wednesday, point 5), not because of the variant.
 
