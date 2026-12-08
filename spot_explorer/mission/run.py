@@ -6,12 +6,9 @@ import sys
 import time
 import traceback
 from datetime import datetime
-from time import sleep
 from types import SimpleNamespace
 
-import bosdyn.client
 import bosdyn.client.lease
-import bosdyn.client.util
 from bosdyn.client.robot_command import RobotCommandBuilder, RobotCommandClient, blocking_stand
 
 from spot_explorer import REPO_ROOT
@@ -32,6 +29,16 @@ from spot_explorer.robot.errors import ROBOT_ERRORS, optional
 # ones). The tests move it to a temporary folder.
 DATA_ROOT = os.environ.get('SPOT_DATA_ROOT') or REPO_ROOT
 
+# Where the goals come from (--goals, config.MISSION_GOALS): the mission class of each mode.
+GOAL_MODES = {'serpentine': serpentine.SerpentineMission, 'frontier': frontier.FrontierMission}
+
+
+def _sit_and_power_off(robot, command_client):
+    """Sit the robot down (the command has 20 s, 3 s are waited) and power off the motors."""
+    command_client.robot_command(RobotCommandBuilder.synchro_sit_command(), end_time_secs=time.time() + 20)
+    time.sleep(3)
+    robot.power_off(cut_immediately=False)
+
 
 def _emergency_shutdown(robot, command_client, recordingInterface, exc):
     """
@@ -51,10 +58,7 @@ def _emergency_shutdown(robot, command_client, recordingInterface, exc):
     if not fallen:
         try:
             motion.stop_robot(command_client, reason="mission interrupted")
-            command_client.robot_command(RobotCommandBuilder.synchro_sit_command(),
-                                         end_time_secs=time.time() + 20)
-            sleep(3)
-            robot.power_off(cut_immediately=False)
+            _sit_and_power_off(robot, command_client)
             ML.emergency_powered_off()
         except BaseException as e:      # emergency: any error, the next steps still run
             ML.emergency_sit_failed(e)
@@ -86,10 +90,6 @@ def _mission_folders():
     os.makedirs(mission_map_folder, exist_ok=True)
     os.makedirs(mission_log_folder, exist_ok=True)
     return graph_folder, mission_map_folder, mission_log_folder
-
-
-# Where the goals come from (--goals, config.MISSION_GOALS): the mission class of each mode.
-GOAL_MODES = {'serpentine': serpentine.SerpentineMission, 'frontier': frontier.FrontierMission}
 
 
 def _mission_area(options):
@@ -155,9 +155,7 @@ def _close_mission(robot, robot_state_client, command_client, recordingInterface
             ML.wp0_return_battery(pct0, pct1, t_close['return to wp_0'])
 
     t = time.perf_counter()
-    command_client.robot_command(RobotCommandBuilder.synchro_sit_command(), end_time_secs=time.time() + 20)
-    sleep(3)
-    robot.power_off(cut_immediately=False)
+    _sit_and_power_off(robot, command_client)
     t_close['sit and power off'] = time.perf_counter() - t
 
     t = time.perf_counter()
@@ -363,30 +361,27 @@ def _parse_args(argv=None):
     return a
 
 
+# The arguments that replace a value of the code for this mission: argument -> (module, name).
+ARGUMENT_VALUES = {'distribution': (P, 'MISSION_RANDOM_DISTRIBUTION'),
+                   'density': (P, 'MISSION_RANDOM_DENSITY'),
+                   'seed': (P, 'MISSION_RANDOM_SEED'),
+                   'min_edge': (P, 'PRM_MIN_EDGE_M'),
+                   'max_edge': (P, 'PRM_MAX_EDGE_M'),
+                   'goals': (P, 'MISSION_GOALS'),
+                   'seen_range': (P, 'SEEN_RANGE_M'),
+                   'frontier_beyond': (frontier, 'FRONTIER_BEYOND_M'),
+                   'plan_period': (planning_cycle, 'PLAN_PERIOD_S')}
+
+
 def main():
     args = _parse_args()
-    if args.distribution is not None:
-        P.MISSION_RANDOM_DISTRIBUTION = args.distribution
-    if args.density is not None:
-        P.MISSION_RANDOM_DENSITY = float(args.density)
-    if args.seed is not None:
-        P.MISSION_RANDOM_SEED = int(args.seed)
-    if args.min_edge is not None:
-        P.PRM_MIN_EDGE_M = float(args.min_edge)
-    if args.max_edge is not None:
-        P.PRM_MAX_EDGE_M = float(args.max_edge)
+    for arg, (module, name) in ARGUMENT_VALUES.items():
+        if getattr(args, arg) is not None:
+            setattr(module, name, getattr(args, arg))
 
     options = SimpleNamespace()
     options.length_m, options.width_m = args.length, args.width
     options.start_position = args.start
-    if args.goals is not None:
-        P.MISSION_GOALS = args.goals
-    if args.frontier_beyond is not None:
-        frontier.FRONTIER_BEYOND_M = args.frontier_beyond
-    if args.seen_range is not None:
-        P.SEEN_RANGE_M = args.seen_range
-    if args.plan_period is not None:
-        planning_cycle.PLAN_PERIOD_S = args.plan_period
     # The area is checked here, before connecting to the robot.
     try:
         _mission_area(options)
@@ -409,8 +404,6 @@ def main():
         ML.fall(exc)
         return False
     except Exception as exc:            # the outermost level: the emergency already ran, report and exit
-        logger = bosdyn.client.util.get_logger()
-        logger.error('The mission was interrupted by an exception: %r', exc)
         ML.mission_exception(exc, traceback.format_exc())
         return False
     finally:
