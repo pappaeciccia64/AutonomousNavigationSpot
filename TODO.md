@@ -184,6 +184,11 @@ on the real robot the gain (Isaac's sensor is valid at any distance). Then decid
   once for all missions makes no sense while the area is tied to the start pose.
 - `sim/README_SIM.md:55`: `run_mission.py --sim --rows 2 --cols 3`, options gone on 03-12
   (`--length`, `--width`): his file.
+- For his review of `andrea-branch`, after Isaac: the description of how the code runs and its
+  flowcharts made again on today's code (serpentine and frontier, `GoalAttempt`, the cruise).
+  The ones of 16-11 describe the cell code: `~/spotSDK/v2/codice_a_celle_16-11/`
+  (`ciclo_esecuzione_spot_explorer.md`, `diagrammi_spot_explorer/`, outside the repository;
+  `build.py` makes the diagrams from .dot with Graphviz and can be reused).
 
 ---
 
