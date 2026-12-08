@@ -108,6 +108,40 @@ def log_time(line):
     return int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3)) if m else None
 
 
+STEEP_PITCH_DEG = 18.0            # nose above this: the gait must be HARD (check 3)
+
+
+def cruise_tilt(log, trajectory):
+    """
+    The cruise samples of trajectory.csv with the gait level in force: [(pitch_abs_deg, tier,
+    seconds, x, y)]. The level is the last '[GAIT] Terrain level' line of the log before the
+    sample; seconds = time to the next sample (at most 1 s). The log has the time of day, the
+    CSV seconds since 1970: the CSV time is turned into a time of day here, shifted by the
+    whole quarter hours between the first line of the log and the first sample (the clock of
+    the CORE I/O may be in another time zone). A mission across midnight would come out wrong.
+    """
+    import time as _time
+    gaits = [(log_time(l), m.group(1)) for l in log.splitlines()
+             for m in [re.search(r'\[GAIT\] Terrain level: (\w+)', l)] if m and log_time(l) is not None]
+    rows = [r for r in trajectory if r.get('move') == 'cruise' and r.get('pitch_deg') not in (None, '', 'nan')]
+    t0 = next((log_time(l) for l in log.splitlines() if log_time(l) is not None), None)
+    if not rows or t0 is None:
+        return []
+
+    def tod(r):
+        lt = _time.localtime(float(r['time']))
+        return lt.tm_hour * 3600 + lt.tm_min * 60 + lt.tm_sec + float(r['time']) % 1
+
+    shift = round((t0 - tod(rows[0])) / 900.0) * 900.0
+    out = []
+    for k, r in enumerate(rows):
+        t = tod(r) + shift
+        tier = next((g for tg, g in reversed(gaits) if tg <= t), '?')
+        dt = min(float(rows[k + 1]['time']) - float(r['time']), 1.0) if k + 1 < len(rows) else 0.0
+        out.append((abs(float(r['pitch_deg'])), tier, max(dt, 0.0), float(r['x']), float(r['y'])))
+    return out
+
+
 # --------------------------------------------------------------------------------------
 # Sezioni
 # --------------------------------------------------------------------------------------
@@ -385,7 +419,7 @@ def _graph_route(gdir, start_name):
     return None
 
 
-def section_checks(log, segments):
+def section_checks(log, segments, trajectory=()):
     """
     Checks of the features never tried on the robot (see FIELD_TEST.md): for each one
     (name, outcome, detail). Outcome: 'OK', 'DA GUARDARE' (to look at), 'NON SCATTATO'
@@ -426,10 +460,29 @@ def section_checks(log, segments):
     # 3. Slope with the body and gaits: steep legs must be HARD.
     pitch = [(float(r['pitch_peak_abs_deg']), r.get('tier', '?')) for r in segments
              if r.get('pitch_peak_abs_deg') not in (None, '', 'nan')]
-    if not pitch:
+    tilt = [] if pitch else cruise_tilt(log, trajectory)
+    if tilt:                          # no legs (cruise only, since 28-11-2026): the cruise samples
+        steep = [x for x in tilt if x[0] > STEEP_PITCH_DEG]
+        miss = [x for x in steep if x[1] != 'HARD']
+        per_tier = Counter()
+        for _p, t, dt, _x, _y in tilt:
+            per_tier[t] += dt
+        det = (f"cruise: max pitch {max(x[0] for x in tilt):.1f} degrees; time per gait: "
+               + ", ".join(f"{t} {per_tier.get(t, 0.0):.0f} s" for t in ('PLAIN', 'MODERATE', 'HARD', '?')
+                           if t != '?' or per_tier.get('?')))
+        if not steep:
+            out.append(("Slope with the body and gaits", 'NOT TRIGGERED',
+                        f"no cruise sample with the nose above {STEEP_PITCH_DEG:.0f} degrees ({det})"))
+        else:
+            where = ", ".join(f"({x:.1f}, {y:.1f}) {p:.0f} deg {t}" for p, t, _dt, x, y in miss[:5])
+            out.append(("Slope with the body and gaits", 'OK' if not miss else 'CHECK',
+                        f"{len(steep)} cruise samples ({sum(x[2] for x in steep):.1f} s) with the nose above "
+                        f"{STEEP_PITCH_DEG:.0f} degrees, {len(miss)} ({sum(x[2] for x in miss):.1f} s) not in HARD"
+                        + (f" (at {where})" if miss else "") + f"; {det}; expected: all in HARD"))
+    elif not pitch:
         out.append(("Slope with the body and gaits", 'NOT TRIGGERED', "no leg with recorded tilt"))
     else:
-        steep = [(p, t) for p, t in pitch if p > 18.0]
+        steep = [(p, t) for p, t in pitch if p > STEEP_PITCH_DEG]
         miss = [p for p, t in steep if t != 'HARD']
         veto = [int(a) + int(b) for a, b in re.findall(
             r'\[(?:PENDENZE|SLOPES)\] (?:costruzione|build): (?:archi vetati per pendenza|edges vetoed for slope) -- (?:longitudinale|longitudinal) (\d+) .*?(?:laterale|lateral) (\d+)', log)]
@@ -776,7 +829,7 @@ def report(name):
 
     print("\nTest checks (features never tried on the robot, see FIELD_TEST.md):")
     cells = c['area'] is None
-    for check_name, outcome, det in section_checks(log, read_csv(f['segments'])):
+    for check_name, outcome, det in section_checks(log, read_csv(f['segments']), read_csv(f['trajectory'])):
         if cells or check_name not in CELL_CHECKS:
             print(f"  [{outcome:^12s}] {check_name}: {det}")
     if not cells:
