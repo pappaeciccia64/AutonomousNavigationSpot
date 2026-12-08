@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """
 Field test of the path command of the continuous motion (motion.PathCommand) on the real
-robot, outside the mission: the robot walks a fixed shape drawn from where it stands,
+robot or in the simulator, outside the mission: the robot walks a fixed shape drawn from where it stands,
 the path is sent again every --resend seconds as the cruise will do, and every poll is
 written to a CSV. At the end: time, metres, distance from the line (max and mean), time
 spent standing.
 
-    python3 tools/try_path.py --shape L --size 1.5            # forward 1.5 m, then left 1.5 m
-    python3 tools/try_path.py --shape zigzag --size 1.0 --right
-    python3 tools/try_path.py --shape square --stop-and-go    # same shape with today's legs
+    python3 varianti/tools/try_path.py --shape L --size 1.5        # forward 1.5 m, then left 1.5 m
+    python3 varianti/tools/try_path.py --shape zigzag --size 1.0 --right
+    python3 varianti/tools/try_path.py --shape soft --sim 127.0.0.1:8765    # in the simulator
 
 Shapes (from the robot, x forward, y left; --right mirrors them):
   line     forward size
@@ -19,9 +19,12 @@ Shapes (from the robot, x forward, y left; --right mirrors them):
 The points of the shape are printed before starting, with the corners in degrees.
 
 Needs a free area of about size x size around the shape (2 x size for zigzag). Ctrl+C
-stops the robot. At the end the robot sits down and powers off.
+stops the robot. At the end the robot sits down and powers off. The CSV goes to MissionLogs/
+of the current folder. The stop-and-go comparison (--stop-and-go, with navigate_to) went with
+the stop-and-go: varianti/tools/run_stop_and_go_mission.sh runs that code.
 """
 import argparse
+import contextlib
 import csv
 import os
 import sys
@@ -89,21 +92,6 @@ def run_path(pc, spot_path, args, writer):
             last_send = now
 
 
-def run_stop_and_go(spot_path, rsc, cc, args, writer):
-    t0, travelled = time.time(), 0.0
-    for tx, ty in spot_path:
-        x, y, _, rot = connection.getPosition(rsc)
-        ok, d, _ = motion.navigate_to(tx, ty, x, y, rsc, cc, SimpleNamespace(rotation=rot),
-                                      max_linear_vel=args.speed, max_angular_vel=args.turn_speed)
-        travelled += d
-        x, y, _, rot = connection.getPosition(rsc)
-        writer.writerow([f"{time.time() - t0:.2f}", f"{x:.3f}", f"{y:.3f}", "", "", f"{travelled:.3f}",
-                         'arrived' if ok else 'failed', ""])
-        if not ok:
-            return dict(status='failed', travelled=travelled), time.time() - t0
-    return dict(status='arrived', travelled=travelled), time.time() - t0
-
-
 def summary(csv_path, path_len, elapsed, r):
     rows = list(csv.reader(open(csv_path)))[1:]
     print(f"\n[TRY] End: {r['status']} in {elapsed:.1f} s, {r['travelled']:.2f} m walked "
@@ -134,17 +122,21 @@ def main():
     ap.add_argument('--hold', type=float, default=motion.PATH_HOLD_S,
                     help=f'dead man, seconds (default {motion.PATH_HOLD_S})')
     ap.add_argument('--poll', type=float, default=0.1, help='seconds between two polls (default 0.1)')
-    ap.add_argument('--stop-and-go', action='store_true', help="same shape with today's legs (navigate_to)")
     ap.add_argument('--hostname', default='192.168.80.3')
+    ap.add_argument('--sim', metavar='HOST:PORT', default=None,
+                    help='the simulated robot instead of the real one (as run_mission.py --sim)')
     args = ap.parse_args()
     if args.resend >= args.hold:
         ap.error("--resend must be shorter than --hold, or the command expires between two sends")
 
     options = SimpleNamespace(name='tryPath', hostname=args.hostname, verbose=False,
-                              recording_user_name='', recording_session_name='tryPath')
+                              recording_user_name='', recording_session_name='tryPath', sim=args.sim)
     robot, lease_client, rsc, _ = connection.setLogInfo(options)
     estop = connection.SimpleEstop(robot, 'tryPath_estop')
-    with bosdyn.client.lease.LeaseKeepAlive(lease_client, must_acquire=True, return_at_exit=True):
+    # The simulated robot has no lease service (as in mission/run.py).
+    keep = (contextlib.nullcontext() if getattr(robot, 'is_sim', False) else
+            bosdyn.client.lease.LeaseKeepAlive(lease_client, must_acquire=True, return_at_exit=True))
+    with keep:
         cc = robot.ensure_client(RobotCommandClient.default_service_name)
         robot.time_sync.wait_for_sync()
         robot.power_on()
@@ -161,22 +153,18 @@ def main():
               f"(on the spot above {motion.PATH_TURN_IN_PLACE_DEG:.0f})")
         print("[TRY] Points from the robot: " + ", ".join(f"({px:.2f}, {(-py if args.right else py):.2f})"
                                                        for px, py in local))
-        mode = 'stop_and_go' if args.stop_and_go else 'path'
         os.makedirs('MissionLogs', exist_ok=True)
-        csv_path = os.path.join('MissionLogs', f"try_path_{mode}_{args.shape}_{time.strftime('%d-%m-%Y_%H-%M-%S')}.csv")
+        csv_path = os.path.join('MissionLogs', f"try_path_{args.shape}_{time.strftime('%d-%m-%Y_%H-%M-%S')}.csv")
         input("[TRY] Area free? Enter to start, Ctrl+C to give up... ")
         r, elapsed = None, 0.0
         try:
             with open(csv_path, 'w', newline='') as f:
                 w = csv.writer(f)
                 w.writerow(['t_s', 'x', 'y', 'yaw_deg', 'deviation_cm', 'travelled_m', 'status', 'sends'])
-                if args.stop_and_go:
-                    r, elapsed = run_stop_and_go(spot_path, rsc, cc, args, w)
-                else:
-                    r, elapsed = run_path(pc, spot_path, args, w)
-                    pts = pc.points
-                    print(f"[TRY] Last trajectory sent: {len(pts)} points, {pts[-1][3]:.1f} s; "
-                          f"{pc.sends} sends; max distance from the line {100 * pc.max_deviation:.1f} cm")
+                r, elapsed = run_path(pc, spot_path, args, w)
+                pts = pc.points
+                print(f"[TRY] Last trajectory sent: {len(pts)} points, {pts[-1][3]:.1f} s; "
+                      f"{pc.sends} sends; max distance from the line {100 * pc.max_deviation:.1f} cm")
         except KeyboardInterrupt:
             print("\n[TRY] Interrupted by hand.")
         finally:
