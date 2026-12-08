@@ -44,6 +44,13 @@ Until 29-10-2026 the code was a flat set of Italian-named modules (`easy_walk.py
   imports them from bench_cruise (one copy, not two). Check: bench_cruise at 5 and 9 nodes/m2
   on the three scenarios, all goals done (686 and 1206 nodes, cycle 0.126 / 0.182 s median,
   0.209 / 0.471 s p90); profile_cycle on the open field.
+- **Three ramp worlds for the HARD gait threshold** (`sim/worlds/ramp_8deg.json`, `ramp_11deg`,
+  `ramp_14deg`: one ramp uphill ahead, 15, 20, 25%, no obstacles; new files in Gian's folder, his
+  code untouched). The worlds had one ramp each, 12-20% and full of obstacles, none above the
+  threshold 0.20 (11.3 deg). Kinematic preview (serpentine, 10 x 4 m): 8.5 deg MODERATE; 11.3 deg
+  the plane estimate 0.199-0.200, MODERATE and HARD in turn; 14 deg estimate 0.229 for a true
+  0.25, HARD. SIMULATOR.md point 5; its line on the `varianti` branch corrected (the folder is
+  in the repository).
 - **`varianti/variant_tests/test_batch_adjacency.py`** runs again: it called `test_cruise.run`
   with a start and cells; now scenarios 1, 2 and 5 through `bench_cruise.run_scenario`. 243
   refreshes compared edge by edge against in batch, 0 different, all goals done. The other
