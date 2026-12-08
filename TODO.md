@@ -97,9 +97,9 @@ Order (decided with the user 05-12):
   - `varianti/tools/bench_edges.py`, `bench_refresh.py`: done 08-12 (they run at the tag
     `switches-before-cleanup-2026-11-20` with `varianti/tools/run_at_tag.sh`).
   - `varianti/tools/try_path.py`: done 08-12 (no --stop-and-go, --sim added).
-  - Next: `percorso/step03_edges.py`
-    (local, imports `cells`); a simulator mission run from a copy of the repository leaves its
-    `graph/` folder in the real repository (DATA_ROOT).
+  - `percorso/step03_edges.py` (local, not in git): done 08-12 (the mission area from the log).
+  - The empty `graph/` folders of the simulator checks: not DATA_ROOT, a link in the session's
+    own check script (fixed 08-12).
 
 ## Hand-off 03-12 (office PC, afternoon): where the cleanup stands
 
