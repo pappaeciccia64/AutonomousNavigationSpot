@@ -95,9 +95,7 @@ GOAL_MODES = {'serpentine': serpentine.SerpentineMission, 'frontier': frontier.F
 def _mission_area(options):
     """The mission area (area.MissionArea): --length/--width and --start, else config.
     ValueError if not valid."""
-    length = getattr(options, 'length_m', None)
-    width = getattr(options, 'width_m', None)
-    start = getattr(options, 'start_position', None)
+    length, width, start = options.length_m, options.width_m, options.start_position
     source = ", ".join(f"{what} from {'the arguments' if v is not None else 'config'}"
                        for what, v in (("length", length), ("width", width), ("start", start)))
     env = area.MissionArea.for_start(P.MISSION_LENGTH_M if length is None else length,
@@ -110,17 +108,17 @@ def _close_mission(robot, robot_state_client, command_client, recordingInterface
     """After the summary: GraphNav map closure, return to wp_0, sit, power off, map
     download. Not counted in any [TIMING] entry: it is measured separately and printed
     at closure."""
-    _t_close = {}
-    _t = time.perf_counter()
+    t_close = {}
+    t = time.perf_counter()
     try:
-        _wp0_id = next((w.id for w in recordingInterface._get_graph(force_refresh=True).waypoints
+        wp0_id = next((w.id for w in recordingInterface._get_graph(force_refresh=True).waypoints
                         if w.annotations.name == "wp_0"), None)
-        _xy_end = connection.getPosition(robot_state_client)[:2]
+        xy_end = connection.getPosition(robot_state_client)[:2]
     except ROBOT_ERRORS as e:
         ML.run_closure_positions_not_readable(e)
-        _wp0_id, _xy_end = None, None
+        wp0_id, xy_end = None, None
     map_shortcuts.graphnav_add_shortcuts(recordingInterface, "before the return to wp_0",
-                                         map_edges=True, target_wp_id=_wp0_id, robot_xy=_xy_end)
+                                         map_edges=True, target_wp_id=wp0_id, robot_xy=xy_end)
     recordingInterface.auto_close_loops(True, False)
     recordingInterface.stop_recording()
     # Spot's loop closure only once, before anchoring: its edges, verified on the scans,
@@ -129,13 +127,13 @@ def _close_mission(robot, robot_state_client, command_client, recordingInterface
     map_shortcuts.graphnav_add_shortcuts(recordingInterface, "map closure", map_edges=False,
                                          loop_closure_s=P.GRAPHNAV_SDK_LOOP_BUDGET_FINAL_S)
     recordingInterface.optimize_anchoring()
-    _t_close['map closure and anchoring'] = time.perf_counter() - _t
+    t_close['map closure and anchoring'] = time.perf_counter() - t
 
-    _t = time.perf_counter()
+    t = time.perf_counter()
     monitor = MISSION_CTX.get('battery')
     if monitor is not None:
         monitor.check("start of the return to wp_0")
-    _pct0 = MISSION_STATS.get('battery_last_pct')
+    pct0 = MISSION_STATS.get('battery_last_pct')
     wp0_outcome = navigation.graphnav_return_to_start(recordingInterface, robot_state_client, command_client)
     if wp0_outcome in ('arrived', 'near'):
         # Even when stopped near wp_0 the tag is searched: it measures the drift of the whole mission.
@@ -147,32 +145,33 @@ def _close_mission(robot, robot_state_client, command_client, recordingInterface
                                                              command_client, measure['offset'])
     if wp0_outcome != 'arrived':
         ML.wp0_return_failed()
-    _t_close['return to wp_0'] = time.perf_counter() - _t
+    t_close['return to wp_0'] = time.perf_counter() - t
     if monitor is not None:
         monitor.check("end of the return to wp_0")
-        _pct1 = MISSION_STATS.get('battery_last_pct')
-        if _pct0 is not None and _pct1 is not None:
+        pct1 = MISSION_STATS.get('battery_last_pct')
+        if pct0 is not None and pct1 is not None:
             # What the return costs: used to tune BATTERY_RETURN_PCT.
-            MISSION_STATS['battery_wp0_return_pct'] = round(_pct0 - _pct1, 1)
-            ML.wp0_return_battery(_pct0, _pct1, _t_close['return to wp_0'])
+            MISSION_STATS['battery_wp0_return_pct'] = round(pct0 - pct1, 1)
+            ML.wp0_return_battery(pct0, pct1, t_close['return to wp_0'])
 
-    _t = time.perf_counter()
+    t = time.perf_counter()
     command_client.robot_command(RobotCommandBuilder.synchro_sit_command(), end_time_secs=time.time() + 20)
     sleep(3)
     robot.power_off(cut_immediately=False)
-    _t_close['sit and power off'] = time.perf_counter() - _t
+    t_close['sit and power off'] = time.perf_counter() - t
 
-    _t = time.perf_counter()
+    t = time.perf_counter()
     recordingInterface.download_full_graph()
-    _t_close['map download'] = time.perf_counter() - _t
+    t_close['map download'] = time.perf_counter() - t
 
-    ML.closure_timing(_t_close)
+    ML.closure_timing(t_close)
 
 
-def easy_walk(options):
-    """The whole mission: robot and GraphNav start-up, graph, exploration (Mission), final scan, summary, return to the start and power-off."""
+def run_one_mission(options):
+    """The whole mission: robot and GraphNav start-up, graph, exploration (Mission), final scan,
+    summary, return to the start and power-off."""
     robot, lease_client, robot_state_client, client_metadata = connection.setLogInfo(options)
-    if getattr(options, 'no_estop', False):
+    if options.no_estop:
         estop = None
         ML.run_no_estop()
     else:
@@ -194,6 +193,10 @@ def easy_walk(options):
         # Folders and log created at once, so the copy of the output to file (mission_log.txt)
         # also captures the whole start-up and graph construction.
         graph_folder, mission_folder, mission_log_folder = _mission_folders()
+        # The GraphNav map goes to the mission folder from now on, also when an emergency in the
+        # start-up downloads it (before, the folder was set after the graph: the map of an early
+        # emergency went to the current folder).
+        recordingInterface.set_download_filepath(graph_folder)
         MISSION_CTX['mission_folder'] = mission_folder
         install_stdout_tee(os.path.join(mission_log_folder, "mission_log.txt"))
         MISSION_CTX['log_folder'] = mission_log_folder
@@ -220,7 +223,6 @@ def easy_walk(options):
             MISSION_CTX['battery'] = battery.BatteryMonitor(robot_state_client)
             MISSION_CTX['battery'].check("start")
 
-            # Grids and local maps all come from Spot's cameras (no Velodyne).
             recordingInterface.clear_map()
             recordingInterface.start_recording()
 
@@ -235,8 +237,8 @@ def easy_walk(options):
             else:
                 ML.no_starting_fiducial()
 
-            env, _area_source = _mission_area(options)
-            ML.mission_area(env, _area_source)
+            env, area_source = _mission_area(options)
+            ML.mission_area(env, area_source)
             # test_replay reads the [CONFIG] Graph line (see missionLog.mission_graph_config).
             ML.mission_graph_config()
             recordingInterface.create_default_waypoint()
@@ -260,8 +262,6 @@ def easy_walk(options):
             verification_tracker = safe_frontier.ArcVerificationTracker()
             MISSION_CTX['tracker'] = verification_tracker
             verification_tracker.start()
-
-            recordingInterface.set_download_filepath(graph_folder)
 
             mission_class = GOAL_MODES[P.MISSION_GOALS]
             ML.run_config_goals()
@@ -350,6 +350,12 @@ def _parse_args(argv=None):
             p.error(f"--start: {e}")
     if a.density is not None and a.density <= 0:
         p.error("--density must be positive")
+    if a.frontier_beyond is not None and a.frontier_beyond < 0:
+        p.error("--frontier-beyond must be 0 or more")
+    if a.seen_range is not None and a.seen_range <= 0:
+        p.error("--seen-range must be more than 0")
+    if a.plan_period is not None and a.plan_period <= 0:
+        p.error("--plan-period must be more than 0")
     lo = P.PRM_MIN_EDGE_M if a.min_edge is None else a.min_edge
     hi = P.PRM_MAX_EDGE_M if a.max_edge is None else a.max_edge
     if lo <= 0 or hi < lo:
@@ -376,16 +382,10 @@ def main():
     if args.goals is not None:
         P.MISSION_GOALS = args.goals
     if args.frontier_beyond is not None:
-        if args.frontier_beyond < 0:
-            sys.exit("--frontier-beyond must be 0 or more")
         frontier.FRONTIER_BEYOND_M = args.frontier_beyond
     if args.seen_range is not None:
-        if args.seen_range <= 0:
-            sys.exit("--seen-range must be more than 0")
         P.SEEN_RANGE_M = args.seen_range
     if args.plan_period is not None:
-        if args.plan_period <= 0:
-            sys.exit("--plan-period must be more than 0")
         planning_cycle.PLAN_PERIOD_S = args.plan_period
     # The area is checked here, before connecting to the robot.
     try:
@@ -393,7 +393,7 @@ def main():
     except ValueError as e:
         ML.run_config_area_not_valid(e)
         sys.exit(2)
-    options.name = "easyWalk"
+    options.name = "spot_explorer"
     options.hostname = args.hostname
     options.sim = args.sim          # None = the real robot at hostname
     options.no_estop = args.no_estop
@@ -403,7 +403,7 @@ def main():
     options.download_filepath = os.getcwd()
 
     try:
-        easy_walk(options)
+        run_one_mission(options)
         return True
     except motion.RobotFallenError as exc:
         ML.fall(exc)
@@ -419,5 +419,4 @@ def main():
 
 
 if __name__ == '__main__':
-    if not main():
-        sys.exit(1)
+    sys.exit(0 if main() else 1)
