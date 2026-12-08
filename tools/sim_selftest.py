@@ -58,7 +58,6 @@ def main():
     from bosdyn.client.frame_helpers import (GROUND_PLANE_FRAME_NAME, VISION_FRAME_NAME,
                                              get_a_tform_b)
     from bosdyn.client.robot_command import RobotCommandClient, blocking_stand
-    from spot_explorer import config as P
     from spot_explorer.graphnav import apriltags, map_recording, navigation
     from spot_explorer.graphnav.localization import graphnav_localization
     from spot_explorer.perception import spot_grid
@@ -300,9 +299,8 @@ def main():
             r0 = rec.create_default_waypoint()  # FIX 03-12: no cell arguments (the cells are gone)
             check(bool(r0) and 'wp_0' in rec.waypoint_poses, "waypoint wp_0 created")
             for dx, dy in ((1.0, 0.0), (1.0, 1.0)):
-                x, y, _, q = connection.getPosition(rsc)
-                motion.navigate_to(x0 + dx, y0 + dy, x, y, rsc, cmd, SimpleNamespace(rotation=q),
-                                   max_linear_vel=0.5, max_angular_vel=0.6)
+                motion.move_to_world_point_without_turning(x0 + dx, y0 + dy, 'vision', cmd, rsc,
+                                                           max_linear_vel=0.5, max_angular_vel=0.6)
             rec.create_default_waypoint()  # FIX 03-12: no cell arguments
             graph = rec._get_graph(force_refresh=True)
             names = [w.annotations.name for w in graph.waypoints]
