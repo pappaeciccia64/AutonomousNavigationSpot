@@ -44,6 +44,14 @@ Until 29-10-2026 the code was a flat set of Italian-named modules (`easy_walk.py
   imports them from bench_cruise (one copy, not two). Check: bench_cruise at 5 and 9 nodes/m2
   on the three scenarios, all goals done (686 and 1206 nodes, cycle 0.126 / 0.182 s median,
   0.209 / 0.471 s p90); profile_cycle on the open field.
+- **`varianti/tools/run_at_tag.sh <tag> <script> [args]`**: a tool of an older version of the
+  code run on that code (temporary worktree, the mission data folders of this checkout in place
+  of the tag's). For bench_edges and bench_refresh, which compare switches removed on 20-11 and
+  only run at the tag `switches-before-cleanup-2026-11-20`: by hand the links ended up inside
+  the data folders the tag has in git, and bench_edges said "SAME RESULT" on 0 cycles. Check:
+  bench_edges --max-scans 150 on 04-11 16:52, 24 cruise cycles compared, same result. The tag
+  pushed to GitHub (it was on this PC only). varianti/README.md: the old git history of
+  varianti/ was deleted on 08-12.
 - **`tools/replay_cruise_ends.py`**: runs as it is (the 16 "out of the graph" ends of 04-11 and
   09-11 planned again, a path from the robot in all; a mission of 06-12 with `--reason .`); only
   the docstring named `--graph lattice`, an option of run_mission.py gone. Today's code no longer
