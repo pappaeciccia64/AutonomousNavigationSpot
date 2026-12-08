@@ -65,7 +65,10 @@ code reads the size from the protos), run the frontier with it: there it should 
 (`[GAIT]`), edge slopes against the ground under the feet (`varianti/tools/slope_check.py`), no stop
 in front of a step Spot can take. For the HARD threshold (`gait.GAIT_MODERATE_SLOPE_MAX` 0.20 =
 11.3 deg): `sim/run_isaac.sh ramp_8deg`, `ramp_11deg`, `ramp_14deg` (one ramp uphill ahead,
-15, 20, 25%, nothing else), then `mission_report.py` check 3 (max pitch, time per gait). On the
+15, 20, 25%, nothing else), with the mission
+`python3 run_mission.py --sim --length 10 --width 4 --goals serpentine --density 5` (the
+serpentine walks the whole ramp uphill and down), then `mission_report.py` check 3 (max pitch,
+time per gait). On the
 kinematic simulator (08-12, `--length 10 --width 4`, serpentine): 8.5 deg MODERATE; 11.3 deg
 estimate 0.199-0.200, MODERATE and HARD in turn (40 s and 27 s); 14 deg estimate 0.229 for a
 true 0.25, HARD. The locomotion policy of Isaac was trained on flat ground: 25% may be its limit.
