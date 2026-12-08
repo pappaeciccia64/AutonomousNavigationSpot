@@ -29,6 +29,13 @@ Until 29-10-2026 the code was a flat set of Italian-named modules (`easy_walk.py
   `GOAL_MODES` with the other constants. 423 -> 415 lines. Check: fast tests, test_mission, a
   kinematic mission with `--goals frontier --density 3 --seed 7 --plan-period 0.5` (all four
   in its log).
+- **`mission/exploration.py`, reviewed with the user.** The final scan goes into the maps through
+  `planning_cycle.scan_into_maps`, as every other scan (before: processing and global maps by
+  hand, without the free-space map and the obstacle filter; only the saved maps change, nothing
+  decides on them after it). `_travel_to_choice` (used once) folded into `_go`: the decision and
+  both its branches in one place. Unused `z_final`, a local alias and long names out.
+  231 -> 223 lines. Check: fast tests (test_coverage), test_mission (GraphNav trips, final
+  scan), a kinematic mission (woods, 99%) and its final scan drawn by mission_viewer.
 
 - **`tools/behaviour_snapshot.py`: only the perception and replay parts.** The parts `missions`
   (the log of fake stop-and-go missions on cells, line by line) and `cruise` (cells visited,
