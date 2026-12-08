@@ -29,9 +29,10 @@ Each variant replaces one or more functions ("hooks") of the main code at start-
 when the main code no longer has them. Variant tests are in variant_tests/ (tests/ is a link to
 the main repository's tests).
 
-Known (24-11): with event_driven_planning, test_cruise fails "the attempt ends cleanly" in the
-0.8 m box scenario (3 runs out of 3), which passes with the main code. The scenario was judged
-impossible by the user (a box appearing 0.8 m ahead); kept as a note for when this variant is tried.
+event_driven_planning (08-12): the stop for no new plan stays at 3 x 0.4 s with the variant on.
+Until 05-12 it followed the variant's period (3 x 0.03 s, shorter than one cycle) and the cruise
+stopped almost at every cycle: test_cruise failed (24-11: the 0.8 m box scenario; 08-12: 21
+cruises instead of 1 for three goals). With 1.2 s test_cruise passes.
 
 ## The stop-and-go (removed from the main code on 25-11)
 
