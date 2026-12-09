@@ -12,7 +12,7 @@ On a lattice graph (0.5 m) over a 6 x 6 m area, nothing seen yet:
   3. one failure per point: after its goal is refused the point is given up, the next goal is
      on the next point (not on another node around the same point);
   4. a refused goal is avoided by the other points too: a point whose nearest node is near a
-     refused goal takes another node beyond FRONTIER_REFUSED_RADIUS_M of it.
+     refused goal takes another node beyond exploration.GOAL_REFUSED_RADIUS_M of it.
 """
 import os
 import sys
@@ -21,11 +21,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.dirname(HERE), HERE]
 
 import numpy as np                                                   # noqa: E402
-from spot_explorer.mission import area, frontier, serpentine        # noqa: E402
+from spot_explorer.mission import area, exploration, serpentine     # noqa: E402
 from spot_explorer.planning import roadmap                           # noqa: E402
 
 FAILS = []
-R = frontier.FRONTIER_REFUSED_RADIUS_M
+R = exploration.GOAL_REFUSED_RADIUS_M
 
 
 def check(cond, msg):

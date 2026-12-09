@@ -7,11 +7,11 @@ Frontier goals (`run_mission.py --goals frontier`, mission/frontier.py) without 
   1. frontier_nodes on a small lattice with a fake global map: only the nodes seen, free,
      with an edge towards a node never seen;
   2. the goal left in an attempt (choose's exclude): the next choice is another node, beyond
-     FRONTIER_REFUSED_RADIUS_M of it;
+     exploration.GOAL_REFUSED_RADIUS_M of it;
   3. a whole fake mission (fake_world.run_mission, world A) with --goals
      frontier: it ends by itself, sees most of the area, goes from one frontier goal to the
      next while walking, no traceback; the option is in the log.
-The route of the visit and the cruise/GraphNav rule, used by both goal sources: test_travel.py.
+The route of the visit (the serpentine's) and the cruise/GraphNav rule: test_travel.py.
 """
 import contextlib
 import io
@@ -23,7 +23,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.dirname(HERE), HERE]
 
 import numpy as np                                                   # noqa: E402
-from spot_explorer.mission import frontier                           # noqa: E402
+from spot_explorer.mission import exploration, frontier              # noqa: E402
 from spot_explorer.planning import roadmap                           # noqa: E402
 
 FAILS = []
@@ -95,7 +95,7 @@ def units():
         again = rules.choose((0.0, 0.0), FakeMap(), start_node=ids[(0, 0)], exclude=[first.node_xy])
         d = None if again is None else float(np.hypot(again.node_xy[0] - first.node_xy[0],
                                                       again.node_xy[1] - first.node_xy[1]))
-        check(d is not None and d > frontier.FRONTIER_REFUSED_RADIUS_M,
+        check(d is not None and d > exploration.GOAL_REFUSED_RADIUS_M,
               f"with it excluded, another goal {d if d is None else round(d, 2)} m away")
 
 
