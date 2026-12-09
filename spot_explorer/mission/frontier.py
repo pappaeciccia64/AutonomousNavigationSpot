@@ -2,37 +2,31 @@
 Frontier goals: the mission option `--goals frontier` (the default is `--goals serpentine`).
 
 One Dijkstra search from the robot stops at the first frontier node it settles, i.e. the
-frontier node that is cheapest to reach. The search uses the usual costs (edges, the obstacle
-cost of the nodes) plus the distance from a route over the area (PRM.set_route_line: the
-serpentine points, serpentine.serpentine_points), so that the sweep stays orderly. Frontier
-node: a node of the graph inside the mission area, seen free in the global map, with a valid edge towards a node never seen. Being seen,
-its distance to the obstacles is known: the cheapest frontier node is not one squeezed
-against a box.
+frontier node that is cheapest to reach with the usual costs of the path (edges, the obstacle
+cost of the nodes), and the robot goes there. No route over the area (the serpentine has one:
+an exploration that follows a line is the serpentine's). Frontier node: a node of the graph
+inside the mission area, seen free in the global map, with a valid edge towards a node never
+seen. Being seen, its distance to the obstacles is known: the cheapest frontier node is not one
+squeezed against a box.
 
 The attempt (goal_attempt -> cruise) goes to the node: FrontierRules.choose gives it as a
 travel.Choice. In cruise the planning thread prepares the next goal with the same choose(),
 and the robot goes from one frontier goal to the next without stopping. A goal with no path
 is refused for the rest of the mission (refuse, from attempt_cruise._on_no_path too).
 
-End: no frontier node reachable, or the mission area seen above FRONTIER_END_SEEN.
+End (the loop of exploration.Mission): no frontier node reachable, or the mission area seen
+above exploration.GOALS_END_SEEN.
 With Spot's local grids (~4 m) the frontier is ~2 m ahead: short goals. With a wider window
 (a lidar, a simulator) the goals get longer.
 """
-import time
-
 import numpy as np
 
 from spot_explorer import config as P
-from spot_explorer.mission import attempt_common, attempt_cruise, exploration, travel
-from spot_explorer.planning import roadmap
-from spot_explorer.records import MISSION_STATS, stat_add
-from spot_explorer.robot import connection
+from spot_explorer.mission import exploration, travel
+from spot_explorer.records import stat_add
 from spot_explorer import missionLog as ML
 
-FRONTIER_END_SEEN = 0.97          # mission area seen: the exploration ends
 FRONTIER_MIN_DIST_M = 0.75        # a frontier node nearer than this to the robot is not a goal
-FRONTIER_REFUSED_RADIUS_M = 0.6   # around a goal that failed, no goal for the rest of the mission
-FRONTIER_MAX_FAILURES = 6         # failed goals in a row: the exploration ends
 # Goal beyond the edge (--frontier-beyond B). 0 = off: the goal is the frontier node
 # (seen, free, next to the unseen). B > 0: the goal is the node up to B m beyond it, into the
 # unseen, furthest along the direction robot -> frontier node, reached through valid edges and
@@ -78,7 +72,7 @@ class FrontierRules:
 
     def choose(self, robot_xy, global_map, exclude=(), start_node=None):
         """The first frontier node a Dijkstra search from the robot settles, as a travel.Choice;
-        None if none. Not within FRONTIER_REFUSED_RADIUS_M of a refused goal or of a point in
+        None if none. Not within exploration.GOAL_REFUSED_RADIUS_M of a refused goal or of a point in
         exclude (goals left in this attempt). start_node: the search starts from this node
         instead (in cruise, the node the robot walks to, where the path to the new goal starts:
         attempt_cruise._prepare_next_goal), FRONTIER_MIN_DIST_M measured from it."""
@@ -93,14 +87,14 @@ class FrontierRules:
         def usable(i):
             nx, ny = prm.nodes[i]
             return (float(np.hypot(nx - x, ny - y)) >= FRONTIER_MIN_DIST_M
-                    and all(float(np.hypot(nx - rx, ny - ry)) > FRONTIER_REFUSED_RADIUS_M for rx, ry in avoid))
+                    and all(float(np.hypot(nx - rx, ny - ry)) > exploration.GOAL_REFUSED_RADIUS_M for rx, ry in avoid))
         front = {i for i in frontier_nodes(prm, global_map, env) if usable(i)}
         if not front:
             return None
         start = start_node if start_node is not None else prm.anchor_robot(x, y, global_map)
         if start is None:
             return None
-        dist, _parents, end = prm.costs_from(start, stop=lambda u: u in front, route=True)
+        dist, _parents, end = prm.costs_from(start, stop=lambda u: u in front)
         if end is None:
             return None
         frontier_node = end
@@ -135,7 +129,7 @@ class FrontierRules:
                 vx, vy = (float(c) for c in prm.nodes[v])
                 if (float(np.hypot(vx - sx, vy - sy)) > FRONTIER_BEYOND_M or not env.contains(vx, vy)
                         or global_map.is_seen(vx, vy, P.SEEN_RANGE_M)
-                        or any(float(np.hypot(vx - qx, vy - qy)) <= FRONTIER_REFUSED_RADIUS_M for qx, qy in self.refused)):
+                        or any(float(np.hypot(vx - qx, vy - qy)) <= exploration.GOAL_REFUSED_RADIUS_M for qx, qy in self.refused)):
                     continue
                 seen.add(v)
                 todo.append(v)
@@ -146,84 +140,13 @@ class FrontierRules:
 
 
 class FrontierMission(exploration.Mission):
-    """exploration.Mission with the goals from the frontier (see the module docstring). The goal
-    source (make_rules) is the only difference from the serpentine goals (mission/serpentine.py),
-    which use the same loop."""
+    """exploration.Mission with the goals from the frontier (see the module docstring)."""
     TAG, STAT, GOAL_MODE = 'FRONTIER', 'frontier', 'frontier'
     NONE_LEFT = "no frontier node reachable"
-
-    def __init__(self, *a, **k):
-        super().__init__(*a, **k)
-        # The route Dijkstra keeps the goals near: the serpentine points, from the side of the area
-        # nearest to the robot (the serpentine goals visit the same points, SerpentineMission).
-        from spot_explorer.mission import serpentine   # here: serpentine imports this module
-        self.prm.set_route_line(serpentine.serpentine_points(self.env))
 
     def make_rules(self):
         return FrontierRules(self.env, self.prm)
 
     def intro(self):
-        return (f"Goals from the frontier: the cheapest frontier node of a Dijkstra search from the robot, "
-                f"with the distance from the route (weight {roadmap.ROUTE_WEIGHT}, saturated at "
-                f"{roadmap.ROUTE_SATURATION_M} m); end at {100 * FRONTIER_END_SEEN:.0f}% of the area seen.")
-
-    def explore(self):
-        self.env.goal_mode = self.GOAL_MODE
-        ML.goal_source_intro(self.TAG, self.intro())
-        self._explore_goals()
-
-    def _explore_goals(self):
-        rules = self.rules = self.make_rules()
-        self.env.state.goal_rules = rules        # in cruise: the next goal while walking
-        self.env.state.on_chained_visit = self._on_visited
-        self._t0 = time.time()
-        failures, why_end = 0, None
-        self._first_scan()
-        while True:
-            self._log_progress()
-            if attempt_common.battery_return_due():
-                why_end = "low battery"
-                break
-            seen = self._seen_area_pct()
-            if seen is not None and seen >= FRONTIER_END_SEEN:
-                why_end = f"area seen {100 * seen:.0f}% (threshold {100 * FRONTIER_END_SEEN:.0f}%)"
-                break
-            x, y, _, _ = connection.getPosition(self.robot_state_client)
-            choice = rules.choose((x, y), self.global_grid.global_occupancy_map)
-            if choice is None:
-                why_end = self.NONE_LEFT
-                break
-            self.env.state.chain_choice = None
-            self.env.state.attempt_fail_why = None
-            ok = self._go(choice)
-            # In cruise the robot may have gone on through other goals: the last one.
-            last = self.env.state.chain_choice or choice
-            gx, gy = last.node_xy
-            x, y, _, _ = connection.getPosition(self.robot_state_client)
-            if ok or float(np.hypot(x - gx, y - gy)) <= P.GOAL_REACHED_TOLERANCE_M:
-                failures = 0
-                self._on_visited((gx, gy), x, y)
-            else:
-                failures += 1
-                rules.refuse(gx, gy)
-                stat_add(f'{self.STAT}_goals_failed')
-                ML.frontier_goal_not_reached(self.TAG, gx, gy, self.env.state.attempt_fail_why,
-                                             FRONTIER_REFUSED_RADIUS_M, failures)
-                if failures >= FRONTIER_MAX_FAILURES:
-                    why_end = f"{failures} goals failed in a row"
-                    break
-        attempt_cruise.stop_if_moving(self.env, "end of the exploration")
-        MISSION_STATS[f'{self.STAT}_end'] = why_end
-        ML.frontier_end_exploration(self.TAG, self.STAT, why_end)
-        self._log_progress(final=True)
-
-    def _first_scan(self):
-        """No global map or no edge yet (start of the mission): one attempt with the goal on the
-        robot itself -- the first scan, the global maps and the edges are made by the attempt,
-        then it ends at once (arrived)."""
-        if self.global_grid.global_occupancy_map is not None and any(self.prm.edges.values()):
-            return
-        x, y, _, _ = connection.getPosition(self.robot_state_client)
-        ML.frontier_first_scan(self.TAG)
-        self._attempt(travel.Choice(0.0, None, (float(x), float(y))))
-
+        return (f"Goals from the frontier: the frontier node cheapest to reach for a Dijkstra search "
+                f"from the robot; end at {100 * exploration.GOALS_END_SEEN:.0f}% of the area seen.")
