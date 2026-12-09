@@ -8,6 +8,25 @@ Until 29-10-2026 the code was a flat set of Italian-named modules (`easy_walk.py
 
 ---
 
+## 2026-12-09 (the review of the main code, file by file with the user)
+
+- **`mission/frontier.py`, reviewed with the user: the frontier is the frontier, the serpentine
+  follows a line.** Decided with the user: the frontier goal is only the frontier node cheapest
+  for Dijkstra, no route over the area (an exploration that follows a line is the serpentine).
+  Until now the frontier set the serpentine as the route of the visit (a cost of distance from
+  it in every path search, from 19-11, the cell missions), never measured with and without. The
+  loop over the goals moved to `exploration.Mission` (`_explore_goals`, `_first_scan`,
+  `GOALS_END_SEEN`, `GOALS_MAX_FAILURES`, `GOAL_REFUSED_RADIUS_M`, before `FRONTIER_*`):
+  `FrontierMission` and `SerpentineMission` are siblings (the serpentine was a subclass of the
+  frontier, and frontier imported serpentine inside `__init__` for the line); the route line is
+  set by the serpentine only. New `--frontier-side seen|unseen` (default seen): the unseen side
+  is the professors' definition, a node never seen with a valid edge from a node seen free. The
+  goal further into the unseen (`--frontier-beyond`, off) left the main code: the variant
+  `varianti/frontier_beyond.py` (with its test). `frontier_nodes` called the map for every edge
+  (`dict.get` default computed every time: 1225 calls on 700 nodes, 0 needed). Check: fast tests
+  (test_frontier with the unseen side), test_mission, kinematic missions (boxes, woods:
+  serpentine 99-100%; frontier seen 17 and 20 goals, unseen 9 and 11, 100%).
+
 ## 2026-12-08 (the review of the tools, one by one with the user)
 
 - **`run_mission.py` and `mission/run.py`, reviewed with the user.** Two bugs: `run_mission.py`
