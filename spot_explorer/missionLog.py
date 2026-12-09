@@ -1124,7 +1124,7 @@ def frontier_goal(end, gx, gy, dist, frontier_node, start_node, prm, front, fx, 
     if enabled('FRONTIER'):
         import numpy as np
         print(f"[FRONTIER] Goal: node {end} at ({gx:.2f}, {gy:.2f}), cost "
-              f"{dist[frontier_node]:.2f} from " + (f"node {start_node} (where the robot is going)" if start_node is not None else "the robot") + f", {prm.route_distance(frontier_node):.2f} m from the route; "
+              f"{dist[frontier_node]:.2f} from " + (f"node {start_node} (where the robot is going)" if start_node is not None else "the robot") + "; "
               f"{len(front)} frontier nodes"
               + (f"; {float(np.hypot(gx - fx, gy - fy)):.2f} m beyond the frontier node {frontier_node} "
                  f"({fx:.2f}, {fy:.2f}), not seen yet" if beyond is not None else "") + ".")
@@ -1135,21 +1135,21 @@ def goal_source_intro(tag, intro):
     log(tag, intro)
 
 
-def frontier_goal_not_reached(tag, gx, gy, why, radius_m, failures):
+def goal_not_reached(tag, gx, gy, why, radius_m, failures):
     if enabled(tag):
         print(f"[{tag}] Goal ({gx:.2f}, {gy:.2f}) not reached "
               f"({why or 'attempt failed'}): no goal within "
               f"{radius_m} m of it for the rest of the mission ({failures} failed in a row).")
 
 
-def frontier_end_exploration(tag, stat, why_end):
+def goals_end_exploration(tag, stat, why_end):
     if enabled(tag):
         from spot_explorer.records import MISSION_STATS
         print(f"[{tag}] End of the exploration: {why_end}, after "
               f"{MISSION_STATS.get(f'{stat}_goals', 0)} goals ({MISSION_STATS.get(f'{stat}_goals_failed', 0)} failed).")
 
 
-def frontier_first_scan(tag):
+def goals_first_scan(tag):
     if enabled(tag):
         print(f"[{tag}] First scan: an attempt with the goal on the robot.")
 
