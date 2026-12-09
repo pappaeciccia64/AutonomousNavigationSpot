@@ -201,9 +201,8 @@ timing variants of SIMULATOR.md point 3 reconnected on 08-12).
   30-11 (CHANGELOG 30-11), and S13 is no longer in test_e2e_loop since 06-12. To delete, local
   and on GitHub, if Andrea agrees.
 - The `# ADD 26-11` / `# FIX 26-11` markers in our own code (put there by mistake: the markers
-  are only for Gian's simulation code): 08-12 still 7, in `tools/live_viewer.py` (3),
-  `tools/mission_viewer.py` (3), `spot_explorer/missionLog.py` (1). Out, the history is in
-  `CHANGELOG.md`.
+  are only for Gian's simulation code): 09-12 still 6, in `tools/live_viewer.py` (3) and
+  `tools/mission_viewer.py` (3). Out, the history is in `CHANGELOG.md`.
 - `test_path_command`: the fake robot mixes real and simulated clock (fails at random with the
   machine loaded, Isaac on).
 - `tools/preflight.py --help` takes `--help` for the folder to check (it says PACKAGE MISSING).
