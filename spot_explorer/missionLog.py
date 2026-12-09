@@ -1288,6 +1288,8 @@ def run_config_goals():
         from spot_explorer import config as P
         from spot_explorer.mission import frontier
         print(f"[CONFIG] Goals: {P.MISSION_GOALS} (--goals)"
+              + (f", the {frontier.FRONTIER_SIDE} side of the frontier (--frontier-side)"
+                 if P.MISSION_GOALS == 'frontier' else "")
               + (f", {frontier.FRONTIER_BEYOND_M:g} m beyond the frontier (--frontier-beyond)"  # ADD 26-11
                  if P.MISSION_GOALS == 'frontier' and frontier.FRONTIER_BEYOND_M > 0 else "")
               + ("; seen: the whole scan window" if P.SEEN_RANGE_M is None
