@@ -9,6 +9,9 @@ inside the mission area, seen free in the global map, with a valid edge towards 
 seen. Being seen, its distance to the obstacles is known: the cheapest frontier node is not one
 squeezed against a box.
 
+Which side of the frontier (FRONTIER_SIDE, --frontier-side): 'seen' as above, or 'unseen' = a
+node never seen with a valid edge from a node seen free (the first node beyond what is seen).
+
 The attempt (goal_attempt -> cruise) goes to the node: FrontierRules.choose gives it as a
 travel.Choice. In cruise the planning thread prepares the next goal with the same choose(),
 and the robot goes from one frontier goal to the next without stopping. A goal with no path
@@ -27,6 +30,12 @@ from spot_explorer.records import stat_add
 from spot_explorer import missionLog as ML
 
 FRONTIER_MIN_DIST_M = 0.75        # a frontier node nearer than this to the robot is not a goal
+# Which side of the frontier the goal is on (--frontier-side): 'seen' = a node seen free with a
+# valid edge towards a node never seen (Yamauchi 1997: known free next to unknown); 'unseen' =
+# a node never seen with a valid edge from a node seen free (the first node beyond what is seen:
+# longer goals, but the node may turn out inside an obstacle once seen: the cruise then leaves it).
+FRONTIER_SIDES = ('seen', 'unseen')
+FRONTIER_SIDE = 'seen'
 # Goal beyond the edge (--frontier-beyond B). 0 = off: the goal is the frontier node
 # (seen, free, next to the unseen). B > 0: the goal is the node up to B m beyond it, into the
 # unseen, furthest along the direction robot -> frontier node, reached through valid edges and
@@ -36,24 +45,34 @@ FRONTIER_MIN_DIST_M = 0.75        # a frontier node nearer than this to the robo
 FRONTIER_BEYOND_M = 0.0
 
 
-def frontier_nodes(prm, gmap, env):
-    """The frontier nodes: inside the mission area, seen free, with a valid edge (finite
-    weight) towards a node never seen. Seen: config.SEEN_RANGE_M (GlobalGrid.seen_many)."""
+def frontier_nodes(prm, gmap, env, side=None):
+    """The frontier nodes inside the mission area, on the side FRONTIER_SIDE (or side): 'seen' =
+    seen free, with a valid edge (finite weight) towards a node never seen; 'unseen' = never
+    seen, with a valid edge from a node seen free. Seen: config.SEEN_RANGE_M
+    (GlobalGrid.seen_many)."""
+    side = FRONTIER_SIDE if side is None else side
     ids = [i for i in prm.nodes if env.contains(*prm.nodes[i])]
     if not ids or gmap is None:
         return set()
     xy = np.array([prm.nodes[i] for i in ids], dtype=float)
-    known = dict(zip(ids, gmap.seen_many(xy[:, 0], xy[:, 1], P.SEEN_RANGE_M)))
+    seen = dict(zip(ids, gmap.seen_many(xy[:, 0], xy[:, 1], P.SEEN_RANGE_M)))
     occ = dict(zip(ids, gmap.occupied_many(xy[:, 0], xy[:, 1], 0.0)))
-    out = set()
-    for i in ids:
-        if not known[i] or occ[i]:
-            continue
-        for j, w in prm.edges.get(i, ()):
-            if np.isfinite(w) and not (known[j] if j in known else gmap.is_seen(*prm.nodes[j], P.SEEN_RANGE_M)):
-                out.add(i)
-                break
-    return out
+
+    def seen_free(j):
+        if j in seen:
+            return seen[j] and not occ[j]
+        x, y = prm.nodes[j]
+        return gmap.is_seen(x, y, P.SEEN_RANGE_M) and not gmap.occupied_many([x], [y], 0.0)[0]
+
+    def never_seen(j):
+        return not (seen[j] if j in seen else gmap.is_seen(*prm.nodes[j], P.SEEN_RANGE_M))
+
+    if side == 'seen':
+        here, there = seen_free, never_seen
+    else:
+        here, there = never_seen, seen_free
+    return {i for i in ids if here(i)
+            and any(np.isfinite(w) and there(j) for j, w in prm.edges.get(i, ()))}
 
 
 class FrontierRules:
@@ -148,5 +167,5 @@ class FrontierMission(exploration.Mission):
         return FrontierRules(self.env, self.prm)
 
     def intro(self):
-        return (f"Goals from the frontier: the frontier node cheapest to reach for a Dijkstra search "
-                f"from the robot; end at {100 * exploration.GOALS_END_SEEN:.0f}% of the area seen.")
+        return (f"Goals from the frontier ({FRONTIER_SIDE} side): the frontier node cheapest to reach "
+                f"for a Dijkstra search from the robot; end at {100 * exploration.GOALS_END_SEEN:.0f}% of the area seen.")
