@@ -26,7 +26,7 @@ Order (decided with the user 05-12):
   with fast tests, perception on the real scans and `tools/sim_missions.sh`), to validate:
   serpentine and frontier on boscaglia (`--length 14 --width 14 --seed 177747119 --density 5`) against the reference of
   03-12 17:14 (99% in ~7.3 min, 47 goals, 39 done, 7 excluded, ~129 waypoints).
-2. **The refused-goal radius** (`frontier.FRONTIER_REFUSED_RADIUS_M`, 0.6 m, decided with the
+2. **The refused-goal radius** (`exploration.GOAL_REFUSED_RADIUS_M`, 0.6 m, decided with the
   user 05-12): a goal that fails (`[... ] Goal ... not reached`, `goal_excluded_rest`) takes out
   the nodes within 0.6 m of it, for the frontier and the serpentine. The user's question: nodes
   in an obstacle the robot has seen are already out (occupied in the global map, or no path in
