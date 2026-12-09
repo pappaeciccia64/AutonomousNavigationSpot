@@ -4,8 +4,8 @@ Frontier goals: the mission option `--goals frontier` (the default is `--goals s
 One Dijkstra search from the robot stops at the first frontier node it settles, i.e. the
 frontier node that is cheapest to reach. The search uses the usual costs (edges, the obstacle
 cost of the nodes) plus the distance from a route over the area (PRM.set_route_line: the
-serpentine points, serpentine.serpentine_points), so that the sweep stays orderly. Frontier node: a node of the graph inside the mission
-area, seen free in the global map, with a valid edge towards a node never seen. Being seen,
+serpentine points, serpentine.serpentine_points), so that the sweep stays orderly. Frontier
+node: a node of the graph inside the mission area, seen free in the global map, with a valid edge towards a node never seen. Being seen,
 its distance to the obstacles is known: the cheapest frontier node is not one squeezed
 against a box.
 
@@ -56,7 +56,7 @@ def frontier_nodes(prm, gmap, env):
         if not known[i] or occ[i]:
             continue
         for j, w in prm.edges.get(i, ()):
-            if np.isfinite(w) and not known.get(j, gmap.is_seen(*prm.nodes[j], P.SEEN_RANGE_M)):
+            if np.isfinite(w) and not (known[j] if j in known else gmap.is_seen(*prm.nodes[j], P.SEEN_RANGE_M)):
                 out.add(i)
                 break
     return out
@@ -170,9 +170,9 @@ class FrontierMission(exploration.Mission):
     def explore(self):
         self.env.goal_mode = self.GOAL_MODE
         ML.goal_source_intro(self.TAG, self.intro())
-        self._explore_frontier()
+        self._explore_goals()
 
-    def _explore_frontier(self):
+    def _explore_goals(self):
         rules = self.rules = self.make_rules()
         self.env.state.goal_rules = rules        # in cruise: the next goal while walking
         self.env.state.on_chained_visit = self._on_visited
@@ -207,7 +207,8 @@ class FrontierMission(exploration.Mission):
                 failures += 1
                 rules.refuse(gx, gy)
                 stat_add(f'{self.STAT}_goals_failed')
-                ML.frontier_goal_not_reached(self.TAG, gx, gy, self, FRONTIER_REFUSED_RADIUS_M, failures)
+                ML.frontier_goal_not_reached(self.TAG, gx, gy, self.env.state.attempt_fail_why,
+                                             FRONTIER_REFUSED_RADIUS_M, failures)
                 if failures >= FRONTIER_MAX_FAILURES:
                     why_end = f"{failures} goals failed in a row"
                     break
