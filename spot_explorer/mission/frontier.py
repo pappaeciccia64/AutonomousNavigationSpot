@@ -84,8 +84,8 @@ class FrontierRules:
 
     def choose(self, robot_xy, global_map, exclude=(), start_node=None):
         """The first frontier node a Dijkstra search from the robot settles, as a travel.Choice;
-        None if none. Not within exploration.GOAL_REFUSED_RADIUS_M of a refused goal or of a point in
-        exclude (goals left in this attempt). start_node: the search starts from this node
+        None if none. Not within exploration.GOAL_REFUSED_RADIUS_M of a refused goal or of a point
+        in exclude (goals left in this attempt). start_node: the search starts from this node
         instead (in cruise, the node the robot walks to, where the path to the new goal starts:
         attempt_cruise._prepare_next_goal), FRONTIER_MIN_DIST_M measured from it."""
         prm, env = self.prm, self.env
@@ -95,11 +95,12 @@ class FrontierRules:
             start_node = None
             x, y = float(robot_xy[0]), float(robot_xy[1])
         avoid = list(self.refused) + [tuple(float(v) for v in p) for p in (exclude or ())]
+        r = exploration.GOAL_REFUSED_RADIUS_M
 
         def usable(i):
             nx, ny = prm.nodes[i]
             return (float(np.hypot(nx - x, ny - y)) >= FRONTIER_MIN_DIST_M
-                    and all(float(np.hypot(nx - rx, ny - ry)) > exploration.GOAL_REFUSED_RADIUS_M for rx, ry in avoid))
+                    and all(float(np.hypot(nx - ax, ny - ay)) > r for ax, ay in avoid))
         front = {i for i in frontier_nodes(prm, global_map, env) if usable(i)}
         if not front:
             return None
@@ -124,5 +125,6 @@ class FrontierMission(exploration.Mission):
         return FrontierRules(self.env, self.prm)
 
     def intro(self):
-        return (f"Goals from the frontier ({FRONTIER_SIDE} side): the frontier node cheapest to reach "
-                f"for a Dijkstra search from the robot; end at {100 * exploration.GOALS_END_SEEN:.0f}% of the area seen.")
+        end = 100 * exploration.GOALS_END_SEEN
+        return (f"Goals from the frontier ({FRONTIER_SIDE} side): the frontier node cheapest to "
+                f"reach for a Dijkstra search from the robot; end at {end:.0f}% of the area seen.")
