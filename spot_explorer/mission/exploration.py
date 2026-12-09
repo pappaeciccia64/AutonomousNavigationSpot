@@ -42,7 +42,7 @@ class Mission:
         # Progress (see _log_progress): start instant, goals done, goals done at the last printed
         # line, points of the mission rectangle for the seen area.
         self._t0 = None
-        self.rules = None           # the goal source (frontier.FrontierMission._explore_frontier)
+        self.rules = None           # the goal source (frontier.FrontierMission._explore_goals)
         self._goals_done = 0
         self._goals_logged = None
         self._area_points = None
