@@ -1,5 +1,6 @@
-"""What every mission shares, whatever the goal source: the attempt, the GraphNav trips, coverage and
-progress, the final scan (Mission; the loops are frontier.FrontierMission and its subclasses)."""
+"""What every mission shares, whatever the goal source: the loop over the goals, the attempt, the
+GraphNav trips, coverage and progress, the final scan (Mission). The goal sources are its
+subclasses: frontier.FrontierMission and serpentine.SerpentineMission (make_rules, intro)."""
 import os
 import time
 
@@ -19,13 +20,19 @@ from spot_explorer.robot.errors import optional
 # obstacles).
 COVERAGE_STEP = 0.05
 COVERAGE_TARGET = 0.95
+# The loop over the goals (Mission._explore_goals), for both goal sources.
+GOALS_END_SEEN = 0.97          # mission area seen: the exploration ends
+GOALS_MAX_FAILURES = 6         # failed goals in a row: the exploration ends
+GOAL_REFUSED_RADIUS_M = 0.6    # around a goal that failed, no goal for the rest of the mission
 
 
 class Mission:
-    """The pieces of the mission after start-up (see run.py) that every goal source uses: the
-    attempt on a goal (_go: cruise from here or GraphNav first, travel.graphnav_waypoint), the
-    goal visited, coverage and progress, the final scan. explore() is the goal source's
-    (frontier.FrontierMission and its subclasses)."""
+    """The mission after start-up (see run.py): the loop over the goals of a goal source
+    (explore), the attempt on a goal (_go: cruise from here or GraphNav first,
+    travel.graphnav_waypoint), the goal visited, coverage and progress, the final scan. A goal
+    source is a subclass: TAG, STAT, GOAL_MODE, NONE_LEFT, make_rules() (its rules, with
+    choose/refuse/done) and intro() (its first log line)."""
+    TAG = STAT = GOAL_MODE = NONE_LEFT = None
 
     def __init__(self, robot_state_client, command_client, recordingInterface, local_grid,
                  global_grid, env, prm, verification_tracker, mission_folder):
@@ -42,11 +49,82 @@ class Mission:
         # Progress (see _log_progress): start instant, goals done, goals done at the last printed
         # line, points of the mission rectangle for the seen area.
         self._t0 = None
-        self.rules = None           # the goal source (frontier.FrontierMission._explore_goals)
+        self.rules = None           # the rules of the goal source (make_rules, _explore_goals)
         self._goals_done = 0
         self._goals_logged = None
         self._area_points = None
         self._coverage = []                   # (minutes, area seen) of every [COVERAGE] line
+
+    # --- The loop over the goals ---------------------------------------------------------------
+
+    def make_rules(self):
+        raise NotImplementedError
+
+    def intro(self):
+        raise NotImplementedError
+
+    def explore(self):
+        self.env.goal_mode = self.GOAL_MODE
+        ML.goal_source_intro(self.TAG, self.intro())
+        self._explore_goals()
+
+    def _explore_goals(self):
+        """Goal after goal from the rules (choose), each one an attempt (_go); in cruise the robot
+        may go on through more goals (env.state.chain_choice). End: low battery, the area seen
+        above GOALS_END_SEEN, no goal left (NONE_LEFT), GOALS_MAX_FAILURES failed in a row."""
+        rules = self.rules = self.make_rules()
+        self.env.state.goal_rules = rules        # in cruise: the next goal while walking
+        self.env.state.on_chained_visit = self._on_visited
+        self._t0 = time.time()
+        failures, why_end = 0, None
+        self._first_scan()
+        while True:
+            self._log_progress()
+            if attempt_common.battery_return_due():
+                why_end = "low battery"
+                break
+            seen = self._seen_area_pct()
+            if seen is not None and seen >= GOALS_END_SEEN:
+                why_end = f"area seen {100 * seen:.0f}% (threshold {100 * GOALS_END_SEEN:.0f}%)"
+                break
+            x, y, _, _ = connection.getPosition(self.robot_state_client)
+            choice = rules.choose((x, y), self.global_grid.global_occupancy_map)
+            if choice is None:
+                why_end = self.NONE_LEFT
+                break
+            self.env.state.chain_choice = None
+            self.env.state.attempt_fail_why = None
+            ok = self._go(choice)
+            # In cruise the robot may have gone on through other goals: the last one.
+            last = self.env.state.chain_choice or choice
+            gx, gy = last.node_xy
+            x, y, _, _ = connection.getPosition(self.robot_state_client)
+            if ok or float(np.hypot(x - gx, y - gy)) <= P.GOAL_REACHED_TOLERANCE_M:
+                failures = 0
+                self._on_visited((gx, gy), x, y)
+            else:
+                failures += 1
+                rules.refuse(gx, gy)
+                stat_add(f'{self.STAT}_goals_failed')
+                ML.goal_not_reached(self.TAG, gx, gy, self.env.state.attempt_fail_why,
+                                    GOAL_REFUSED_RADIUS_M, failures)
+                if failures >= GOALS_MAX_FAILURES:
+                    why_end = f"{failures} goals failed in a row"
+                    break
+        attempt_cruise.stop_if_moving(self.env, "end of the exploration")
+        MISSION_STATS[f'{self.STAT}_end'] = why_end
+        ML.goals_end_exploration(self.TAG, self.STAT, why_end)
+        self._log_progress(final=True)
+
+    def _first_scan(self):
+        """No global map or no edge yet (start of the mission): one attempt with the goal on the
+        robot itself -- the first scan, the global maps and the edges are made by the attempt,
+        then it ends at once (arrived)."""
+        if self.global_grid.global_occupancy_map is not None and any(self.prm.edges.values()):
+            return
+        x, y, _, _ = connection.getPosition(self.robot_state_client)
+        ML.goals_first_scan(self.TAG)
+        self._attempt(travel.Choice(0.0, None, (float(x), float(y))))
 
     # --- Shared pieces -----------------------------------------------------------------------
 
