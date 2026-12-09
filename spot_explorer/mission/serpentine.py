@@ -15,16 +15,16 @@ obstacle moves to the free node beside it); with none the point is left for now 
 at the next choice.
 
 Same interface as the frontier goals (mission/frontier.py, FrontierRules.choose): choose() gives
-a travel.Choice with the goal on the node, the mission loop is FrontierMission's, in
+a travel.Choice with the goal on the node, the mission loop is exploration.Mission's, in
 cruise the next goal is prepared by the planning thread while the robot walks, and the way to it
 (cruise or GraphNav) is decided by mission/travel.py.
 
 End: no point left with something to see that the robot can reach, or the area seen above
-frontier.FRONTIER_END_SEEN.
+exploration.GOALS_END_SEEN.
 """
 import numpy as np
 
-from spot_explorer.mission import area, attempt_common, frontier, travel
+from spot_explorer.mission import area, attempt_common, exploration, travel
 from spot_explorer.perception import geometry
 from spot_explorer.planning import edge_evaluation
 from spot_explorer.records import stat_add
@@ -70,7 +70,7 @@ class SerpentineRules:
         return self.areas.get((round(float(x), 2), round(float(y), 2)))
 
     def refuse(self, x, y):
-        """The goal at (x, y) failed: no goal within frontier.FRONTIER_REFUSED_RADIUS_M of it, and
+        """The goal at (x, y) failed: no goal within exploration.GOAL_REFUSED_RADIUS_M of it, and
         its point given up (one failure per point: a point inside an obstacle would otherwise
         give a goal on another node around it after each failure)."""
         self.refused.append((float(x), float(y)))
@@ -89,7 +89,7 @@ class SerpentineRules:
     def _goal_node(self, px, py, global_map, dist, avoid):
         """The node nearest to (px, py) within SNAP_M, reachable (in `dist`, the costs of a
         Dijkstra search from the robot), not occupied in the global map and not within
-        frontier.FRONTIER_REFUSED_RADIUS_M of a point of `avoid` (goals refused or left);
+        exploration.GOAL_REFUSED_RADIUS_M of a point of `avoid` (goals refused or left);
         None if none."""
         best, best_d = None, SNAP_M
         for i in dist:
@@ -97,7 +97,7 @@ class SerpentineRules:
                 continue
             nx, ny = self.prm.nodes[i]
             d = float(np.hypot(nx - px, ny - py))
-            if d > best_d or any(float(np.hypot(nx - ax, ny - ay)) <= frontier.FRONTIER_REFUSED_RADIUS_M
+            if d > best_d or any(float(np.hypot(nx - ax, ny - ay)) <= exploration.GOAL_REFUSED_RADIUS_M
                                  for ax, ay in avoid):
                 continue
             if not (global_map is not None and global_map.occupied_many(
@@ -108,7 +108,7 @@ class SerpentineRules:
     def choose(self, robot_xy, global_map, exclude=(), start_node=None):
         """The first point in order with something left to see, as a travel.Choice with the
         goal on its node; None if no point is left that the robot can reach. The goal node is
-        not within frontier.FRONTIER_REFUSED_RADIUS_M of a refused goal (refuse) or of a point in
+        not within exploration.GOAL_REFUSED_RADIUS_M of a refused goal (refuse) or of a point in
         exclude (goals left in this attempt), as with the frontier: the point takes another
         node, or waits.
         start_node: the search starts from this node (in cruise, the node the robot walks to)."""
@@ -141,9 +141,10 @@ class SerpentineRules:
         return None
 
 
-class SerpentineMission(frontier.FrontierMission):
-    """exploration.Mission with the goals along the serpentine (see the module docstring), the
-    loop of frontier.FrontierMission."""
+class SerpentineMission(exploration.Mission):
+    """exploration.Mission with the goals along the serpentine (see the module docstring). The
+    serpentine is also the route of the visit of the path search (PRM.set_route_line): the paths
+    keep near the line of the strips."""
     TAG, STAT, GOAL_MODE = 'SERPENTINE', 'serpentine', 'serpentine'
     NONE_LEFT = "no point left with something to see that the robot can reach"
 
@@ -163,4 +164,4 @@ class SerpentineMission(frontier.FrontierMission):
                 f"(at most {area.POINT_SPACING_M:g}), "
                 f"in order; a point whose surroundings ({STRIP_M / 2:g} m) are seen for "
                 f"{100 * SEEN_FRACTION:.0f}% is skipped; the goal on the reachable node within {SNAP_M:g} m; "
-                f"end at {100 * frontier.FRONTIER_END_SEEN:.0f}% of the area seen.")
+                f"end at {100 * exploration.GOALS_END_SEEN:.0f}% of the area seen.")
