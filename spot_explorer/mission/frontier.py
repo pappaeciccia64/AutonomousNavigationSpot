@@ -36,13 +36,6 @@ FRONTIER_MIN_DIST_M = 0.75        # a frontier node nearer than this to the robo
 # longer goals, but the node may turn out inside an obstacle once seen: the cruise then leaves it).
 FRONTIER_SIDES = ('seen', 'unseen')
 FRONTIER_SIDE = 'seen'
-# Goal beyond the edge (--frontier-beyond B). 0 = off: the goal is the frontier node
-# (seen, free, next to the unseen). B > 0: the goal is the node up to B m beyond it, into the
-# unseen, furthest along the direction robot -> frontier node, reached through valid edges and
-# not near a refused goal. Longer goals, fewer changes of goal: each change can turn the robot
-# round (the path starts from the end of the edge being walked). In fake missions 1.0 m gave 40%
-# fewer goals, same area and time; 1.5 m put goals inside obstacles not seen yet (CHANGELOG).
-FRONTIER_BEYOND_M = 0.0
 
 
 def frontier_nodes(prm, gmap, env, side=None):
@@ -116,46 +109,10 @@ class FrontierRules:
         dist, _parents, end = prm.costs_from(start, stop=lambda u: u in front)
         if end is None:
             return None
-        frontier_node = end
-        beyond = self._beyond(end, x, y, global_map) if FRONTIER_BEYOND_M > 0 else None
-        if beyond is not None:
-            end = beyond
         gx, gy = (float(v) for v in prm.nodes[end])
         stat_add('frontier_goals')
-        fx, fy = (float(v) for v in prm.nodes[frontier_node])
-        ML.frontier_goal(end, gx, gy, dist, frontier_node, start_node, prm, front, fx, fy, beyond)
-        return travel.Choice(dist[frontier_node], end, (gx, gy))
-
-    def _beyond(self, start, rx, ry, global_map):
-        """The node up to FRONTIER_BEYOND_M beyond the frontier node start, into the unseen: reached
-        from start through valid edges (finite weight) over nodes never seen, inside the mission
-        area, not near a refused goal; the one furthest along the direction robot -> start.
-        None if there is none (the frontier node stays the goal)."""
-        prm, env = self.prm, self.env
-        sx, sy = (float(v) for v in prm.nodes[start])
-        dx, dy = sx - rx, sy - ry
-        n = float(np.hypot(dx, dy))
-        if n < 1e-6 or global_map is None:
-            return None
-        ux, uy = dx / n, dy / n
-        best, best_along = None, 0.0
-        todo, seen = [start], {start}
-        while todo:
-            u = todo.pop()
-            for v, w in prm.edges.get(u, ()):
-                if v in seen or not np.isfinite(w):
-                    continue
-                vx, vy = (float(c) for c in prm.nodes[v])
-                if (float(np.hypot(vx - sx, vy - sy)) > FRONTIER_BEYOND_M or not env.contains(vx, vy)
-                        or global_map.is_seen(vx, vy, P.SEEN_RANGE_M)
-                        or any(float(np.hypot(vx - qx, vy - qy)) <= exploration.GOAL_REFUSED_RADIUS_M for qx, qy in self.refused)):
-                    continue
-                seen.add(v)
-                todo.append(v)
-                along = (vx - sx) * ux + (vy - sy) * uy
-                if along > best_along:
-                    best, best_along = v, along
-        return best
+        ML.frontier_goal(end, gx, gy, dist[end], start_node, len(front))
+        return travel.Choice(dist[end], end, (gx, gy))
 
 
 class FrontierMission(exploration.Mission):
