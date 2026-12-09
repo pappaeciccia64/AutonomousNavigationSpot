@@ -1135,11 +1135,11 @@ def goal_source_intro(tag, intro):
     log(tag, intro)
 
 
-def frontier_goal_not_reached(tag, gx, gy, self, FRONTIER_REFUSED_RADIUS_M, failures):
+def frontier_goal_not_reached(tag, gx, gy, why, radius_m, failures):
     if enabled(tag):
         print(f"[{tag}] Goal ({gx:.2f}, {gy:.2f}) not reached "
-              f"({self.env.state.attempt_fail_why or 'attempt failed'}): no goal within "
-              f"{FRONTIER_REFUSED_RADIUS_M} m of it for the rest of the mission ({failures} failed in a row).")
+              f"({why or 'attempt failed'}): no goal within "
+              f"{radius_m} m of it for the rest of the mission ({failures} failed in a row).")
 
 
 def frontier_end_exploration(tag, stat, why_end):
