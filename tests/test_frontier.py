@@ -86,6 +86,22 @@ def units():
     f2 = frontier.frontier_nodes(prm, FakeMap(), FakeEnv())
     check(ids[(3, 1)] not in f2, "a node whose only edge towards the unseen is vetoed is not frontier")
 
+    print("== the unseen side (--frontier-side unseen): the first nodes beyond what is seen ==")
+    prm, ids = lattice()
+    u = frontier.frontier_nodes(prm, FakeMap(), FakeEnv(), side='unseen')
+    xs = sorted({prm.nodes[n][0] for n in u})
+    check(xs == [2.0], f"frontier nodes on the first unseen column x = 2.0 m ({xs})")
+    prm.edges[ids[(4, 1)]] = [(n, w if n != ids[(3, 1)] else float('inf')) for n, w in prm.edges[ids[(4, 1)]]]
+    u2 = frontier.frontier_nodes(prm, FakeMap(), FakeEnv(), side='unseen')
+    check(ids[(4, 1)] not in u2, "an unseen node whose only edge from the seen is vetoed is not frontier")
+    rules = frontier.FrontierRules(FakeEnv(), prm)
+    frontier.FRONTIER_SIDE = 'unseen'
+    try:
+        c = rules.choose((0.0, 0.0), FakeMap(), start_node=ids[(0, 0)])
+    finally:
+        frontier.FRONTIER_SIDE = 'seen'
+    check(c is not None and abs(c.node_xy[0] - 2.0) < 1e-9, f"the goal on the unseen side ({c.node_xy if c else None})")
+
     print("== a goal left in the attempt (exclude) ==")
     prm, ids = lattice()
     rules = frontier.FrontierRules(FakeEnv(), prm)
