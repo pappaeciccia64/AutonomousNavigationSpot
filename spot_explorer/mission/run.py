@@ -307,6 +307,10 @@ def _parse_args(argv=None):
     p.add_argument('--goals', choices=tuple(GOAL_MODES), default=None,
                    help=f"where the goals come from: the points of a serpentine over the area with "
                         f"something left to see, or the cheapest frontier node (default {P.MISSION_GOALS})")
+    p.add_argument('--frontier-side', choices=frontier.FRONTIER_SIDES, default=None,
+                   help="with --goals frontier: the frontier node on the seen side (seen free, next to "
+                        "the unseen) or on the unseen side (never seen, next to a node seen free) "
+                        f"(default {frontier.FRONTIER_SIDE})")
     p.add_argument('--frontier-beyond', type=float, default=None, metavar='M',
                    help="with --goals frontier: the goal up to M m beyond the frontier node, into the "
                         f"unseen (default {frontier.FRONTIER_BEYOND_M:g} = the frontier node itself; tried: 1.0)")
@@ -369,6 +373,7 @@ ARGUMENT_VALUES = {'distribution': (P, 'MISSION_RANDOM_DISTRIBUTION'),
                    'max_edge': (P, 'PRM_MAX_EDGE_M'),
                    'goals': (P, 'MISSION_GOALS'),
                    'seen_range': (P, 'SEEN_RANGE_M'),
+                   'frontier_side': (frontier, 'FRONTIER_SIDE'),
                    'frontier_beyond': (frontier, 'FRONTIER_BEYOND_M'),
                    'plan_period': (planning_cycle, 'PLAN_PERIOD_S')}
 
