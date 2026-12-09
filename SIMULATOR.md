@@ -56,7 +56,9 @@ latency of a simulator is not the robot's: the order of the gains counts, not th
 numbers.
 
 **4. Where the goal comes from**: serpentine against frontier, the mission option
-`run_mission.py --sim --goals serpentine|frontier`, same scenes and seeds (the cells were
+`run_mission.py --sim --goals serpentine|frontier` (frontier on both sides: `--frontier-side
+seen|unseen`; kinematic 09-12, boxes and woods: unseen 9 and 11 goals against 17 and 20,
+the same area and time), same scenes and seeds (the cells were
 deleted on 03-12: CHANGELOG). Isaac 03-12, boscaglia 14 x 14 m: serpentine 7.0 min, frontier
 7.9 min (faster to 75% seen, then pockets left behind). If the simulator can give a wider grid (a simulated lidar: more cells, the
 code reads the size from the protos), run the frontier with it: there it should pull ahead.
