@@ -311,9 +311,6 @@ def _parse_args(argv=None):
                    help="with --goals frontier: the frontier node on the seen side (seen free, next to "
                         "the unseen) or on the unseen side (never seen, next to a node seen free) "
                         f"(default {frontier.FRONTIER_SIDE})")
-    p.add_argument('--frontier-beyond', type=float, default=None, metavar='M',
-                   help="with --goals frontier: the goal up to M m beyond the frontier node, into the "
-                        f"unseen (default {frontier.FRONTIER_BEYOND_M:g} = the frontier node itself; tried: 1.0)")
     p.add_argument('--seen-range', type=float, default=None, metavar='M',
                    help="what counts as seen for coverage, serpentine and frontier: only the cells "
                         "observed at most M m from the robot (default: config.SEEN_RANGE_M, "
@@ -352,8 +349,6 @@ def _parse_args(argv=None):
             p.error(f"--start: {e}")
     if a.density is not None and a.density <= 0:
         p.error("--density must be positive")
-    if a.frontier_beyond is not None and a.frontier_beyond < 0:
-        p.error("--frontier-beyond must be 0 or more")
     if a.seen_range is not None and a.seen_range <= 0:
         p.error("--seen-range must be more than 0")
     if a.plan_period is not None and a.plan_period <= 0:
@@ -374,7 +369,6 @@ ARGUMENT_VALUES = {'distribution': (P, 'MISSION_RANDOM_DISTRIBUTION'),
                    'goals': (P, 'MISSION_GOALS'),
                    'seen_range': (P, 'SEEN_RANGE_M'),
                    'frontier_side': (frontier, 'FRONTIER_SIDE'),
-                   'frontier_beyond': (frontier, 'FRONTIER_BEYOND_M'),
                    'plan_period': (planning_cycle, 'PLAN_PERIOD_S')}
 
 
