@@ -52,7 +52,7 @@ OBSTACLE_COST_W_M = 4.0
 STOP_NODE_MAP_IGNORE_M = 0.70
 
 
-# Route of the visit in the path search (set_route_line, used by the frontier goals): every node
+# Route of the visit in the path search (set_route_line, the serpentine goals): every node
 # entered costs ROUTE_WEIGHT x its distance from the route, up to ROUTE_SATURATION_M.
 ROUTE_WEIGHT = 1.0
 ROUTE_SATURATION_M = 1.0
@@ -175,7 +175,7 @@ class PRM(EdgeEvaluation, EdgeStats):
         """The route of the visit (list of (x, y), e.g. the serpentine points in visiting order) for
         the path search: every node entered costs ROUTE_WEIGHT x its distance from the line,
         saturated at ROUTE_SATURATION_M so that going round a big obstacle stays possible. Set
-        by the frontier goals (mission/frontier.py) to keep an orderly sweep; None = no line."""
+        by the serpentine goals (mission/serpentine.py) to keep an orderly sweep; None = no line."""
         pts = None if points is None else np.asarray([p for p in points if p is not None],
                                                      dtype=np.float64).reshape(-1, 2)
         self.route_line = pts if pts is not None and len(pts) >= 2 else None
