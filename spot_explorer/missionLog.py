@@ -1120,14 +1120,11 @@ def exploration_coverage(final, area, parts):
 # mission/frontier.py 
 # =========================================================================================
 
-def frontier_goal(end, gx, gy, dist, frontier_node, start_node, prm, front, fx, fy, beyond):
+def frontier_goal(node, gx, gy, cost, start_node, n_front):
     if enabled('FRONTIER'):
-        import numpy as np
-        print(f"[FRONTIER] Goal: node {end} at ({gx:.2f}, {gy:.2f}), cost "
-              f"{dist[frontier_node]:.2f} from " + (f"node {start_node} (where the robot is going)" if start_node is not None else "the robot") + "; "
-              f"{len(front)} frontier nodes"
-              + (f"; {float(np.hypot(gx - fx, gy - fy)):.2f} m beyond the frontier node {frontier_node} "
-                 f"({fx:.2f}, {fy:.2f}), not seen yet" if beyond is not None else "") + ".")
+        print(f"[FRONTIER] Goal: node {node} at ({gx:.2f}, {gy:.2f}), cost {cost:.2f} from "
+              + (f"node {start_node} (where the robot is going)" if start_node is not None else "the robot")
+              + f"; {n_front} frontier nodes.")
 
 
 def goal_source_intro(tag, intro):
@@ -1290,8 +1287,6 @@ def run_config_goals():
         print(f"[CONFIG] Goals: {P.MISSION_GOALS} (--goals)"
               + (f", the {frontier.FRONTIER_SIDE} side of the frontier (--frontier-side)"
                  if P.MISSION_GOALS == 'frontier' else "")
-              + (f", {frontier.FRONTIER_BEYOND_M:g} m beyond the frontier (--frontier-beyond)"  # ADD 26-11
-                 if P.MISSION_GOALS == 'frontier' and frontier.FRONTIER_BEYOND_M > 0 else "")
               + ("; seen: the whole scan window" if P.SEEN_RANGE_M is None
                  else f"; seen: only within {P.SEEN_RANGE_M:g} m of the robot (--seen-range)"))
 
