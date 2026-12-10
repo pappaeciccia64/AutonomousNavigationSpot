@@ -182,15 +182,20 @@ and a row here.
 | 09-11 14:53 | CORE I/O | the 2-minute ping-pong: goal within tolerance, path back and forth |
 | 09-11 15:32 | CORE I/O | an emergency shutdown |
 
-Isaac Sim missions (same files), on the code after the cleanup of 05-12 to 09-12. World
-boscaglia, `--length 14 --width 14 --seed 177747119 --density 5`; not the kinematic ones (they
-are made again in minutes with `tools/sim_missions.sh`).
+Isaac Sim missions (same files), on the code after the cleanup of 05-12 to 09-12; not the
+kinematic ones (they are made again in minutes with `tools/sim_missions.sh`). Ramps:
+`--length 10 --width 4 --goals serpentine --density 5`, Isaac's grids carry no `gpe` (always 0).
+Boscaglia: `--length 14 --width 14 --seed 177747119 --density 5`.
 
-| Mission | Goals | Why it is here |
+| Mission | World, goals | Why it is here |
 |---|---|---|
-| 10-12 14:25 | frontier, `--frontier-side seen` | 100% seen in 6.5 min (75% at 3.9 min), 76 goals |
-| 10-12 14:35 | frontier, `--frontier-side unseen` | 100% seen in 6.5 min (75% at 3.9 min) with 32 goals |
-| 10-12 14:45 | serpentine | 99% in 6.9 min, 39 goals, 7 refused: the reference of 03-12 17:14 after the cleanup |
+| 10-12 11:51 | ramp_8deg (15%), serpentine | slope estimate at most 0.141, never HARD |
+| 10-12 12:01 | ramp_11deg (20%), serpentine | estimate 0.199-0.200, right on the HARD threshold: MODERATE and HARD in turn (53 s, 67 s) |
+| 10-12 12:10 | ramp_14deg (25%), serpentine | estimate 0.229 for a true 0.25, HARD; Isaac's policy stops at x ~2.3 m (its limit), 5 goals ended "no progress for 60 s" |
+| 10-12 12:25 | boscaglia, frontier, `--frontier-side seen` | as 14:25, with one GraphNav trip to a far goal |
+| 10-12 14:25 | boscaglia, frontier, `--frontier-side seen` | 100% seen in 6.5 min (75% at 3.9 min), 76 goals |
+| 10-12 14:35 | boscaglia, frontier, `--frontier-side unseen` | 100% seen in 6.5 min (75% at 3.9 min) with 32 goals |
+| 10-12 14:45 | boscaglia, serpentine | 99% in 6.9 min, 39 goals, 7 refused: the reference of 03-12 17:14 after the cleanup |
 
 ---
 
