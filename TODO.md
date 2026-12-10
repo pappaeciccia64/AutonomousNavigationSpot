@@ -6,6 +6,31 @@ with the reason: progress is read there, here only what is missing.
 
 ---
 
+## Hand-off 10-12 (home PC -> office PC, Isaac)
+
+- `continuous-motion` pushed at `83ff6ea` (the cleanup 05-12 to 09-12). Before the pull on the
+  office PC: point 0 below (move `graph/`, `MissionMap/`, `MissionLogs/`, the old `varianti/`
+  aside, back after it; then `tools/preflight.py` and the fast tests).
+- Today in Isaac: the HARD gait threshold on the ramps (point 5; `SIMULATOR.md` point 5:
+  `sim/run_isaac.sh ramp_8deg|ramp_11deg|ramp_14deg`, mission `run_mission.py --sim --length 10
+  --width 4 --goals serpentine --density 5`, then check 3 of `tools/mission_report.py`); the
+  frontier on both sides (`--goals frontier --frontier-side seen`, then `unseen`; since 09-12 the
+  frontier has no route line: only the frontier node cheapest for Dijkstra); the boscaglia
+  reference (point 1).
+- Left on the home PC, NOT committed: a fix of `mission/serpentine.py`. Its `choose()` computed
+  the way with the route term (`costs_from(..., route=True)`): `Choice.length`, compared with
+  `travel.GRAPHNAV_MIN_WAY_M` (8 m), grew with the distance from the line (6.00 -> 9.50 on a
+  test lattice), so near goals could go by GraphNav. Until it is in, the serpentine may make a
+  few GraphNav trips too many. Pending with it: `test_mission` world A found its "GraphNav trip
+  to a far goal" only through that bug; proposal: `GRAPHNAV_MIN_WAY_M` 5 m in that test.
+- The file-by-file review of the main code goes on after Isaac: done `run_mission.py`,
+  `mission/run.py`, `exploration.py`, `frontier.py`; next `serpentine.py` (the fix above),
+  `travel.py`, `goal_attempt.py`, `attempt_scan.py`, `attempt_cruise.py`, `planning_cycle.py`,
+  then `planning/`, `perception/`, `graphnav/`, `robot/`, `missionLog`, `records`, `config`.
+  `andrea-branch` only after the review and Isaac.
+
+---
+
 ## For the Isaac session of Wednesday 09-12
 
 Order (decided with the user 05-12):
