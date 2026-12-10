@@ -182,6 +182,16 @@ and a row here.
 | 09-11 14:53 | CORE I/O | the 2-minute ping-pong: goal within tolerance, path back and forth |
 | 09-11 15:32 | CORE I/O | an emergency shutdown |
 
+Isaac Sim missions (same files), on the code after the cleanup of 05-12 to 09-12. World
+boscaglia, `--length 14 --width 14 --seed 177747119 --density 5`; not the kinematic ones (they
+are made again in minutes with `tools/sim_missions.sh`).
+
+| Mission | Goals | Why it is here |
+|---|---|---|
+| 10-12 14:25 | frontier, `--frontier-side seen` | 100% seen in 6.5 min (75% at 3.9 min), 76 goals |
+| 10-12 14:35 | frontier, `--frontier-side unseen` | 100% seen in 6.5 min (75% at 3.9 min) with 32 goals |
+| 10-12 14:45 | serpentine | 99% in 6.9 min, 39 goals, 7 refused: the reference of 03-12 17:14 after the cleanup |
+
 ---
 
 ## During the mission
