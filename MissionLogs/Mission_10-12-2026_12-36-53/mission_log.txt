@@ -1,0 +1,198 @@
+12:36:53.202 [LOG] Full copy of the output to file: /home/spot/PycharmProjects/AutonomousNavigationSpot/MissionLogs/Mission_10-12-2026_12-36-53/mission_log.txt
+12:36:53.202 [LOG] Log folder: /home/spot/PycharmProjects/AutonomousNavigationSpot/MissionLogs/Mission_10-12-2026_12-36-53  |  data and images: /home/spot/PycharmProjects/AutonomousNavigationSpot/MissionMap/Mission_10-12-2026_12-36-53
+12:36:53.202 [CONFIG] SWITCHES: PLAN_PERIOD_S=0.4  Mission=Mission  GRAPHNAV_MIN_WAY_M=8.0  GRAPHNAV_SHORTCUTS=True  GRAPHNAV_ARRIVAL_HEADING=toward_goal  WP0_FIDUCIAL_CORRECTION=True  GRAPHNAV_SDK_LOOP_CLOSURE=True  GRAPHNAV_SDK_LOOP_BUDGET_FINAL_S=45.0  SAVE_SCAN_BUNDLES=True  SAVE_EXTRA_LAYERS=['intensity', 'no_step']  SAVE_BLOCK_PHOTOS=True  DISABLE_FOOT_OBSTACLE_AVOIDANCE_DEFAULT=True  ARC_BODY_EXTENSION_M=0.55  ROBOT_CLEARANCE_AIR_M=0.05  PLAN_CLEARANCE_EXTRA_M=0.0  BATTERY_RETURN_PCT=30.0  SEEN_RANGE_M=None
+12:36:53.202 [CONFIG] SLOPE_THRESHOLD=0.6  LATERAL_SLOPE_COST_MULTIPLIER=1.0  OBSTACLE_THRESHOLD=0.15  ROUGH_THRESHOLD=0.15  NEAR_THRESHOLD_MARGIN_FRACTION=0.15
+12:36:53.202 [CONFIG] EDGE PROFILE: base=0.25m  lateral_slice=+/-0.3m  min_coverage=50%
+12:36:53.202 [CONFIG] GAIT: plain<0.13/0.05  moderate<0.2/0.1  mu=0.8/0.6/0.4
+12:36:53.202 [CONFIG] TERRAIN: terrain_valid >= 0.5 (was > 0.0, depended on the sign of a numerical residue)  cells never written: plateau >= 100 cells, at least 80% marked invalid by Spot
+12:36:53.202 [CONFIG] ROTATION: prefilter 0.604 m (air 0.00 m, separate from the 0.05 m of the advance), then check on the swept sector in steps of 5 deg (tolerance 0.15 m on the noise); SIDEWAYS WALKING DISABLED
+12:36:53.202 [CONFIG] RETURNS: GraphNav breadcrumb every 0.75 m; walked retreat after a fall. PRM nodes discarded below 0.30 m of free space, only where seen. Exemption of 0.70 m from the global map around the robot: now only after a fall
+12:36:53.202 [CONFIG] OBSTACLES: median over 3 scans + hysteresis 0.04 m around 0.30 m (measured noise 1.5 cm typical, 7.3 peak); obstacle cells excluded from the edge slope sampling
+12:36:53.202 [CONFIG] BATTERY: return to wp_0 below 30% (2 readings in a row; 0 = off), reading at most every 5 s, data in battery.csv
+12:36:53.202 [CONFIG] GOAL: arrival tolerance 0.65 m (= half body + frontier margin); a goal without a path is refused for the mission and the goal source gives the next one
+12:36:53.202 [SIM] simulator 'isaac' on 127.0.0.1:8765, world 'boscaglia' with 120 shapes, robot at (-0.04, -0.03), yaw 1 deg, body 0.49 m above the ground.
+12:36:53.202 [SIM] world 'boscaglia', ramp 15% (8.5 deg) uphill towards 90 deg (0 = ahead at the start, 90 = left), 120 obstacles.
+12:36:53.202 [ROBOT] Powering on the motors...
+12:36:53.202 [ROBOT] Motors on.
+12:36:53.203 [BATTERY] start: charge 100%
+12:36:53.203 [RECORDING] Map recording started.
+12:36:56.212 [FIDUCIAL] No fiducial seen in 3 s by any camera: starting without. Spot only recognizes AprilTag 36h11 (the Boston Dynamics fiducials).
+12:36:56.212 [CONFIG] Mission area: 14 x 14 m (ahead x to the left), robot bottom-right: 1 m from the back border, 13 ahead, 1 from the right border, 13 to the left (length from the arguments, width from the arguments, start from config)
+12:36:56.212 [CONFIG] Graph: nodes random (poisson, 5 nodes/m2, seed 177747119); edges from 0.5 to 1.25 m
+12:36:56.212 [WAYPOINT] wp_0 created at (-0.04, -0.03), yaw 1 deg.
+12:36:56.213 [CONFIG] Mission area fixed on the robot at power-on: (-0.04, -0.03), heading 0.6 deg; corners (-1.0, -1.0) (13.0, -0.9) (12.8, 13.1) (-1.2, 13.0)
+12:36:56.213 [HEIGHTS] Height reference = ground at mission start: z=-0.001 m in the VISION frame (Spot's ground plane), i.e. -0.00 m.
+12:36:56.388 [GRAPH] Mission area 14 x 14 m = 196 m2; random nodes, edges between 0.50 and 1.25 m
+12:36:56.388 [GRAPH] Random nodes: distribution poisson, density 5.00 nodes/m2, seed 177747119 (to repeat: --distribution poisson --density 5 --seed 177747119)
+12:36:56.388 [GRAPH] 1029 nodes (49 fixed on the points of the area), 5.25 nodes/m2, 9894 edges, mean degree 19.2 (min 6, max 26)
+12:36:56.388 [GRAPH] Edge lengths 0.50-1.25 m, min_edge_length=0.50 m, 1658 pairs of neighbours too close, not linked
+12:36:56.388 [GRAPH] Measured coverage 0.42 m (95% of the area within 0.29 m; a corridor usable by the frontier is at least 0.60 m wide)
+12:36:56.388 [GRAPH] Geometric connectivity: SINGLE component, no isolated node
+12:36:56.388 [GRAPH] Power-on = node 0 (no boot node to add)
+12:36:56.389 [FRONTIER] Thread of the safe frontier and of the planning started.
+12:36:56.389 [CONFIG] Goals: frontier (--goals), the unseen side of the frontier (--frontier-side); seen: the whole scan window
+12:36:56.389 [FRONTIER] Goals from the frontier (unseen side): the frontier node cheapest to reach for a Dijkstra search from the robot; end at 97% of the area seen.
+12:36:56.390 [FRONTIER] First scan: an attempt with the goal on the robot.
+12:36:56.390 
+12:36:56.390 [ATTEMPT] Towards the goal (-0.04, -0.03) from the current position (start in the planning thread)...
+12:36:56.390 [MAP] Initialized new persistent global occupancy map.
+12:36:56.390 [MAP] Initialized new persistent global terrain map (height).
+12:36:56.866 [GRAPH] 9843 edges allowed out of 9894 pairs of the graph (1029 nodes, random nodes poisson); 9382 in an area without data, with the geometric cost only
+12:36:56.866 [TIMING] full build of the graph: 0.20 s
+12:36:56.867 [EDGES] 51 edges discarded at once by the live scan (they pass less than 0.30 m from an obstacle just seen), before the slope.
+12:36:56.868 [NODE] attempt start: attached to node 0 at (-0.04, -0.03), 0.00 m from (-0.04, -0.03) -- no new node
+12:36:56.868 [WAYPOINT] wp_1 created at (-0.04, -0.03), yaw 1 deg.
+12:36:56.868 [BREADCRUMB] Waypoint wp_1 at (-0.04, -0.03), PRM node 0 (trail: 1 waypoints).
+12:36:56.869 [LOCALIZATION] breadcrumb wp_1: localized on wp_1 | loss detector not available | last step None, pitch -1.0 deg.
+12:36:56.869 [NODE] goal of the attempt: attached to node 0 at (-0.04, -0.03), 0.00 m from (-0.04, -0.03) -- no new node
+12:36:57.101 [COVERAGE] area seen 4%
+12:36:57.101 [PROGRESS] goals done 0 | area seen 4% | 0.0 min elapsed | battery 100%
+12:36:57.135 [FRONTIER] Goal: node 1 at (1.96, -0.01), cost 2.05 from the robot; 28 frontier nodes.
+12:36:57.135 [TRAVEL] Goal (1.96, -0.01): way 2.0 m, at most 8: in cruise.
+12:36:57.135 
+12:36:57.135 [ATTEMPT] Towards the goal (1.96, -0.01) from the current position (start in the planning thread)...
+12:36:57.493 [GRAPH] Local update: re-evaluated 807 pairs out of 9894 (near the areas with new data), 739 allowed; the others stay as they were.
+12:36:57.493 [TIMING] local update of the graph: 0.07 s
+12:36:57.493 [EDGES] 51 edges discarded at once by the live scan (they pass less than 0.30 m from an obstacle just seen), before the slope.
+12:36:57.494 [NODE] attempt start: attached to node 0 at (-0.04, -0.03), 0.00 m from (-0.04, -0.03) -- no new node
+12:36:57.495 [WAYPOINT] wp_2 created at (-0.04, -0.03), yaw 1 deg.
+12:36:57.495 [BREADCRUMB] Waypoint wp_2 at (-0.04, -0.03), PRM node 0 (trail: 2 waypoints).
+12:36:57.495 [NODE] goal of the attempt: attached to node 1 at (1.96, -0.01), 0.00 m from (1.96, -0.01) -- no new node
+12:36:57.737 [GAIT] Terrain level: PLAIN (slope=0.003, roughness=0.005) -> locomotion_hint=1, swing_height=2, ground_mu_hint=0.8, vel_max=0.50 m/s, rot_max=0.60 rad/s
+12:36:57.738 [CRUISE] Start from node 0 towards the goal (1.96, -0.01): 2 nodes, 2.03 m, 1.20 m confirmed.
+12:36:57.739 [TIMING] attempt start (robot standing) -> first command: 1.35 s | first scan of the planning thread 0.28 | graph update 0.20 | robot node 0.00 | breadcrumb 0.00 | goal node and path 0.00 | figure data 0.01 | end of the attempt 0.22 | choice of the next goal 0.03 | first scan of the planning thread 0.29 | graph update 0.07 | robot node 0.00 | breadcrumb 0.00 | goal node and path 0.00 | figure data 0.01 | attempt counters 0.10 | cruise setup 0.13 | first send 0.00
+12:36:57.863 [CRUISE] Plan 4: 1.20 m confirmed ahead (end_of_data), 2 nodes to the goal | cycle 0.07 s (scan 0.02 maps 0.01 edges 0.03 path 0.01 frontier 0.00 other 0.00), Spot grid +0.40 s, read after 0 ms, robot at 0 cm from the line, terrain 0.2 deg rough 0.5 cm | edges: slopes 73 recomputed, 0 kept, 283 untouched, 54 out (live scan)
+12:36:58.260 [CRUISE] Plan 5: 1.16 m confirmed ahead (end_of_data), 2 nodes to the goal | cycle 0.07 s (scan 0.02 maps 0.01 edges 0.04 path 0.00 frontier 0.00 other 0.00), Spot grid +0.39 s, read after 1 ms, robot at 0 cm from the line, terrain 0.2 deg rough 0.4 cm | edges: slopes 74 recomputed, 0 kept, 282 untouched, 54 out (live scan)
+12:36:58.655 [CRUISE] Plan 6: 1.28 m confirmed ahead (end_of_data), 2 nodes to the goal | cycle 0.06 s (scan 0.02 maps 0.01 edges 0.03 path 0.00 frontier 0.00 other 0.00), Spot grid +0.40 s, read after 0 ms, robot at 2 cm from the line, terrain 0.2 deg rough 0.5 cm | edges: slopes 88 recomputed, 0 kept, 277 untouched, 73 out (live scan)
+12:36:59.054 [CRUISE] Plan 7: 1.28 m confirmed ahead (end_of_data), 2 nodes to the goal | cycle 0.06 s (scan 0.02 maps 0.01 edges 0.03 path 0.00 frontier 0.00 other 0.00), Spot grid +0.40 s, read after 0 ms, robot at 4 cm from the line, terrain 0.2 deg rough 0.5 cm | edges: slopes 101 recomputed, 0 kept, 278 untouched, 86 out (live scan)
+12:36:59.448 [CRUISE] Plan 8: 1.25 m confirmed ahead (end_of_data), 2 nodes to the goal | cycle 0.06 s (scan 0.01 maps 0.01 edges 0.03 path 0.00 frontier 0.00 other 0.00), Spot grid +0.40 s, read after 1 ms, robot at 3 cm from the line, terrain 0.2 deg rough 0.4 cm | edges: slopes 107 recomputed, 0 kept, 278 untouched, 105 out (live scan)
+12:36:59.875 [CRUISE] Plan 9: 1.26 m confirmed ahead (end_of_data), 2 nodes to the goal | cycle 0.08 s (scan 0.02 maps 0.01 edges 0.03 path 0.00 frontier 0.00 other 0.02), Spot grid +0.40 s, read after 3 ms, robot at 1 cm from the line, terrain 0.2 deg rough 0.4 cm | edges: slopes 156 recomputed, 0 kept, 272 untouched, 108 out (live scan)
+12:37:00.255 [CRUISE] Plan 10: 1.27 m confirmed ahead (end_of_data), 2 nodes to the goal | cycle 0.06 s (scan 0.02 maps 0.01 edges 0.03 path 0.00 frontier 0.00 other 0.00), Spot grid +0.40 s, read after 0 ms, robot at 1 cm from the line, terrain 0.2 deg rough 0.4 cm | edges: slopes 120 recomputed, 0 kept, 319 untouched, 109 out (live scan)
+12:37:00.670 [CRUISE] Plan 11: 1.23 m confirmed ahead up to the goal, 2 nodes to the goal | cycle 0.08 s (scan 0.02 maps 0.01 edges 0.04 path 0.01 frontier 0.00 other 0.00), Spot grid +0.41 s, read after 0 ms, robot at 2 cm from the line, terrain 0.2 deg rough 0.5 cm | edges: slopes 148 recomputed, 0 kept, 318 untouched, 112 out (live scan)
+12:37:01.053 [WAYPOINT] wp_3 created at (0.87, 0.16), yaw 1 deg.
+12:37:01.053 [CRUISE] Plan 12: 1.10 m confirmed ahead up to the goal, 2 nodes to the goal | cycle 0.06 s (scan 0.02 maps 0.01 edges 0.03 path 0.00 frontier 0.00 other 0.00), Spot grid +0.39 s, read after 1 ms, robot at 0 cm from the line, terrain 0.2 deg rough 0.4 cm | edges: slopes 119 recomputed, 0 kept, 354 untouched, 112 out (live scan)
+12:37:01.053 [BREADCRUMB] Waypoint wp_3 at (0.87, 0.16), PRM node 0 (trail: 3 waypoints).
+12:37:01.464 [CRUISE] Plan 13: 0.98 m confirmed ahead up to the goal, 1 nodes to the goal | cycle 0.07 s (scan 0.01 maps 0.01 edges 0.03 path 0.00 frontier 0.00 other 0.01), Spot grid +0.40 s, read after 1 ms, robot at 2 cm from the line, terrain 0.2 deg rough 0.4 cm | edges: slopes 134 recomputed, 0 kept, 358 untouched, 107 out (live scan)
+12:37:01.856 [CRUISE] Plan 14: 0.85 m confirmed ahead up to the goal, 1 nodes to the goal | cycle 0.06 s (scan 0.02 maps 0.01 edges 0.03 path 0.00 frontier 0.00 other 0.00), Spot grid +0.40 s, read after 0 ms, robot at 1 cm from the line, terrain 0.2 deg rough 0.4 cm | edges: slopes 159 recomputed, 0 kept, 363 untouched, 115 out (live scan)
+12:37:02.257 [CRUISE] Plan 15: 0.70 m confirmed ahead up to the goal, 1 nodes to the goal | cycle 0.06 s (scan 0.02 maps 0.01 edges 0.03 path 0.00 frontier 0.00 other 0.00), Spot grid +0.40 s, read after 0 ms, robot at 2 cm from the line, terrain 0.2 deg rough 0.4 cm | edges: slopes 122 recomputed, 0 kept, 384 untouched, 123 out (live scan)
+12:37:02.657 [CRUISE] Plan 16: 0.59 m confirmed ahead up to the goal, 1 nodes to the goal | cycle 0.06 s (scan 0.02 maps 0.01 edges 0.03 path 0.00 frontier 0.00 other 0.00), Spot grid +0.40 s, read after 0 ms, robot at 1 cm from the line, terrain 0.2 deg rough 0.4 cm | edges: slopes 92 recomputed, 2 kept, 414 untouched, 129 out (live scan)
+12:37:03.076 [CRUISE] Plan 17: 0.45 m confirmed ahead up to the goal, 1 nodes to the goal | cycle 0.08 s (scan 0.02 maps 0.01 edges 0.04 path 0.00 frontier 0.00 other 0.01), Spot grid +0.40 s, read after 1 ms, robot at 0 cm from the line, terrain 0.2 deg rough 0.4 cm | edges: slopes 62 recomputed, 1 kept, 439 untouched, 140 out (live scan)
+12:37:03.432 [FRONTIER] Goal: node 101 at (3.70, -0.56), cost 1.85 from node 1 (where the robot is going); 42 frontier nodes.
+12:37:03.433 [NODE] goal chosen while walking: attached to node 101 at (3.70, -0.56), 0.00 m from (3.70, -0.56) -- no new node
+12:37:03.476 [CRUISE] Goal (1.96, -0.01) done while walking (0.45 m from the goal): next goal (3.70, -0.56), 3 nodes, prepared in the planning thread in 0.01 s.
+12:37:03.476 [CRUISE] Plan 18: 1.28 m confirmed ahead (end_of_data), 3 nodes to the goal | cycle 0.08 s (scan 0.01 maps 0.01 switch 0.01 edges 0.04 path 0.00 frontier 0.00 other 0.00), Spot grid +0.40 s, read after 2 ms, robot at 2 cm from the line, terrain 0.2 deg rough 0.4 cm | edges: slopes 110 recomputed, 0 kept, 405 untouched, 160 out (live scan)
+12:37:03.477 [TIMING] next goal prepared in the planning thread -> first command towards it: 0.40 s | next goal prepared 0.40 | first send towards the next goal 0.00
+12:37:03.478 [WAYPOINT] wp_4 created at (1.67, 0.08), yaw -14 deg.
+12:37:03.478 [PROGRESS] goals done 1 | area seen 7% | 0.1 min elapsed | battery 100%
+12:37:03.869 [CRUISE] Plan 19: 1.16 m confirmed ahead (end_of_data), 2 nodes to the goal | cycle 0.07 s (scan 0.02 maps 0.01 edges 0.04 path 0.00 frontier 0.00 other 0.00), Spot grid +0.40 s, read after 0 ms, robot at 0 cm from the line, terrain 0.2 deg rough 0.4 cm | edges: slopes 80 recomputed, 1 kept, 406 untouched, 134 out (live scan)
+12:37:04.071 [WAYPOINT] wp_5 created at (1.85, 0.03), yaw -18 deg.
+12:37:04.071 [BREADCRUMB] Waypoint wp_5 at (1.85, 0.03), PRM node 1 (trail: 4 waypoints).
+12:37:04.274 [CRUISE] Plan 20: 1.33 m confirmed ahead (end_of_data), 2 nodes to the goal | cycle 0.08 s (scan 0.01 maps 0.01 edges 0.05 path 0.01 frontier 0.00 other 0.00), Spot grid +0.40 s, read after 1 ms, robot at 2 cm from the line, terrain 0.2 deg rough 0.5 cm | edges: slopes 93 recomputed, 1 kept, 406 untouched, 131 out (live scan)
+12:37:04.683 [CRUISE] Plan 21: 1.35 m confirmed ahead (end_of_data), 2 nodes to the goal | cycle 0.09 s (scan 0.02 maps 0.01 edges 0.04 path 0.00 frontier 0.00 other 0.02), Spot grid +0.40 s, read after 0 ms, robot at 1 cm from the line, terrain 0.2 deg rough 0.5 cm | edges: slopes 76 recomputed, 0 kept, 403 untouched, 145 out (live scan)
+12:37:05.067 [CRUISE] Plan 22: 1.32 m confirmed ahead (end_of_data), 2 nodes to the goal | cycle 0.07 s (scan 0.02 maps 0.01 edges 0.04 path 0.00 frontier 0.00 other 0.00), Spot grid +0.40 s, read after 0 ms, robot at 1 cm from the line, terrain 0.2 deg rough 0.4 cm | edges: slopes 75 recomputed, 0 kept, 395 untouched, 161 out (live scan)
+12:37:05.457 [CRUISE] Plan 23: 1.35 m confirmed ahead (end_of_data), 2 nodes to the goal | cycle 0.06 s (scan 0.01 maps 0.01 edges 0.03 path 0.00 frontier 0.00 other 0.00), Spot grid +0.40 s, read after 1 ms, robot at 1 cm from the line, terrain 0.2 deg rough 0.4 cm | edges: slopes 93 recomputed, 0 kept, 369 untouched, 161 out (live scan)
+12:37:05.897 [CRUISE] Plan 24: 1.35 m confirmed ahead (end_of_data), 2 nodes to the goal | cycle 0.10 s (scan 0.02 maps 0.01 edges 0.05 path 0.00 frontier 0.00 other 0.00), Spot grid +0.41 s, read after 3 ms, robot at 0 cm from the line, terrain 0.2 deg rough 0.4 cm | edges: slopes 62 recomputed, 0 kept, 400 untouched, 161 out (live scan)
+12:37:06.266 [CRUISE] Plan 25: 1.35 m confirmed ahead (end_of_data), 2 nodes to the goal | cycle 0.06 s (scan 0.02 maps 0.01 edges 0.03 path 0.00 frontier 0.00 other 0.00), Spot grid +0.40 s, read after 1 ms, robot at 0 cm from the line, terrain 0.2 deg rough 0.4 cm | edges: slopes 62 recomputed, 0 kept, 400 untouched, 161 out (live scan)
+12:37:06.467 [PATH] Communication error while following the path (1/3): SimLinkError: no state from the simulator: link to the simulator lost ([Errno 32] Broken pipe)
+12:37:06.471 [BREADCRUMB] Position not readable: SimLinkError: no state from the simulator: link to the simulator lost ([Errno 32] Broken pipe)
+12:37:06.602 [WARNING] Failed to fetch layer 'str: obstacle_distance': SimLinkError: no state from the simulator: link to the simulator lost ([Errno 32] Broken pipe)
+12:37:06.602 [WARNING] Failed to fetch layer 'str: terrain': SimLinkError: no state from the simulator: link to the simulator lost ([Errno 32] Broken pipe)
+12:37:06.602 [WARNING] Failed to fetch layer 'str: terrain_valid': SimLinkError: no state from the simulator: link to the simulator lost ([Errno 32] Broken pipe)
+12:37:06.602 [ERROR] Local grids not usable after 1 attempts: layers missing ['obstacle_distance', 'terrain', 'terrain_valid'] (scans discarded so far: 1).
+12:37:06.602 [PATH] Communication error while following the path (2/3): SimLinkError: no state from the simulator: link to the simulator lost ([Errno 32] Broken pipe)
+12:37:06.602 [CRUISE] Plan 26: no_scan layers missing ['obstacle_distance', 'terrain', 'terrain_valid']
+12:37:06.802 [PATH] Communication error while following the path (3/3): SimLinkError: no state from the simulator: link to the simulator lost ([Errno 32] Broken pipe)
+12:37:06.802 [STOP] Move interrupted: repeated communication errors
+12:37:06.802 [STOP] Move interrupted: end of the cruise: None
+12:37:06.803 [CRUISE] Pose not readable while waiting for the robot to stand: SimLinkError: no state from the simulator: link to the simulator lost ([Errno 32] Broken pipe)
+12:37:06.803 [CRUISE] Main thread: turn every p50/p90 201/202 ms, feedback + pose 0/1 ms, path sent 0/1 ms (53 turns, 21 sends timed)
+12:37:06.804 
+12:37:06.804 [EMERGENCY] Mission interrupted (SimLinkError): I stop the robot, sit it down, I save the GraphNav map.
+12:37:06.804 [STOP] Move interrupted: mission interrupted
+12:37:06.917 [EMERGENCY] I could not sit the robot down (KeyboardInterrupt()): use the tablet.
+12:37:06.917 [RECORDING] Map recording stopped.
+12:37:07.018 [MAP] Global maps saved in 0.10 s.
+12:37:07.018 [MAP DOWNLOAD] The new map will go to: Graph_10-12-2026_12-37-07
+12:37:07.018 
+12:37:07.018 [MAP DOWNLOAD] Downloading...
+12:37:07.018 [MAP DOWNLOAD] Destination: Graph_10-12-2026_12-37-07
+12:37:07.019 [MAP DOWNLOAD] Graph downloaded: 9 waypoints and 8 edges
+12:37:07.019 [MAP DOWNLOAD] Waypoint snapshots: 0 of 9.
+12:37:07.019 [MAP DOWNLOAD] Edge snapshots: 0 of 0.
+12:37:07.019 [MAP DOWNLOAD] ✓ Map saved in: /home/spot/PycharmProjects/AutonomousNavigationSpot/graph/Mission_10-12-2026_12-36-53/Graph_10-12-2026_12-37-07
+12:37:07.019 [EMERGENCY] GraphNav map downloaded.
+12:37:07.019 [LOG] The mission ended with an exception: SimLinkError('no state from the simulator: link to the simulator lost ([Errno 32] Broken pipe)')
+12:37:07.019 Traceback (most recent call last):
+12:37:07.019   File "/home/spot/PycharmProjects/AutonomousNavigationSpot/spot_explorer/mission/run.py", line 400, in main
+12:37:07.019     run_one_mission(options)
+12:37:07.019   File "/home/spot/PycharmProjects/AutonomousNavigationSpot/spot_explorer/mission/run.py", line 269, in run_one_mission
+12:37:07.019     mission.explore()
+12:37:07.019   File "/home/spot/PycharmProjects/AutonomousNavigationSpot/spot_explorer/mission/exploration.py", line 69, in explore
+12:37:07.019     self._explore_goals()
+12:37:07.019   File "/home/spot/PycharmProjects/AutonomousNavigationSpot/spot_explorer/mission/exploration.py", line 97, in _explore_goals
+12:37:07.019     ok = self._go(choice)
+12:37:07.019   File "/home/spot/PycharmProjects/AutonomousNavigationSpot/spot_explorer/mission/exploration.py", line 170, in _go
+12:37:07.019     return self._attempt(choice)
+12:37:07.019   File "/home/spot/PycharmProjects/AutonomousNavigationSpot/spot_explorer/mission/exploration.py", line 136, in _attempt
+12:37:07.019     self.visualization_counter, self.recordingInterface, self.verification_tracker).run()
+12:37:07.019   File "/home/spot/PycharmProjects/AutonomousNavigationSpot/spot_explorer/mission/goal_attempt.py", line 74, in run
+12:37:07.019     started = self._cruise_from_start()
+12:37:07.019   File "/home/spot/PycharmProjects/AutonomousNavigationSpot/spot_explorer/mission/attempt_cruise.py", line 497, in _cruise_from_start
+12:37:07.019     return self._cruise(planner)
+12:37:07.019   File "/home/spot/PycharmProjects/AutonomousNavigationSpot/spot_explorer/mission/attempt_cruise.py", line 521, in _cruise
+12:37:07.019     self._cruise_turn(c)
+12:37:07.019   File "/home/spot/PycharmProjects/AutonomousNavigationSpot/spot_explorer/mission/attempt_cruise.py", line 573, in _cruise_turn
+12:37:07.019     r = self._cruise_feedback(c, now)
+12:37:07.019   File "/home/spot/PycharmProjects/AutonomousNavigationSpot/spot_explorer/mission/attempt_cruise.py", line 596, in _cruise_feedback
+12:37:07.019     r = c.pc.poll()
+12:37:07.019   File "/home/spot/PycharmProjects/AutonomousNavigationSpot/spot_explorer/robot/motion.py", line 750, in poll
+12:37:07.019     x, y, yaw = self.pose()
+12:37:07.019   File "/home/spot/PycharmProjects/AutonomousNavigationSpot/spot_explorer/robot/motion.py", line 680, in pose
+12:37:07.019     tf = get_se2_a_tform_b(self.robot_state_client.get_robot_state().kinematic_state.transforms_snapshot,
+12:37:07.019   File "/home/spot/PycharmProjects/AutonomousNavigationSpot/spot_explorer/sim/robot.py", line 164, in get_robot_state
+12:37:07.019     st, frames = core.body_frames()
+12:37:07.019   File "/home/spot/PycharmProjects/AutonomousNavigationSpot/spot_explorer/sim/robot.py", line 143, in body_frames
+12:37:07.019     st = self.controller.state()
+12:37:07.019   File "/home/spot/PycharmProjects/AutonomousNavigationSpot/spot_explorer/sim/controller.py", line 166, in state
+12:37:07.019     raise SimLinkError("no state from the simulator: %s" % (err,))
+12:37:07.019 spot_explorer.sim.link.SimLinkError: no state from the simulator: link to the simulator lost ([Errno 32] Broken pipe)
+12:37:07.019 
+12:37:07.020 
+12:37:07.020 ================ [PRM MISSION SUMMARY] ================
+12:37:07.020 Slope source used in the edge cost (total 13668 queries):
+12:37:07.020   live           :   2475  ( 18.1%)
+12:37:07.020   global_map     :    102  (  0.7%)
+12:37:07.020   fallback_nodes :  11091  ( 81.1%)
+12:37:07.020 Vetoes -- DISTINCT edges (and, in brackets, total evaluations, which count the same edge at every refresh):
+12:37:07.020   longitudinal: 0 (0)  lateral: 0 (0)  occupancy: 229 (2984)
+12:37:07.020 Maximum slope measured on an edge -- longitudinal: 0.092, lateral: 0.085 (veto threshold 0.600)
+12:37:07.020 Edge profile geometry -- base 0.25 m, lateral slice +/-0.30 m
+12:37:07.020 Cost weights -- alpha=1.0, beta(long)=2.0, beta_lateral=2.0, gamma=0.0
+12:37:07.020 Slope veto flips near the threshold (possible oscillation): 0
+12:37:07.020 =========================================================
+12:37:07.020 
+12:37:07.020 ================ [MISSION STATS] ================
+12:37:07.020 Gait tier distribution (total 1 steps):
+12:37:07.020   PLAIN     :      1  (100.0%)
+12:37:07.020   MODERATE  :      0  (  0.0%)
+12:37:07.020   HARD      :      0  (  0.0%)
+12:37:07.020 Total replans: 0
+12:37:07.020 Cruises: 0, 0.0 m in 0 s, 0 plans, 0 path changes while walking, at most 0 cm from the line, path from the robot (edge walked closed) 0, edges closed by the frontier 0, plans skipped (more than 20 cm from the robot) 0
+12:37:07.020 Goals: GraphNav trips 0; with the next one prepared in the planning thread: done while walking 1 (of which because their surroundings were seen 0), left while walking without a path 0 (waits at the goal 0, next goal late beyond the wait 0); hand-offs to the next attempt 0
+12:37:07.020 Attempt starts from the planning thread: 1, no start in cruise 0, failed 0; cruises that did not walk 0; goals refused 0
+12:37:07.020 PRM nodes discarded as inside obstacles: 0; scan bundles 6, dropped because the saver was behind 0
+12:37:07.020 Goals excluded for the mission: 0
+12:37:07.020 Falls: 0, got up by itself: 0
+12:37:07.020 GraphNav moves successful: 0, failed: 0
+12:37:07.020 Odometry drift: 0 measurements at GraphNav arrivals, maximum 0.00 m, last 0.00 m (details in drift.csv)
+12:37:07.020 Spot loop closure: 0 calls, 0 s, 0 edges, 0 ended at the time limit, 0 failed attempts
+12:37:07.020 GraphNav re-anchorings (robot lost): 0 successful, 0 failed
+12:37:07.020 Scans discarded (layers missing or misaligned): 1
+12:37:07.020 Scan bundles saved: 6
+12:37:07.020 Battery: from 100% to 100% in 0.2 min and 2 m; charge 100% (details in battery.csv)
+12:37:07.020 [TIMING] Breakdown of the measured time (0 s):
+12:37:07.020   graph construction          0.3 s  ( 55.4%)
+12:37:07.020   maps on disk                0.2 s  ( 42.2%)
+12:37:07.020   figure data                 0.0 s  (  2.4%)
+12:37:07.020 ===================================================
+12:37:07.020 

@@ -25,6 +25,14 @@ Isaac missions, and the useful ones go into the repository (README, "Missions in
   a fall or Spot blocked (but they are of the cell code). User: keep it for now, maybe much lower
   (e.g. 0.3 m); decide at home.
 - 12:36 (frontier unseen, 14 s): stopped by the user (PC needed), not a fault.
+- Afternoon, all in the repository (README table), NOT analysed yet (to do at home): the timing
+  variants on boscaglia serpentine (15:17 cruise_state_cache, 15:27 + 16:16 event_driven_planning,
+  15:52 + 16:31 ground_from_grid, 16:04 sleep_between_turns; baseline 14:45, compare with
+  `varianti/tools/cruise_timing.py`: all 39 goals, 7.0-8.1 min against 6.9, run-to-run spread
+  ~0.5 min), frontier_beyond (16:42, against 12:25/14:25), bosco_fitto serpentine (16:54) and
+  frontier unseen (17:35), frontier unseen repeated (17:06), `--seen-range 1.5` on boscaglia (17:16).
+- Not done (next Isaac day): bosco_fitto with `--seen-range 1.5` (serpentine); boscaglia
+  serpentine `--density 9` (against 14:45, for the default density).
 
 ## Hand-off 10-12 (home PC -> office PC, Isaac)
 

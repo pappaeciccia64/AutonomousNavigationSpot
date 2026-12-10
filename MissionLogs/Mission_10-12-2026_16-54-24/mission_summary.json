@@ -1,0 +1,309 @@
+{
+  "prm": {
+    "slope_source_counts": {
+      "live": 43858,
+      "global_map": 15624,
+      "fallback_nodes": 36281
+    },
+    "veto_evaluations": {
+      "longitudinal": 0,
+      "lateral": 0,
+      "occupancy": 393022
+    },
+    "veto_distinct_arcs": {
+      "longitudinal": 0,
+      "lateral": 0,
+      "occupancy": 4797
+    },
+    "max_slope_seen": {
+      "long": 0.15202245927315666,
+      "lat": 0.15155402110226238
+    },
+    "slope_flip_count": 0,
+    "slope_threshold": 0.6,
+    "slope_baseline_m": 0.25,
+    "lateral_slice_half_width_m": 0.3,
+    "beta": 2.0,
+    "beta_lateral": 2.0,
+    "gamma": 0.0,
+    "alpha": 1.0
+  },
+  "mission_stats": {
+    "gait_tier_counts": {
+      "PLAIN": 6,
+      "MODERATE": 6,
+      "HARD": 0
+    },
+    "replan_count": 29,
+    "last_tier": "MODERATE",
+    "time_s": {
+      "graph construction": 0.7136884439987625,
+      "figure data": 0.045411392997266375,
+      "maps on disk": 3.2740567199998623,
+      "motion": 394.4509334564209,
+      "GraphNav": 133.1484743330002
+    },
+    "scan_bundles": 152,
+    "goals_refused": 8,
+    "sdk_loop_calls": 0,
+    "sdk_loop_s": 0.0,
+    "sdk_loop_edges": 0,
+    "sdk_loop_partial": 0,
+    "sdk_loop_failures": 0,
+    "drift_samples": 1,
+    "drift_max_m": 0.000510803213919694,
+    "drift_last_m": 0.000510803213919694,
+    "nodes_pruned": 171,
+    "falls": 0,
+    "self_rights": 0,
+    "graphnav_ok": 1,
+    "graphnav_fail": 1,
+    "battery_samples": 79,
+    "battery_start_pct": 100.0,
+    "battery_last_pct": 100.0,
+    "battery_min_pct": 100.0,
+    "battery_dist_m": 89.8,
+    "battery_elapsed_min": 8.9,
+    "battery_pct_per_min": 0.0,
+    "battery_pct_per_m": 0.0,
+    "progress": {
+      "goals_done": 34,
+      "seen_area": 98.7,
+      "minutes": 8.9,
+      "battery": 100.0,
+      "final": true,
+      "coverage": [
+        [
+          0.01,
+          4.3
+        ],
+        [
+          0.73,
+          12.3
+        ],
+        [
+          0.93,
+          18.3
+        ],
+        [
+          1.11,
+          23.5
+        ],
+        [
+          1.57,
+          30.8
+        ],
+        [
+          2.01,
+          36.2
+        ],
+        [
+          4.06,
+          41.7
+        ],
+        [
+          4.34,
+          46.8
+        ],
+        [
+          4.59,
+          52.5
+        ],
+        [
+          5.07,
+          61.3
+        ],
+        [
+          5.32,
+          66.6
+        ],
+        [
+          6.06,
+          79.1
+        ],
+        [
+          7.7,
+          86.7
+        ],
+        [
+          8.5,
+          92.4
+        ],
+        [
+          8.9,
+          98.7
+        ],
+        [
+          8.9,
+          98.7
+        ]
+      ]
+    },
+    "serpentine_goals": 46,
+    "thread_first_turns": 3,
+    "handoff_steps_s": {
+      "first scan of the planning thread": [
+        0.682849222999721,
+        4
+      ],
+      "graph update": [
+        0.7139009299971804,
+        4
+      ],
+      "robot node": [
+        0.0034724910037766676,
+        4
+      ],
+      "breadcrumb": [
+        0.0030500569992000237,
+        4
+      ],
+      "goal node and path": [
+        0.008990595999421203,
+        4
+      ],
+      "figure data": [
+        0.039128933001848054,
+        4
+      ],
+      "end of the attempt": [
+        0.27709681800115504,
+        2
+      ],
+      "choice of the next goal": [
+        0.7779393649998383,
+        1
+      ],
+      "attempt counters": [
+        1.8129967969980498,
+        3
+      ],
+      "cruise setup": [
+        0.21317083100075251,
+        3
+      ],
+      "first send": [
+        0.004704944001787226,
+        3
+      ],
+      "next goal prepared": [
+        14.33892117600044,
+        34
+      ],
+      "first send towards the next goal": [
+        0.02716748399507196,
+        33
+      ],
+      "waypoint of the goal done": [
+        0.000383186999897589,
+        1
+      ],
+      "GraphNav trip": [
+        1.1229805410002882,
+        1
+      ]
+    },
+    "cruise_goals_done": 33,
+    "cruise_goals_done_seen": 33,
+    "cruise_from_robot": 6,
+    "cruise_edge_drops": 4,
+    "replan_fail_repicks": 9,
+    "cruise_goals_left": 7,
+    "cruises": 3,
+    "cruise_s": 394.4509334564209,
+    "cruise_m": 81.68746506848105,
+    "cruise_cycles": 990,
+    "cruise_plans": 983,
+    "cruise_sends": 983,
+    "cruise_replans": 29,
+    "cruise_max_dev_cm": 1.9,
+    "cruise_exits": {
+      "goal surroundings seen #%": 1,
+      "no path to the goal": 2
+    },
+    "cruise_phase_s": {
+      "scan": [
+        24.790198696033258,
+        990
+      ],
+      "maps": [
+        10.740658385017014,
+        990
+      ],
+      "edges": [
+        51.34883954597353,
+        990
+      ],
+      "path": [
+        5.190453902019726,
+        990
+      ],
+      "frontier": [
+        0.48429721001048165,
+        990
+      ],
+      "other": [
+        1.8129869669719483,
+        990
+      ],
+      "switch": [
+        3.0474892479996925,
+        37
+      ]
+    },
+    "cruise_grid_dt": [
+      396.77649426460266,
+      987,
+      0
+    ],
+    "cruise_handoffs": 1,
+    "graphnav_trips": 2,
+    "graphnav_shortcuts": 8,
+    "serpentine_goals_failed": 3,
+    "cruise_blocks": 1,
+    "cruise_turn_blocks": 2,
+    "serpentine_end": "area seen 99% (threshold 97%)"
+  },
+  "lateral_slope_cost_multiplier": 1.0,
+  "slope_threshold": 0.6,
+  "near_threshold_margin_fraction": 0.15,
+  "slope_baseline_m": 0.25,
+  "lateral_slice_half_width_m": 0.3,
+  "min_arc_sample_fraction": 0.5,
+  "terrain_valid_min": 0.5,
+  "goal_reached_tolerance_m": 0.65,
+  "switches": {
+    "planning_cycle.PLAN_PERIOD_S": 0.4,
+    "exploration.Mission": "Mission",
+    "travel.GRAPHNAV_MIN_WAY_M": 8.0,
+    "config.GRAPHNAV_SHORTCUTS": true,
+    "config.GRAPHNAV_ARRIVAL_HEADING": "toward_goal",
+    "config.WP0_FIDUCIAL_CORRECTION": true,
+    "config.GRAPHNAV_SDK_LOOP_CLOSURE": true,
+    "config.GRAPHNAV_SDK_LOOP_BUDGET_FINAL_S": 45.0,
+    "config.SAVE_SCAN_BUNDLES": true,
+    "config.SAVE_EXTRA_LAYERS": [
+      "intensity",
+      "no_step"
+    ],
+    "config.SAVE_BLOCK_PHOTOS": true,
+    "motion.DISABLE_FOOT_OBSTACLE_AVOIDANCE_DEFAULT": true,
+    "slopes.ARC_BODY_EXTENSION_M": 0.55,
+    "geometry.ROBOT_CLEARANCE_AIR_M": 0.05,
+    "geometry.PLAN_CLEARANCE_EXTRA_M": 0.0,
+    "config.BATTERY_RETURN_PCT": 30.0,
+    "config.SEEN_RANGE_M": null
+  },
+  "start_fiducial": null,
+  "graph": {
+    "nodes": 1029,
+    "pairs": 9894,
+    "fixed_nodes": 49,
+    "edge_min_m": 0.5,
+    "edge_max_m": 1.25,
+    "coverage_m": 0.4215,
+    "distribution": "poisson",
+    "node_density_m2": 5.0,
+    "seed": 177747119
+  }
+}

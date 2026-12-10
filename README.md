@@ -196,6 +196,20 @@ Boscaglia: `--length 14 --width 14 --seed 177747119 --density 5`.
 | 10-12 14:25 | boscaglia, frontier, `--frontier-side seen` | 100% seen in 6.5 min (75% at 3.9 min), 76 goals |
 | 10-12 14:35 | boscaglia, frontier, `--frontier-side unseen` | 100% seen in 6.5 min (75% at 3.9 min) with 32 goals |
 | 10-12 14:45 | boscaglia, serpentine | 99% in 6.9 min, 39 goals, 7 refused: the reference of 03-12 17:14 after the cleanup |
+| 10-12 12:36 | boscaglia, frontier unseen | stopped by the user after 14 s (PC needed): not a fault |
+| 10-12 15:17 | boscaglia, serpentine, variant `cruise_state_cache` | 99% in 7.0 min, 39 goals |
+| 10-12 15:27 | boscaglia, serpentine, variant `event_driven_planning` | 99% in 7.5 min, 39 goals |
+| 10-12 15:52 | boscaglia, serpentine, variant `ground_from_grid` | 99% in 7.4 min, 39 goals |
+| 10-12 16:04 | boscaglia, serpentine, variant `sleep_between_turns` | 99% in 7.5 min, 39 goals |
+| 10-12 16:16 | boscaglia, serpentine, variant `event_driven_planning` | repeat: 99% in 8.1 min, 39 goals |
+| 10-12 16:31 | boscaglia, serpentine, variant `ground_from_grid` | repeat: 99% in 7.8 min, 39 goals |
+| 10-12 16:42 | boscaglia, frontier seen, variant `frontier_beyond` | 100% in 7.7 min, 58 goals |
+| 10-12 16:54 | bosco_fitto, serpentine | first Isaac run on bosco_fitto: 99% in 8.9 min, 34 goals |
+| 10-12 17:06 | boscaglia, frontier unseen | repeat of 14:35: 98% in 6.2 min, 34 goals |
+| 10-12 17:16 | boscaglia, serpentine, `--seen-range 1.5` | 97% in 8.4 min, 40 goals (03-12: 97% in 8.2 min) |
+| 10-12 17:35 | bosco_fitto, frontier unseen | 100% in 9.7 min, 38 goals |
+
+The variant of a mission is at the end of its `[CONFIG] SWITCHES` line (`variants=...`).
 
 ---
 

@@ -1,0 +1,3 @@
+t_s,wall_time,charge_pct,spot_runtime_min,voltage_v,current_a,temp_max_c,dist_m,x,y,where,pct_per_min,pct_per_m,below_threshold
+0.0000,1796902613.2000,100.0000,,,,,0.0000,-0.0436,-0.0301,start,,,0
+9.7000,1796902622.9000,100.0000,,,,,1.5000,1.4517,0.1139,loop,,,0
