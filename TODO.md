@@ -6,6 +6,26 @@ with the reason: progress is read there, here only what is missing.
 
 ---
 
+## Isaac 10-12 (office PC): results, for the home PC
+
+Rule (user 10-12): what cannot be validated in the office waits for the home PC; the office is for
+Isaac missions, and the useful ones go into the repository (README, "Missions in the repository").
+- Pulled on the office PC (point 0 below done), preflight and fast tests pass.
+- Boscaglia, serpentine (14:45): 99% in 6.9 min, 39 goals, 7 refused, 109 m: as the reference of
+  03-12 17:14 (7.3 min, 39, 7, 110 m). The cleanup changed nothing; no extra GraphNav trip (the
+  serpentine bug left on the home PC did not show here).
+- Boscaglia, frontier: seen (12:25, 14:25) and unseen (14:35) both 100% in ~6.5 min, 75% at 3.9 min
+  (serpentine 5.0); unseen with 32 goals against 76. Return to wp_0 116-127 s (serpentine 78 s).
+- HARD threshold (point 5): ramp 15% estimate <= 0.141; 20% 0.199-0.200, MODERATE and HARD in turn;
+  25% 0.229 (reads ~8% low), HARD, Isaac's policy cannot climb it (stops at x ~2.3 m). Same as the
+  kinematic preview. Decided: 0.20 stays until the robot (cannot be validated here).
+- Refused-goal radius (point 2): every goal excluded today on boscaglia (7 + 4) was "no path in the
+  updated graph"; in the 21 real missions all 77 exclusions are explained by the map (no path 40,
+  live free space 20, frontier stops at an obstacle 13, confirmed block 4), none for no progress,
+  a fall or Spot blocked (but they are of the cell code). User: keep it for now, maybe much lower
+  (e.g. 0.3 m); decide at home.
+- 12:36 (frontier unseen, 14 s): stopped by the user (PC needed), not a fault.
+
 ## Hand-off 10-12 (home PC -> office PC, Isaac)
 
 - `continuous-motion` pushed at `83ff6ea` (the cleanup 05-12 to 09-12). Before the pull on the
